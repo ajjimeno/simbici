@@ -666,7 +666,7 @@ Every step, the two-step login, the security page and your account data are in
 
 Training works offline. Optional [progress sync](docs/accounts.md#sync-training-progress) shares
 ride summaries, goals, awards and FTP history with your private account.
-Use a separate SIMBICI_HOME per rider. You can erase online progress from your account dashboard.
+Use the [local rider launcher](#local-rider-launcher) or a separate SIMBICI_HOME per rider. You can erase online progress from your account dashboard.
 How FTP is estimated, how plans adapt and every achievement's rule
 are in [docs/training.md](docs/training.md).
 
@@ -698,6 +698,28 @@ On by default, in a box at the top of the Rider tab: weekly and monthly goals wi
 that forgives one missed week a month, and 52 achievements, some of which unlock extras for
 *Your look*. Untick *Goals & achievements* in the Rider tab to turn it off. See
 [docs/training.md](docs/training.md#goals--achievements).
+
+
+### Local rider launcher
+
+On a shared computer, run `python -m simbici.riders` in the installed Python environment.
+Choose an existing rider or type a new name (1–32 letters or digits, with optional hyphens
+and underscores). Names ignore case. To skip the prompt, run `python -m simbici.riders alex`.
+Add `--sim` for simulated devices. Stop the server with Ctrl+C and close its tabs before
+starting another rider.
+
+- `default` opens your original data, just like `simbici serve`.
+- Named riders have separate settings, account connections, upload queues, rides, training
+  history, goals and achievements under `riders/rider-NAME`. Connect each account separately.
+  New riders inherit the default trainer, power meter, cadence sensor and controllers.
+  Pair personal heart rate monitors separately.
+- Named riders and the default rider share imported routes. Deleting a route affects everyone.
+  Back up and restore the shared library from the default rider.
+- `guest` uses a separate temporary library and cannot connect an online account. Its folder
+  is removed on normal shutdown. Files exported separately remain.
+
+This picker helps prevent accidental mix-ups. Anyone with access to the same computer login
+can select another rider or read their files. Use separate operating system logins for privacy.
 
 ## Your data
 

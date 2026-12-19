@@ -575,6 +575,8 @@ class App:
 
     async def account_connect(self, request):
         """Sign in: to the accounts service's approval page, coming back to this simbici."""
+        if config.guest:
+            raise web.HTTPForbidden(text="Guest riders cannot connect an account.")
         try:
             url = accounts.authorize_url(self.settings.accounts_url, request.host)
         except accounts.AccountError as e:
@@ -582,6 +584,8 @@ class App:
         raise web.HTTPFound(url)
 
     async def account_callback(self, request):
+        if config.guest:
+            raise web.HTTPForbidden(text="Guest riders cannot connect an account.")
         q = request.query
         sent = accounts.take_state(q.get("state", ""))
         if sent is None:
