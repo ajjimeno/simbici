@@ -1984,6 +1984,15 @@
     }
   },
   "hud": {
+    "zone": {
+      "z1": "Recovery",
+      "z2": "Endurance",
+      "z3": "Tempo",
+      "z4": "Threshold",
+      "z5": "VO2 max",
+      "z6": "Anaerobic",
+      "z7": "Sprint"
+    },
     "metric": {
       "hr": "heart rate",
       "cadence": "cadence",

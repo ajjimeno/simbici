@@ -18,7 +18,7 @@ import { initRideAssist } from './ride-assist.js';
 import { ScreenWakeLock } from './wake-lock.js';
 import { ClimbMilestones, categorised, marks, badge } from './climb-milestones.js';
 import { signPlan, baseName } from './climb-signs.js';
-import { ZONE_COLORS, zoneOf, zoneColor, configureZones, powerZone, powerZoneColor, zonesBlock, zoneStrip, zonesEditorHtml, bindZonesEditor, readZonesEditor } from './zones.js';
+import { ZONE_COLORS, zoneOf, zoneColor, configureZones, powerZone, powerZoneColor, powerZoneCount, zoneColorAt, targetZone, zonesBlock, zoneStrip, zonesEditorHtml, bindZonesEditor, readZonesEditor } from './zones.js';
 
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
@@ -1562,11 +1562,23 @@ function updateTraining(s) {
 }
 const fmtClock = (sec) => { sec = Math.max(0, Math.round(sec)); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`; };
 
+// "Z3", with the zone's name when the zones are the usual seven ("Z3 Tempo"), on its colour
+function zoneBadge(z, named) {
+  const key = `hud.zone.z${z + 1}`;
+  const name = named && powerZoneCount() === 7 && has(key) ? ` ${t(key)}` : '';
+  return `<b class="zpill" style="background:${zoneColorAt(z)}">Z${z + 1}${name}</b>`;
+}
+
 let lastProfileDraw = 0;
 function updateHud(s) {
   $('#m-power').textContent = s.power;
-  const z = powerZone(s.power);   // the zone, in its colour, beside the W/kg (same colours as the charts)
-  $('#m-wkg').innerHTML = `<i class="zsw" style="background:${powerZoneColor(s.power)}"></i>Z${z + 1} · ${fmt.num(s.wkg, 1)} W/kg`;
+  // the power zone: a badge in its colour ("Z3 Tempo") beside the W/kg, and under the number
+  // every zone's colour with this one lit (the same colours as the charts)
+  const z = powerZone(s.power);
+  $('#m-wkg').innerHTML = `${zoneBadge(z, true)} ${fmt.num(s.wkg, 1)} W/kg`;
+  const gauge = $('#m-zgauge'), nz = powerZoneCount();
+  if (gauge.childElementCount !== nz) gauge.innerHTML = Array.from({ length: nz }, (_, i) => `<b style="background:${zoneColorAt(i)}"></b>`).join('');
+  [...gauge.children].forEach((b, i) => b.classList.toggle('on', i === z));
   $('#m-hr').textContent = s.hr || '--';
   $('#m-cad').textContent = s.cadence;
   $('#m-speed').textContent = fmt.value('speed', s.speed_kmh, 1);
@@ -1634,7 +1646,10 @@ function updateHud(s) {
   const w = s.workout;
   if (w && app.wk) {
     $('#wk-label').textContent = w.done ? t('hud.workout.complete') : (w.label ? segLabel(w.label) : (w.kind === 'free' ? t('workouts.segment.free') : t('workouts.segment.steady')));
-    $('#wk-target').textContent = w.done ? '' : w.target_w != null ? `${w.target_w} W` : t('hud.workout.by_feel');
+    // the target's zone too: the badge and the panel's edge in its colour
+    const tz = !w.done && w.target_w != null && app.settings.ftp_w > 0 ? targetZone(w.target_w / app.settings.ftp_w) : null;
+    $('#wk-target').innerHTML = w.done ? '' : w.target_w != null ? `${w.target_w} W${tz != null ? ' ' + zoneBadge(tz, false) : ''}` : esc(t('hud.workout.by_feel'));
+    $('#workout-panel').style.borderLeftColor = tz != null ? zoneColorAt(tz) : '';
     $('#wk-left').textContent = w.done ? '' : fmtMin(w.remaining);
     $('#wk-next').textContent = w.next ? t('hud.workout.next', { label: w.next.label ? segLabel(w.next.label) : w.next.kind,
       target: w.next.target_w != null ? w.next.target_w + ' W' : '', time: fmtMin(w.next.duration) })

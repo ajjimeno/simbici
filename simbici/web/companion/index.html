@@ -11,6 +11,7 @@
 <link rel="icon" href="/companion/static/icon.svg">
 <link rel="apple-touch-icon" href="/companion/static/icon.svg">
 <link rel="stylesheet" href="/companion/static/companion.css">
+<link rel="stylesheet" href="/companion/static/metric-icons.css">
 </head>
 <body>
 
@@ -41,13 +42,13 @@
     <div class="readout">
       <div id="idle" class="idle hidden" data-i18n="companion.idle">No ride yet: start one on your computer.</div>
       <div class="metrics">
-        <div class="m big"><b id="m-power">--</b><i data-i18n="companion.metric.watts">watts</i></div>
-        <div class="m"><b id="m-hr">--</b><i>bpm</i></div>
-        <div class="m"><b id="m-cad">--</b><i>rpm</i></div>
-        <div class="m"><b id="m-speed">--</b><i data-unit="speed">km/h</i></div>
-        <div class="m"><b id="m-grade">--</b><i data-i18n="companion.metric.grade">% grade</i></div>
-        <div class="m"><b id="m-time">--</b><i data-i18n="companion.metric.time">time</i></div>
-        <div class="m"><b id="m-dist">--</b><i data-unit="distance">km</i></div>
+        <div class="m big" data-icon="power"><b id="m-power">--</b><i data-i18n="companion.metric.watts">watts</i></div>
+        <div class="m" data-icon="hr"><b id="m-hr">--</b><i>bpm</i></div>
+        <div class="m" data-icon="cadence"><b id="m-cad">--</b><i>rpm</i></div>
+        <div class="m" data-icon="speed"><b id="m-speed">--</b><i data-unit="speed">km/h</i></div>
+        <div class="m" data-icon="grade"><b id="m-grade">--</b><i data-i18n="companion.metric.grade">% grade</i></div>
+        <div class="m" data-icon="time"><b id="m-time">--</b><i data-i18n="companion.metric.time">time</i></div>
+        <div class="m" data-icon="distance"><b id="m-dist">--</b><i data-unit="distance">km</i></div>
       </div>
       <div id="workout" class="workout hidden">
         <div class="wk-top"><span id="wk-label"></span><span id="wk-step"></span></div>
