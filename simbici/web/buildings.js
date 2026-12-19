@@ -498,7 +498,7 @@ export function hexRgb(c) {
 }
 
 // Add one building to the mesher. ring: [[x, z], ...] in local metres; base: the ground (m);
-// opts: { region, street: [x, z] (the nearest road point: the door faces it), textured,
+// opts: { region, street: [x, z] (the nearest road point: the door faces it), low (the lowest ground under it: the walls reach down there), textured,
 // detail: 'low' | 'high', hash }. Returns a summary used by the tests (roof shape and height,
 // storeys, eave and ridge heights), or null when the footprint is unusable.
 export function addBuilding(m, b, ring0, base, opts = {}) {
@@ -515,7 +515,8 @@ export function addBuilding(m, b, ring0, base, opts = {}) {
   const wallRgb = hexRgb(look.wc), roofRgb = hexRgb(look.rc);
   const flatRgb = plan.shape === 'flat' && !b.rc && !b.rm ? wallRgb.map((v, i) => v * 0.55 + roofRgb[i] * 0.45) : roofRgb;
   const mh = b.mh > 0 ? b.mh : 0;
-  const top = base + b.h, bottom = mh > 0 ? base + mh : base - 3;   // walls start below ground: no gaps on slopes
+  // walls start below the ground (opts.low: the lowest ground under the footprint): no gaps on slopes
+  const top = base + b.h, bottom = mh > 0 ? base + mh : Math.min(base, opts.low ?? base) - 3;
   const lh0 = levelHeight(k);
   const levels = b.lv > 0 ? b.lv : Math.max(1, Math.round(b.h / lh0));
   const lh = b.h / levels;                       // storey height: v = storeys up from the ground
