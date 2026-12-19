@@ -53,7 +53,10 @@ def _path():
 
 
 def load() -> Optional[dict]:
-    """{"url", "token", "id", "name", "expires_at"} or None."""
+    """{"url", "token", "id", "name", "expires_at"} or None (always None for a guest rider,
+    even with an account.json restored from a backup)."""
+    if config.guest:
+        return None
     try:
         d = json.loads(_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
@@ -73,6 +76,8 @@ def current(accounts_url: str) -> Optional[dict]:
 
 
 def save(d: dict) -> None:
+    if config.guest:
+        raise AccountError("Guest riders cannot connect an account.")
     config.write_private(_path(), json.dumps(d))
 
 

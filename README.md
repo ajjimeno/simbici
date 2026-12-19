@@ -715,7 +715,7 @@ starting another rider.
   Pair personal heart rate monitors separately.
 - Named riders and the default rider share imported routes. Deleting a route affects everyone.
   Back up and restore the shared library from the default rider.
-- `guest` uses a separate temporary library and cannot connect an online account. Its folder
+- `guest` uses a separate temporary library and cannot connect an online account or Strava or restore a backup. Its folder
   is removed on normal shutdown. Files exported separately remain.
 
 This picker helps prevent accidental mix-ups. Anyone with access to the same computer login
