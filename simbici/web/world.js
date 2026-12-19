@@ -1533,7 +1533,8 @@ export class World {
       // the ground: the terrain height (server), lowered where the road bed was cut; skip ones on
       // the road. The floor is the ground along the side facing the road (where the door and a
       // shop's front are: not sunk below the street where the ground falls away behind), the
-      // walls reaching down to the lowest corner.
+      // walls reaching down to the lowest corner. A building's parts (b.pt) all stand on their
+      // lowest corner, as their building's other parts do (the scenery doesn't say which).
       let low = b.g ?? null, onRoad = false, street = null, sd = Infinity, gap = Infinity;
       const ys = [];
       for (const [x, z] of ring) {
@@ -1551,8 +1552,9 @@ export class World {
         }
       }
       if (onRoad || low == null) continue;
-      let base = Infinity;
-      for (const [d, y] of ys) if (d <= sd + FRONT_DEPTH) base = Math.min(base, y);
+      let base = Infinity, near = Infinity;          // (corners by a bridge have no ground: not the front)
+      for (const [d] of ys) near = Math.min(near, d);
+      for (const [d, y] of ys) if (!b.pt && d <= near + FRONT_DEPTH) base = Math.min(base, y);
       if (!Number.isFinite(base)) base = low;
       const res = addBuilding(m, b, ring, base, { region, street, gap, low, detail: this.q.shadows > 0 ? 'high' : 'low', hash: hashStr(b.p[0][0] + ',' + b.p[0][1]) });
       if (!res) continue;
