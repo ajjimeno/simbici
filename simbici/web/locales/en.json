@@ -238,6 +238,7 @@
   },
   "errors": {
     "unknown": "Something went wrong",
+    "race_tokens_unreadable": "A rider's race list can't be read, so no copies were removed",
     "companion_too_many": "Too many tries: wait a few minutes and make a new code",
     "companion_wrong_code": "Wrong code",
     "companion_no_code": "No pairing code is active: press Pair a phone in simbici's Settings",

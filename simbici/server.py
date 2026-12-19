@@ -419,7 +419,12 @@ class App:
             keep_ids.add(str(self.race_ctl.joined.get("route_id") or ""))
         keep = set()     # the races of every rider sharing this route library
         for home in config.route_homes():
-            keep |= needed_route_hashes(home / "race_tokens.json")
+            try:
+                keep |= needed_route_hashes(home / "race_tokens.json", strict=True)
+            except (OSError, ValueError) as e:     # its races unknown: their copies could go
+                log.warning("remove copies: can't read %s: %s", home / "race_tokens.json", e)
+                return web.json_response({"error": "A rider's race list can't be read: nothing removed",
+                                          "code": "race_tokens_unreadable"}, status=409)
         gone = await asyncio.to_thread(remove_copies, self.routes, keep, keep_ids)
         log.info("removed %d route copies", len(gone))
         return web.json_response({"removed": gone})

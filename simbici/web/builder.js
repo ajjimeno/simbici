@@ -342,9 +342,18 @@ export function initBuilder({ toast, loadRoutes, selectRoute, app }) {
     markers = L.layerGroup().addTo(map);
     hoverMark = L.circleMarker([0, 0], { radius: 7, color: '#fff', weight: 2, fillColor: '#ff6a13', fillOpacity: 1, interactive: false });
     map.on('click', (e) => commit(edits.add(st.wps, [e.latlng.lat, e.latlng.lng], st.mode)));
-    map.on('moveend', () => { const c = map.getCenter(); localStorage.setItem('simbici.builder.view', JSON.stringify([c.lat, c.lng, map.getZoom()])); });
+    map.on('moveend', () => {
+      const c = map.getCenter();
+      if (viewKey()) localStorage.setItem(viewKey(), JSON.stringify([c.lat, c.lng, map.getZoom()]));
+    });
     $('#bd-profile').addEventListener('mousemove', onProfileHover);
     $('#bd-profile').addEventListener('mouseleave', () => { hoverMark.remove(); drawProfile(); $('#bd-hover').innerHTML = '&nbsp;'; });
+  }
+
+  // the last map view, kept per local rider (python -m simbici.riders); never a guest's
+  function viewKey() {
+    const r = info && info.rider;
+    return r === 'guest' ? null : r ? `simbici.builder.view.${r}` : 'simbici.builder.view';
   }
 
   function startView() {
@@ -353,7 +362,7 @@ export function initBuilder({ toast, loadRoutes, selectRoute, app }) {
       return map.fitBounds(L.latLngBounds(r.points.map(p => [p[0], p[1]])).pad(0.2));
     }
     try {
-      const v = JSON.parse(localStorage.getItem('simbici.builder.view'));
+      const v = viewKey() && JSON.parse(localStorage.getItem(viewKey()));
       if (Array.isArray(v) && v.length === 3) return map.setView([v[0], v[1]], v[2]);
     } catch { /* first time */ }
     map.setView([45.5, 6.5], 7);   // the Alps

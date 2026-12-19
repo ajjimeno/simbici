@@ -103,3 +103,34 @@ def test_every_rider_sharing_routes_keeps_its_races(tmp_path, monkeypatch):
     assert config.route_homes() == homes
     with riders.selected("guest"):
         assert config.route_homes() == [config.home()]
+
+
+def test_remove_copies_stops_when_a_riders_races_are_unreadable(tmp_path, monkeypatch):
+    monkeypatch.setenv("SIMBICI_HOME", str(tmp_path))
+    with riders.selected("Alex"):
+        tokens = config.home() / "race_tokens.json"
+
+    async def check():
+        async with TestClient(TestServer(server.make_app(sim=True))) as client:
+            response = await client.post("/api/routes/remove-copies")
+            assert response.status == 409
+            assert (await response.json())["code"] == "race_tokens_unreadable"
+
+    for damaged in ("{not json", "[]", "null"):
+        tokens.write_text(damaged, encoding="utf-8")
+        with riders.selected("Kim"):
+            asyncio.run(check())
+
+
+def test_builder_knows_the_rider(tmp_path, monkeypatch):
+    monkeypatch.setenv("SIMBICI_HOME", str(tmp_path))
+
+    async def rider():
+        async with TestClient(TestServer(server.make_app(sim=True))) as client:
+            return (await (await client.get("/api/builder/info")).json())["rider"]
+
+    assert asyncio.run(rider()) == ""
+    for name in ("Alex", "guest"):
+        with riders.selected(name):
+            assert asyncio.run(rider()) == name.lower()
+    assert config.rider_name == ""

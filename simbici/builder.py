@@ -124,7 +124,8 @@ class Builder:
         layers = [{"kind": "topo", "name": "Map", "max_zoom": TOPO_SOURCE["max_zoom"], "attribution": TOPO_SOURCE["attribution"]},
                   {"kind": kind, "name": "Satellite", "max_zoom": int(img.get("max_zoom", 18)),
                    "attribution": img.get("attribution", "")}]
-        return web.json_response({"layers": layers})
+        # whose map view the browser keeps (the riders of one computer share its storage)
+        return web.json_response({"layers": layers, "rider": config.rider_name})
 
     async def leg(self, request):
         d = await self._json(request)

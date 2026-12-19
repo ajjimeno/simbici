@@ -43,6 +43,7 @@ def selected(name):
         config.rider_home = folder
         config.shared_routes = base / "routes" if name != "guest" else None
         config.guest = name == "guest"
+        config.rider_name = name
         try:
             if not (folder / "settings.json").exists():
                 settings = config.Settings()
@@ -53,6 +54,7 @@ def selected(name):
         finally:
             config.rider_home = config.shared_routes = None
             config.guest = False
+            config.rider_name = ""
 
 
 def main():
