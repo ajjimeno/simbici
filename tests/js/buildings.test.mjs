@@ -320,6 +320,19 @@ console.log('ok: shop fronts');
 }
 console.log('ok: awning clearance');
 
+// --- on ground falling away behind: the floor at the front's ground, the walls down to the lowest
+{
+  const minY = (res) => Math.min(...res.tris.flatMap(t => t.v.map(p => p[1])));
+  const shop = (opts) => build({ k: 'retail', h: 3, sh: 'shop' }, rect(12, 8), opts);
+  assert.ok(Math.abs(minY(shop()) - (BASE - 3)) < 1e-4, 'level ground: 3 m below');
+  const fall = shop({ low: BASE - 2.4 });
+  assert.ok(Math.abs(minY(fall) - (BASE - 5.4)) < 1e-4, 'walls reach 3 m below the lowest ground');
+  const front = fall.tris.filter(t => t.tile === cell.shopWindow || t.tile === cell.shopDoor);
+  assert.ok(front.length && Math.min(...front.flatMap(t => t.v.map(p => p[1]))) >= BASE - 1e-4, 'shop windows from the front ground up');
+  assert.ok(Math.abs(minY(shop({ low: BASE + 2 })) - (BASE - 3)) < 1e-4, 'a higher back: still 3 m below the front');
+}
+console.log('ok: floor at the front');
+
 // the atlas draws for every region, each region's windows its own way
 {
   const calls = {};

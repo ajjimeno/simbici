@@ -22,6 +22,7 @@ setTriangulator((poly) => THREE.ShapeUtils.triangulateShape(poly.map(([x, z]) =>
 const R = 6378137;
 const NEAR_Z = 14, NEAR_SEGS = 128, NEAR_IMG_Z = 16;
 const CORE_IMG_Z = 17;   // sharper imagery for the tiles right around the rider
+const FRONT_DEPTH = 3;      // m: corners at most this much further from the road than a building's nearest are its front
 const FAR_Z = 12, FAR_SEGS = 40, FAR_IMG_Z = 13;
 // distant mountains: ~30 km tiles reaching 60-80 km out
 const HORIZON_Z = 10, HORIZON_SEGS = 32, HORIZON_IMG_Z = 11;
@@ -1529,8 +1530,13 @@ export class World {
       if (n >= cap) break;
       if (!b || !Array.isArray(b.p) || b.p.length < 3 || !(b.h > 0)) continue;
       const ring = b.p.map(([la, lo]) => this.origin.toLocal(lo, la));
-      // the ground: the terrain height (server), lowered where the road bed was cut; skip ones on the road
-      let base = b.g ?? null, onRoad = false, street = null, sd = Infinity, gap = Infinity;
+      // the ground: the terrain height (server), lowered where the road bed was cut; skip ones on
+      // the road. The floor is the ground along the side facing the road (where the door and a
+      // shop's front are: not sunk below the street where the ground falls away behind), the
+      // walls reaching down to the lowest corner. A building's parts (b.pt) all stand on their
+      // lowest corner, as their building's other parts do (the scenery doesn't say which).
+      let low = b.g ?? null, onRoad = false, street = null, sd = Infinity, gap = Infinity;
+      const ys = [];
       for (const [x, z] of ring) {
         const r = this.geo.nearest(x, z, 32);
         if (!r) continue;
@@ -1541,11 +1547,16 @@ export class World {
           const bed = r.y - 0.4;
           let y = bed;
           if (r.dist >= r.half + 4) { let t = (r.dist - r.half - 4) / 24; t = t * t * (3 - 2 * t); y = bed + ((b.g ?? bed) - bed) * t; }
-          base = base == null ? y : Math.min(base, y);
+          low = low == null ? y : Math.min(low, y);
+          ys.push([r.dist, y]);
         }
       }
-      if (onRoad || base == null) continue;
-      const res = addBuilding(m, b, ring, base, { region, street, gap, detail: this.q.shadows > 0 ? 'high' : 'low', hash: hashStr(b.p[0][0] + ',' + b.p[0][1]) });
+      if (onRoad || low == null) continue;
+      let base = Infinity, near = Infinity;          // (corners by a bridge have no ground: not the front)
+      for (const [d] of ys) near = Math.min(near, d);
+      for (const [d, y] of ys) if (!b.pt && d <= near + FRONT_DEPTH) base = Math.min(base, y);
+      if (!Number.isFinite(base)) base = low;
+      const res = addBuilding(m, b, ring, base, { region, street, gap, low, detail: this.q.shadows > 0 ? 'high' : 'low', hash: hashStr(b.p[0][0] + ',' + b.p[0][1]) });
       if (!res) continue;
       n++;
       if (!res.roofMapped && res.roof !== 'glass' && res.roofV[1] > res.roofV[0]) {
