@@ -78,6 +78,7 @@ def _same(a: Path, b: Path) -> bool:
 
 # Set once before starting the local server and cleared after shutdown.
 rider_home: Path | None = None
+rider_name = ""     # "" for the default rider
 shared_routes: Path | None = None
 guest = False
 

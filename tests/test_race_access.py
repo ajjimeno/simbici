@@ -4,6 +4,7 @@ private rides, caps, text rules, preset messages, plausibility, no-shows, profil
 moderation, slowdown, and that nothing private leaks from a public endpoint."""
 import asyncio
 import json
+import re
 
 import pytest
 from aiohttp import WSMsgType, web
@@ -511,7 +512,8 @@ def test_nothing_private_in_public_responses(hub):
             for url, text in pages:
                 for secret in secrets_seen:
                     assert secret not in text, (url, secret)
-                assert "63.3" not in text and "277" not in text, url
+                # whole numbers only: a random id can hold the digits ("...0076277")
+                assert not re.search(r"(?<![\w.])(63\.30*|277(\.0+)?)(?![\w.])", text), url
                 if url.startswith("/api/") or url.startswith("ws "):
                     if url.startswith("/api/routes"):
                         continue

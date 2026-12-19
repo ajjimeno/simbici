@@ -213,7 +213,9 @@ function renderRoutes() {
   const rm = $('#btn-remove-copies');
   if (rm) rm.onclick = async () => {
     if (!confirm(t('routes.remove_copies_confirm'))) return;
-    const res = await (await fetch('/api/routes/remove-copies', { method: 'POST' })).json();
+    const r = await fetch('/api/routes/remove-copies', { method: 'POST' });
+    const res = await r.json().catch(() => ({}));
+    if (!r.ok) return toast(errorText(res));
     const n = (res.removed || []).length;
     if ((res.removed || []).includes(app.routeId)) app.routeId = null;
     toast(t('routes.copies_removed', { count: n }));

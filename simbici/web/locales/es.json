@@ -238,6 +238,7 @@
   },
   "errors": {
     "unknown": "Algo ha fallado",
+    "race_tokens_unreadable": "No se puede leer la lista de carreras de un ciclista, así que no se ha quitado ninguna copia",
     "companion_too_many": "Demasiados intentos: espera unos minutos y genera un código nuevo",
     "companion_wrong_code": "Código incorrecto",
     "companion_no_code": "No hay ningún código de emparejamiento activo: pulsa Emparejar un móvil en los ajustes de simbici",

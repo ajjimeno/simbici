@@ -856,15 +856,22 @@ class RemoteRaceClient(RaceClient):
 RACE_COPY_KEEP_S = 12 * 3600.0     # a joined race's road is kept this long after its start
 
 
-def needed_route_hashes(tokens_path: Path, now: Optional[float] = None) -> set:
+def needed_route_hashes(tokens_path: Path, now: Optional[float] = None, strict: bool = False) -> set:
     """Fingerprints of the roads of races we are signed up for and joined once (their
     entry in race_tokens.json, any race server), not started more than RACE_COPY_KEEP_S ago:
-    "Remove copies" keeps their race copies."""
+    "Remove copies" keeps their race copies. ``strict``: a file that is there but can't be
+    read raises OSError/ValueError instead of counting as no races."""
     now = time.time() if now is None else now
     try:
         all_ = json.loads(Path(tokens_path).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except FileNotFoundError:
         return set()
+    except (OSError, ValueError):
+        if strict:
+            raise
+        return set()
+    if strict and not isinstance(all_, dict):
+        raise ValueError("not a JSON object")
     out = set()
     for t in all_.values() if isinstance(all_, dict) else ():
         if not isinstance(t, dict) or not t.get("entry") or not ROUTE_HASH.match(str(t.get("route_hash") or "")):
