@@ -76,7 +76,15 @@ def _same(a: Path, b: Path) -> bool:
         return False
 
 
+# Set once before starting the local server and cleared after shutdown.
+rider_home: Path | None = None
+shared_routes: Path | None = None
+guest = False
+
+
 def home() -> Path:
+    if rider_home is not None:
+        return rider_home
     override = names.env("HOME")
     if override:
         p = Path(override)
@@ -113,8 +121,19 @@ def write_private(path: Path, text: str) -> None:
         raise
 
 
+def route_homes() -> list[Path]:
+    """The homes of every local rider sharing routes_dir(): the default one and its named
+    riders (simbici.riders), or a guest's own."""
+    if guest:
+        return [home()]
+    base = shared_routes.parent if shared_routes is not None else home()
+    riders = base / "riders"
+    named = sorted(p for p in riders.glob("rider-*") if p.is_dir()) if riders.is_dir() else []
+    return [base, *named]
+
+
 def routes_dir() -> Path:
-    p = home() / "routes"
+    p = shared_routes or home() / "routes"
     p.mkdir(exist_ok=True)
     return p
 

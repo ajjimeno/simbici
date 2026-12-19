@@ -417,7 +417,9 @@ class App:
         keep_ids = {str(self.session.route.id).split(":")[0]} if self.session is not None else set()
         if self.race_ctl is not None and self.race_ctl.joined:
             keep_ids.add(str(self.race_ctl.joined.get("route_id") or ""))
-        keep = needed_route_hashes(config.home() / "race_tokens.json")
+        keep = set()     # the races of every rider sharing this route library
+        for home in config.route_homes():
+            keep |= needed_route_hashes(home / "race_tokens.json")
         gone = await asyncio.to_thread(remove_copies, self.routes, keep, keep_ids)
         log.info("removed %d route copies", len(gone))
         return web.json_response({"removed": gone})
@@ -543,6 +545,8 @@ class App:
                                   "connected": bool(tok), "athlete": (tok or {}).get("athlete", "")})
 
     async def strava_connect(self, request):
+        if config.guest:
+            raise web.HTTPForbidden(text="Guest riders cannot connect Strava.")
         if not (self.settings.strava_client_id and self.settings.strava_client_secret):
             raise web.HTTPBadRequest(text="Add your Strava client ID and secret under Rider first")
         # come back to the address the browser used (127.0.0.1 or localhost are always allowed)
@@ -550,6 +554,8 @@ class App:
         raise web.HTTPFound(uploads.strava_authorize_url(self.settings.strava_client_id, redirect))
 
     async def strava_callback(self, request):
+        if config.guest:
+            raise web.HTTPForbidden(text="Guest riders cannot connect Strava.")
         q = request.query
         if q.get("error") or not q.get("code"):
             raise web.HTTPFound("/?strava=denied")
@@ -575,6 +581,8 @@ class App:
 
     async def account_connect(self, request):
         """Sign in: to the accounts service's approval page, coming back to this simbici."""
+        if config.guest:
+            raise web.HTTPForbidden(text="Guest riders cannot connect an account.")
         try:
             url = accounts.authorize_url(self.settings.accounts_url, request.host)
         except accounts.AccountError as e:
@@ -582,6 +590,8 @@ class App:
         raise web.HTTPFound(url)
 
     async def account_callback(self, request):
+        if config.guest:
+            raise web.HTTPForbidden(text="Guest riders cannot connect an account.")
         q = request.query
         sent = accounts.take_state(q.get("state", ""))
         if sent is None:

@@ -100,6 +100,8 @@ class BackupApi:
         """The .zip as the request body: stored in a temp folder, checked, compared."""
         if not _same_origin(request):
             return _err("refused", 403)
+        if config.guest:     # a backup holds its rider's keys and sign-ins (Intervals.icu, races...)
+            return _err("Guest riders cannot restore a backup", 403)
         if self.riding():
             return _err("Finish your ride first", 409)
         if request.content_length and request.content_length > backup.MAX_ZIP_BYTES:
@@ -149,6 +151,8 @@ class BackupApi:
         mode, conflicts = body.get("mode", "merge"), body.get("conflicts", "newer")
         if mode not in ("merge", "replace") or conflicts not in ("newer", "both"):
             return _err("mode is merge or replace, conflicts newer or both")
+        if config.guest:
+            return _err("Guest riders cannot restore a backup", 403)
         async with self.lock:
             p = self.pending
             if not p or not secrets.compare_digest(str(body.get("token") or ""), p["token"]):

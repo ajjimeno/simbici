@@ -45,6 +45,8 @@ def _token_path() -> Path:
 
 
 def strava_token() -> Optional[dict]:
+    if config.guest:     # a guest never uses a Strava connection, not even one restored from a backup
+        return None
     try:
         return json.loads(_token_path().read_text(encoding="utf-8"))
     except (OSError, ValueError):
