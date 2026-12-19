@@ -71,7 +71,7 @@ console.log('side roads ok');
 
 // on a folded ground (a mesh of 14.6 m cells, each split on its diagonal, the heights jumping
 // from corner to corner), a road across it at an angle: with the mesh's grid its edges
-// lie on the ground all along (never under a fold between two points); without, not
+// (and the middle and quarters, on crests) lie on the ground all along (never under a fold between two points); without, not
 {
   const cw = 14.6, segs = 20, x0 = -146, z0 = -146;
   const hgt = (i, j) => ((i * 7919 + j * 104729) % 13) * 0.6;
@@ -82,9 +82,9 @@ console.log('side roads ok');
   };
   const road = new SideRoads([['plain', 6, [[-100, -120], [5, 30], [90, 100]]]], origin);
   const box = { x0, x1: x0 + cw * segs, z0, z1: z0 + cw * segs };
-  const lowest = (a) => {        // the most either edge dips under the ground between points
+  const lowest = (a) => {        // the most an edge, the middle or a quarter dips under the ground between points
     let worst = Infinity;
-    for (let i = 0; i + 1 < a.pos.length / 6; i++) for (const side of [0, 1]) {
+    for (let i = 0; i + 1 < a.pos.length / 6; i++) for (const side of [0, 1, 0.5, 0.25, 0.75]) {
       const P = (k) => { const l = [a.pos[k * 6], a.pos[k * 6 + 1], a.pos[k * 6 + 2]], r = [a.pos[k * 6 + 3], a.pos[k * 6 + 4], a.pos[k * 6 + 5]];
         return l.map((v, m) => v + (r[m] - v) * side); };
       const p = P(i), q = P(i + 1);

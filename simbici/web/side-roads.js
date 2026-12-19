@@ -74,9 +74,9 @@ export function clipStep(px, pz, qx, qz, b) {
 // world.js's ribbon makes them), or null if none cross it. groundY(x, z): the tile's drawn
 // ground; geo.nearest: the ridden road (RouteGeo).
 // grid: the ground mesh's cells ({x0, z0, cw, ch}; each cell's diagonal from its (i + 1, j)
-// corner to its (i, j + 1)), or null: a point is put wherever the road's middle or an edge
-// crosses a cell's side or diagonal, so the road lies on the ground's flat pieces, not under a
-// fold of it between two points (the edge of a cutting, a crest).
+// corner to its (i, j + 1)), or null: a point is put wherever the road's middle, an edge or a
+// quarter crosses a cell's side or diagonal, so the road lies on the ground's flat pieces, not
+// under a fold of it between two points (the edge of a cutting, a crest).
 export function sideRoadArrays(side, look, b, groundY, geo, step = SIDE_STEP, grid = null) {
   const pos = [], uv = [], road = [], idx = [];
   const emit = (P0, lift) => {
@@ -91,13 +91,20 @@ export function sideRoadArrays(side, look, b, groundY, geo, step = SIDE_STEP, gr
       if (r && !r.bridge) { w = Math.max(0, Math.min(1, (r.dist - r.half - 0.5) / 9.5)); w = w * w * (3 - 2 * w); }
       // each edge on the ground under it (a road across a slope); near the ridden road, rising
       // to it (it runs on under that road)
-      for (const s of [1, -1]) {
+      const ys = [1, -1].map((s) => {
         const x = P.x[i] + nx * half * s, z = P.z[i] + nz * half * s;
         const g = groundY(x, z) + lift;
         // (never under the ground: beside a road in a cutting the bank rises before it ends)
-        const y = w < 1 ? Math.max(g, (r.y + 0.06) * (1 - w) + g * w) : g;
-        pos.push(x, y, z);
+        return w < 1 ? Math.max(g, (r.y + 0.06) * (1 - w) + g * w) : g;
+      });
+      // the road is straight from edge to edge: over a crest between them, both edges go up as
+      // much as the middle or a quarter would be under the ground
+      let up = 0;
+      for (const f of [0.25, 0.5, 0.75]) {
+        const s = 1 - 2 * f, g = groundY(P.x[i] + nx * half * s, P.z[i] + nz * half * s) + lift;
+        up = Math.max(up, g - (ys[0] + (ys[1] - ys[0]) * f));
       }
+      ys.forEach((y, k) => { const s = k ? -1 : 1; pos.push(P.x[i] + nx * half * s, y + up, P.z[i] + nz * half * s); });
       const v = P.d[i] / ASPHALT_M;
       uv.push(half / ASPHALT_M, v, -half / ASPHALT_M, v);
       road.push(half, half, P.d[i], half, -half, half, P.d[i], half);
@@ -151,16 +158,17 @@ export function sideRoadArrays(side, look, b, groundY, geo, step = SIDE_STEP, gr
   return idx.length ? { pos: new Float32Array(pos), uv: new Float32Array(uv), road: new Float32Array(road), idx } : null;
 }
 
-// A run of points with more where its middle or an edge (half to either side) crosses a line
+// A run of points with more where its middle, an edge or a quarter crosses a line
 // of the ground mesh (see sideRoadArrays).
 export function drape(P, grid) {
   const { x0, z0, cw, ch } = grid, half = P.half;
   const out = { x: [], z: [], d: [], tx: [], tz: [], half };
+  // (the tangent interpolated, not made a unit again: the edges then pass exactly through the
+  // crossings found on the straight lines between the two points' edges)
   const push = (i, j, f) => {
-    let tx = P.tx[i] + (P.tx[j] - P.tx[i]) * f, tz = P.tz[i] + (P.tz[j] - P.tz[i]) * f;
-    const L = Math.hypot(tx, tz) || 1;
     out.x.push(P.x[i] + (P.x[j] - P.x[i]) * f); out.z.push(P.z[i] + (P.z[j] - P.z[i]) * f);
-    out.d.push(P.d[i] + (P.d[j] - P.d[i]) * f); out.tx.push(tx / L); out.tz.push(tz / L);
+    out.d.push(P.d[i] + (P.d[j] - P.d[i]) * f);
+    out.tx.push(P.tx[i] + (P.tx[j] - P.tx[i]) * f); out.tz.push(P.tz[i] + (P.tz[j] - P.tz[i]) * f);
   };
   // the t in (0, 1) where a - b's grid coordinate (u, v or u + v) passes a whole number
   const cross = (a, c, ts) => {
@@ -173,7 +181,7 @@ export function drape(P, grid) {
     push(i, i, 0);
     if (i === n - 1) break;
     const ts = [];
-    for (const s of [0, 1, -1]) {
+    for (const s of [0, 1, -1, 0.5, -0.5]) {
       const ax = P.x[i] - P.tz[i] * half * s, az = P.z[i] + P.tx[i] * half * s;
       const bx = P.x[i + 1] - P.tz[i + 1] * half * s, bz = P.z[i + 1] + P.tx[i + 1] * half * s;
       const ua = (ax - x0) / cw, va = (az - z0) / ch, ub = (bx - x0) / cw, vb = (bz - z0) / ch;
