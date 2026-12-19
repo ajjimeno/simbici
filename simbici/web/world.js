@@ -1678,7 +1678,8 @@ export class World {
     const ground = t.mesh.geometry.attributes.position.array;
     t.roads = [];
     for (let look = 0; look < SIDE_LOOKS.length; look++) {
-      const a = sideRoadArrays(this.sideRoads, look, t.bounds, (x, z) => this.groundAt(x, z, t), this.geo);
+      const b = t.bounds, grid = { x0: b.x0, z0: b.z0, cw: (b.x1 - b.x0) / t.segs, ch: (b.z1 - b.z0) / t.segs };
+      const a = sideRoadArrays(this.sideRoads, look, b, (x, z) => this.groundAt(x, z, t), this.geo, undefined, grid);
       if (!a) continue;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(a.pos, 3));
