@@ -120,6 +120,19 @@ a { color: var(--accent); }
 .metric.big span { font-size: calc(2.6rem * var(--hud-scale)); color: var(--accent); }
 .metric small { color: var(--dim); font-size: calc(.9rem * var(--hud-scale)); }
 .metric em { grid-row: 2; grid-column: span 2; font-style: normal; font-size: calc(.85rem * var(--hud-scale)); color: var(--dim); white-space: nowrap; }
+/* the incline reads from further away: a size up, its % too */
+.metric.grade span { font-size: calc(2.25rem * var(--hud-scale)); }
+.metric.grade small { font-size: calc(1.2rem * var(--hud-scale)); font-weight: 600; }
+/* the power zone (app.js updateHud): a badge in the zone's colour, and every zone's colour under
+   the watts with the current one lit and taller */
+.zpill { display: inline-block; padding: 0 .45em; border-radius: 1em; color: #0b0d10; font-weight: 700; font-style: normal; line-height: 1.35; }
+.metric.big { position: relative; padding-bottom: 9px; }
+.zgauge { position: absolute; left: 14px; right: 14px; bottom: 2px; height: 7px; display: flex; gap: 2px; align-items: flex-end; }
+.zgauge b { flex: 1; height: 4px; border-radius: 2px; opacity: .45; transition: height .2s, opacity .2s; }
+.zgauge b.on { height: 7px; opacity: 1; box-shadow: 0 0 0 1px rgba(255,255,255,.7); }
+#workout-panel { border-left: 5px solid transparent; }
+.wk-now b { white-space: nowrap; }
+.wk-now b .zpill { font-size: .55em; vertical-align: .25em; color: #0b0d10; }
 .metric.grade span.up { color: #ff8f5a; }
 .metric.grade span.down { color: #5ab8ff; }
 #minimap { position: absolute; top: calc(var(--topbar-h, 120px) + 12px); right: 18px; width: 220px; height: 220px; background: var(--bg); border-radius: 14px; }
@@ -289,6 +302,8 @@ footer .ghost-pick #ghost-pace { max-width: 120px; }
   .metric.big span { font-size: calc(2rem * var(--hud-scale)); }
   .metric small { font-size: calc(.85rem * var(--hud-scale)); }
   .metric em { font-size: calc(.82rem * var(--hud-scale)); }
+  .metric.grade span { font-size: calc(1.8rem * var(--hud-scale)); }
+  .metric.grade small { font-size: calc(1.05rem * var(--hud-scale)); }
   #minimap { top: calc(var(--topbar-h, 84px) + 12px); right: 10px; width: 150px; height: 150px; }
   #climb-panel { top: min(calc(var(--topbar-h, 84px) + 172px), calc(100vh - var(--controls-h, 44px) - 36px - var(--profile-h) - 96px * var(--hud-scale)));
     right: 10px; width: max(180px, calc(170px * var(--hud-scale))); }
@@ -304,6 +319,9 @@ footer .ghost-pick #ghost-pace { max-width: 120px; }
 @media (max-width: 900px) {          /* portrait tablet */
   .topbar { width: 96vw; max-width: none; }
   .metric em { display: none; }
+  /* no room for the labels: their icons stay */
+  #hud .metric[data-icon] > em { display: block; font-size: 0; line-height: 1; }
+  #hud .metric[data-icon] > em::before { width: calc(1rem * var(--hud-scale)); height: calc(1rem * var(--hud-scale)); margin: 0; }
   #minimap { display: none; }
   #left-col { width: min(calc(280px * var(--hud-scale)), 60vw); }
   /* controls wrap onto two rows: lift the profile and panels above them */

@@ -1984,6 +1984,15 @@
     }
   },
   "hud": {
+    "zone": {
+      "z1": "Recuperación",
+      "z2": "Resistencia",
+      "z3": "Tempo",
+      "z4": "Umbral",
+      "z5": "VO2 máx",
+      "z6": "Anaeróbica",
+      "z7": "Sprint"
+    },
     "metric": {
       "hr": "pulso",
       "cadence": "cadencia",

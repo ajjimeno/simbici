@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>simbici</title>
 <link rel="stylesheet" href="/static/style.css">
+<link rel="stylesheet" href="/static/companion/metric-icons.css">
 <link rel="stylesheet" href="/static/pacer.css">
 <link rel="stylesheet" href="/static/builder.css">
 <link rel="stylesheet" href="/static/workout-editor.css">
@@ -24,16 +25,16 @@
 <!-- ======================= in-ride HUD ======================= -->
 <div id="hud" class="hidden">
   <div class="topbar">
-    <div class="metric big"><span id="m-power">0</span><small>W</small><em id="m-wkg">0.0 W/kg</em></div>
-    <div class="metric rider-only"><span id="m-hr">--</span><small>bpm</small><em data-i18n="hud.metric.hr">heart rate</em></div>
-    <div class="metric rider-only"><span id="m-cad">0</span><small>rpm</small><em data-i18n="hud.metric.cadence">cadence</em></div>
-    <div class="metric"><span id="m-speed">0.0</span><small data-unit="speed">km/h</small><em data-i18n="hud.metric.speed">speed</em></div>
-    <div class="metric"><span id="m-dist">0.00</span><small data-unit="distance">km</small><em id="m-remain" data-i18n="hud.to_go_empty">-- to go</em></div>
-    <div class="metric"><span id="m-time">0:00:00</span><em id="m-avg" data-i18n="hud.avg_empty">avg 0 W</em></div>
-    <div class="metric grade rider-only"><span id="m-grade">0.0</span><small>%</small><em id="m-tgrade" data-i18n="hud.trainer_empty">trainer 0%</em></div>
-    <div class="metric wbal rider-only hidden" id="m-wbal-box" title="W′ balance: what is left of the work you can do above critical power" data-i18n-title="hud.wbal.title"><span id="m-wbal">100</span><small>%</small><em id="m-wbal-sub" data-i18n="hud.wbal.label">W′bal</em><i class="wbar"><b id="m-wbal-bar"></b></i></div>
-    <div class="metric load rider-only hidden" id="m-load-box" title="Training stress so far, intensity factor and normalized power" data-i18n-title="hud.load.title"><span id="m-tss">0</span><small>TSS</small><em id="m-load-sub">IF 0.00 · NP 0 W</em></div>
-    <div class="metric ghost hidden" id="m-ghost-box"><span id="m-ghost">±0:00</span><em id="m-ghost-sub" data-i18n="hud.ghost.vs">vs ghost</em></div>
+    <div class="metric big" data-icon="power"><span id="m-power">0</span><small>W</small><em id="m-wkg">0.0 W/kg</em><i class="zgauge rider-only" id="m-zgauge" aria-hidden="true"></i></div>
+    <div class="metric rider-only" data-icon="hr"><span id="m-hr">--</span><small>bpm</small><em data-i18n="hud.metric.hr">heart rate</em></div>
+    <div class="metric rider-only" data-icon="cadence"><span id="m-cad">0</span><small>rpm</small><em data-i18n="hud.metric.cadence">cadence</em></div>
+    <div class="metric" data-icon="speed"><span id="m-speed">0.0</span><small data-unit="speed">km/h</small><em data-i18n="hud.metric.speed">speed</em></div>
+    <div class="metric" data-icon="distance"><span id="m-dist">0.00</span><small data-unit="distance">km</small><em id="m-remain" data-i18n="hud.to_go_empty">-- to go</em></div>
+    <div class="metric" data-icon="time"><span id="m-time">0:00:00</span><em id="m-avg" data-i18n="hud.avg_empty">avg 0 W</em></div>
+    <div class="metric grade rider-only" data-icon="grade"><span id="m-grade">0.0</span><small>%</small><em id="m-tgrade" data-i18n="hud.trainer_empty">trainer 0%</em></div>
+    <div class="metric wbal rider-only hidden" id="m-wbal-box" data-icon="wbal" title="W′ balance: what is left of the work you can do above critical power" data-i18n-title="hud.wbal.title"><span id="m-wbal">100</span><small>%</small><em id="m-wbal-sub" data-i18n="hud.wbal.label">W′bal</em><i class="wbar"><b id="m-wbal-bar"></b></i></div>
+    <div class="metric load rider-only hidden" id="m-load-box" data-icon="load" title="Training stress so far, intensity factor and normalized power" data-i18n-title="hud.load.title"><span id="m-tss">0</span><small>TSS</small><em id="m-load-sub">IF 0.00 · NP 0 W</em></div>
+    <div class="metric ghost hidden" id="m-ghost-box" data-icon="ghost"><span id="m-ghost">±0:00</span><em id="m-ghost-sub" data-i18n="hud.ghost.vs">vs ghost</em></div>
   </div>
 
   <div id="left-col">

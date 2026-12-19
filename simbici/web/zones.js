@@ -35,6 +35,11 @@ const colourOf = (i) => ZONE_COLORS[Math.min(i, ZONE_COLORS.length - 1)];
 export const zoneColor = (f) => f == null ? FREE : colourOf(zoneOf(Math.round(f * 1e4) / 1e4, cfg.power));
 export const powerZone = (watts) => zoneOf(watts / cfg.ftp, cfg.power);
 export const powerZoneColor = (watts) => colourOf(powerZone(watts));
+/** How many power zones (edges + 1) and the colour of zone `i` (0-based). */
+export const powerZoneCount = () => cfg.power.length + 1;
+export const zoneColorAt = (i) => colourOf(i);
+/** The zone (0-based) of a power target as a fraction of FTP. */
+export const targetZone = (f) => zoneOf(Math.round(f * 1e4) / 1e4, cfg.power);
 export function hrEdges() {
   const ref = cfg.basis === 'lthr' ? cfg.lthr : cfg.maxHr;
   return ref ? cfg.hr.map(f => f * ref) : null;
