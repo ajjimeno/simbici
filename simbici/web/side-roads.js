@@ -73,9 +73,14 @@ export function clipStep(px, pz, qx, qz, b) {
 // One look's side roads on a near tile, merged into ribbon arrays ({pos, uv, road, idx}, as
 // world.js's ribbon makes them), or null if none cross it. groundY(x, z): the tile's drawn
 // ground; geo.nearest: the ridden road (RouteGeo).
-export function sideRoadArrays(side, look, b, groundY, geo, step = SIDE_STEP) {
+// grid: the ground mesh's cells ({x0, z0, cw, ch}; each cell's diagonal from its (i + 1, j)
+// corner to its (i, j + 1)), or null: a point is put wherever the road's middle or an edge
+// crosses a cell's side or diagonal, so the road lies on the ground's flat pieces, not under a
+// fold of it between two points (the edge of a cutting, a crest).
+export function sideRoadArrays(side, look, b, groundY, geo, step = SIDE_STEP, grid = null) {
   const pos = [], uv = [], road = [], idx = [];
-  const emit = (P, lift) => {
+  const emit = (P0, lift) => {
+    const P = grid ? drape(P0, grid) : P0;
     const n = P.x.length, base = pos.length / 3, half = P.half;
     for (let i = 0; i < n; i++) {
       // the direction of the whole road here (not of the clipped piece): the next tile's piece
@@ -88,8 +93,9 @@ export function sideRoadArrays(side, look, b, groundY, geo, step = SIDE_STEP) {
       // to it (it runs on under that road)
       for (const s of [1, -1]) {
         const x = P.x[i] + nx * half * s, z = P.z[i] + nz * half * s;
-        let y = groundY(x, z) + lift;
-        if (w < 1) y = (r.y + 0.06) * (1 - w) + y * w;
+        const g = groundY(x, z) + lift;
+        // (never under the ground: beside a road in a cutting the bank rises before it ends)
+        const y = w < 1 ? Math.max(g, (r.y + 0.06) * (1 - w) + g * w) : g;
         pos.push(x, y, z);
       }
       const v = P.d[i] / ASPHALT_M;
@@ -143,4 +149,43 @@ export function sideRoadArrays(side, look, b, groundY, geo, step = SIDE_STEP) {
     flush();
   });
   return idx.length ? { pos: new Float32Array(pos), uv: new Float32Array(uv), road: new Float32Array(road), idx } : null;
+}
+
+// A run of points with more where its middle or an edge (half to either side) crosses a line
+// of the ground mesh (see sideRoadArrays).
+export function drape(P, grid) {
+  const { x0, z0, cw, ch } = grid, half = P.half;
+  const out = { x: [], z: [], d: [], tx: [], tz: [], half };
+  const push = (i, j, f) => {
+    let tx = P.tx[i] + (P.tx[j] - P.tx[i]) * f, tz = P.tz[i] + (P.tz[j] - P.tz[i]) * f;
+    const L = Math.hypot(tx, tz) || 1;
+    out.x.push(P.x[i] + (P.x[j] - P.x[i]) * f); out.z.push(P.z[i] + (P.z[j] - P.z[i]) * f);
+    out.d.push(P.d[i] + (P.d[j] - P.d[i]) * f); out.tx.push(tx / L); out.tz.push(tz / L);
+  };
+  // the t in (0, 1) where a - b's grid coordinate (u, v or u + v) passes a whole number
+  const cross = (a, c, ts) => {
+    if (Math.abs(c - a) < 1e-9) return;
+    const lo = Math.min(a, c), hi = Math.max(a, c);
+    for (let k = Math.floor(lo) + 1; k < hi && ts.length < 512; k++) ts.push((k - a) / (c - a));
+  };
+  const n = P.x.length;
+  for (let i = 0; i < n; i++) {
+    push(i, i, 0);
+    if (i === n - 1) break;
+    const ts = [];
+    for (const s of [0, 1, -1]) {
+      const ax = P.x[i] - P.tz[i] * half * s, az = P.z[i] + P.tx[i] * half * s;
+      const bx = P.x[i + 1] - P.tz[i + 1] * half * s, bz = P.z[i + 1] + P.tx[i + 1] * half * s;
+      const ua = (ax - x0) / cw, va = (az - z0) / ch, ub = (bx - x0) / cw, vb = (bz - z0) / ch;
+      cross(ua, ub, ts); cross(va, vb, ts); cross(ua + va, ub + vb, ts);
+    }
+    ts.sort((p, q) => p - q);
+    const len = Math.hypot(P.x[i + 1] - P.x[i], P.z[i + 1] - P.z[i]);
+    let last = 0;
+    for (const t of ts) {
+      if (t <= 0 || t >= 1 || (t - last) * len < 0.05 || (1 - t) * len < 0.05) continue;
+      push(i, i + 1, t); last = t;
+    }
+  }
+  return out;
 }

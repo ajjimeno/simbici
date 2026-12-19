@@ -3,7 +3,7 @@
 // where they meet it, and the trees' "how far from a side road" query.
 import assert from 'node:assert/strict';
 
-const { SideRoads, sideRoadArrays, clipStep, SIDE_LOOKS } = await import(new URL('../../simbici/web/side-roads.js', import.meta.url));
+const { SideRoads, sideRoadArrays, clipStep, SIDE_LOOKS, drape } = await import(new URL('../../simbici/web/side-roads.js', import.meta.url));
 
 // lat/lon straight through as x/z (metres), to keep the numbers readable
 const origin = { toLocal: (lon, lat) => [lon, lat] };
@@ -68,3 +68,49 @@ assert.equal(side.edgeDist(50, 10, 20), 7);
 assert.equal(side.edgeDist(50, 2, 20), -1);
 assert.equal(side.edgeDist(50, 40, 20), Infinity);
 console.log('side roads ok');
+
+// on a folded ground (a mesh of 14.6 m cells, each split on its diagonal, the heights jumping
+// from corner to corner), a road across it at an angle: with the mesh's grid its edges
+// lie on the ground all along (never under a fold between two points); without, not
+{
+  const cw = 14.6, segs = 20, x0 = -146, z0 = -146;
+  const hgt = (i, j) => ((i * 7919 + j * 104729) % 13) * 0.6;
+  const folded = (x, z) => {
+    const gu = (x - x0) / cw, gv = (z - z0) / cw, i = Math.floor(gu), j = Math.floor(gv), fu = gu - i, fv = gv - j;
+    return fu + fv <= 1 ? hgt(i, j) * (1 - fu - fv) + hgt(i + 1, j) * fu + hgt(i, j + 1) * fv
+      : hgt(i + 1, j + 1) * (fu + fv - 1) + hgt(i, j + 1) * (1 - fu) + hgt(i + 1, j) * (1 - fv);
+  };
+  const road = new SideRoads([['plain', 6, [[-100, -120], [5, 30], [90, 100]]]], origin);
+  const box = { x0, x1: x0 + cw * segs, z0, z1: z0 + cw * segs };
+  const lowest = (a) => {        // the most either edge dips under the ground between points
+    let worst = Infinity;
+    for (let i = 0; i + 1 < a.pos.length / 6; i++) for (const side of [0, 1]) {
+      const P = (k) => { const l = [a.pos[k * 6], a.pos[k * 6 + 1], a.pos[k * 6 + 2]], r = [a.pos[k * 6 + 3], a.pos[k * 6 + 4], a.pos[k * 6 + 5]];
+        return l.map((v, m) => v + (r[m] - v) * side); };
+      const p = P(i), q = P(i + 1);
+      for (let f = 0; f <= 1; f += 0.05) {
+        const x = p[0] + (q[0] - p[0]) * f, y = p[1] + (q[1] - p[1]) * f, z = p[2] + (q[2] - p[2]) * f;
+        worst = Math.min(worst, y - folded(x, z));
+      }
+    }
+    return worst;
+  };
+  const none = { nearest: () => null };
+  const draped = sideRoadArrays(road, 1, box, folded, none, undefined, { x0, z0, cw, ch: cw });
+  assert.ok(lowest(draped) > 0.08 - 1e-4, `draped: ${lowest(draped)}`);
+  assert.ok(lowest(sideRoadArrays(road, 1, box, folded, none)) < 0, 'the test bites: without the grid it dips');
+  // drape keeps the run's ends and order
+  const D = drape({ x: [0, 30], z: [0, 0], d: [0, 30], tx: [1, 1], tz: [0, 0], half: 2 }, { x0: 0.5, z0: 0.5, cw: 10, ch: 10 });
+  assert.equal(D.x[0], 0); assert.equal(D.x[D.x.length - 1], 30);
+  for (let i = 1; i < D.x.length; i++) assert.ok(D.x[i] > D.x[i - 1] && D.d[i] > D.d[i - 1]);
+  console.log('ok: on folded ground');
+}
+// beside a road in a cutting (the ground rising before the ridden road's influence ends): never under it
+{
+  const cut = { nearest: (x, z, maxD) => Math.abs(x) <= maxD ? { dist: Math.abs(x), half: 3, y: 40, bridge: 0 } : null };
+  const bank = (x) => (Math.abs(x) < 7 ? 39.6 : 39.6 + (Math.abs(x) - 7) * 0.8);
+  const r = new SideRoads([['plain', 6, [[0, 0], [0, 60]]]], origin);
+  const a = sideRoadArrays(r, 1, { x0: -50, x1: 100, z0: -50, z1: 50 }, (x) => bank(x), cut);
+  for (let i = 0; i < a.pos.length; i += 3) assert.ok(a.pos[i + 1] >= bank(a.pos[i]) + 0.08 - 1e-4, `at x ${a.pos[i]}`);
+  console.log('ok: above a cutting\'s bank');
+}
