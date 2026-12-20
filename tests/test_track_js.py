@@ -171,3 +171,17 @@ def test_race_panel_helpers(tmp_path):
                                                "track.cue.relegated", "track.cue.derny_off", "track.cue.final"]
     assert out["cues"][1]["params"] == {"name": "Ana"} and out["cues"][2]["params"] == {"n": 20}
     assert out["races"] == ["scratch", "elimination", "tempo", "points", "keirin"]
+
+
+def test_race_name_tags_are_laid_out_for_this_frames_camera():
+    """world.js: the road race's name tags are sized and sorted after the camera has moved for
+    the frame (with the last frame's camera, a camera that jumps showed them a frame at the
+    wrong size, a near one filling the screen)."""
+    src = (WEB / "world.js").read_text(encoding="utf-8")
+    race = src[src.index("  frameRace(dt) {"):]
+    race = race[:race.index("\n  }\n")]
+    assert "placeLabels(" not in race and "this.raceTags = tags" in race
+    frame = src[src.index("  frame() {"):]
+    frame = frame[:frame.index("\n  }\n")]
+    cam, lay = frame.index("this.updateCamera("), frame.index("placeLabels(this.camera, this.renderer, this.raceTags)")
+    assert frame.index("this.frameRace(dt)") < cam < lay < frame.index("this.renderer.render(")
