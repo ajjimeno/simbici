@@ -1,0 +1,18 @@
+---
+title: simbici guide
+permalink: /README.html
+---
+{%- comment -%}
+The README as the website's guide page. GitHub Pages never publishes README.md itself here
+(jekyll-optional-front-matter skips README, LICENSE and CONTRIBUTING), so it is read in and
+its links are pointed at the site's pages, or at GitHub for files the site doesn't have.
+{%- endcomment -%}
+{%- capture readme -%}{% include_relative README.md %}{%- endcapture -%}
+{%- assign gh = "https://github.com/ajjimeno/simbici/" -%}
+{{ readme
+  | replace: ".md)", ".html)" | replace: ".md#", ".html#"
+  | replace: "](CONTRIBUTING.html", "](https://github.com/ajjimeno/simbici/blob/main/CONTRIBUTING.md"
+  | replace: "](LICENSE)", "](https://github.com/ajjimeno/simbici/blob/main/LICENSE)"
+  | replace: "](docs)", "](https://github.com/ajjimeno/simbici/tree/main/docs)"
+  | replace: "](simbici/samples)", "](https://github.com/ajjimeno/simbici/tree/main/simbici/samples)"
+  | markdownify }}

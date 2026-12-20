@@ -19,7 +19,10 @@
   </nav>
 </header>
 <main class="doc">
-{{ content }}
+{{ content
+  | replace: 'README.md', 'README.html'
+  | replace: 'href="../CONTRIBUTING.md', 'href="https://github.com/ajjimeno/simbici/blob/main/CONTRIBUTING.md'
+  | replace: 'href="CONTRIBUTING.md', 'href="https://github.com/ajjimeno/simbici/blob/main/CONTRIBUTING.md' }}
 </main>
 <footer>
   <p><b>simbici</b>: free bike simulator, source-available under the PolyForm Noncommercial
