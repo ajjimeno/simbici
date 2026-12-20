@@ -2603,7 +2603,7 @@ export class World {
   // speed (m/s): the rider leans into bends by atan(v²/(g R)) = atan(v ω / g), ω the turn rate.
   placeRider(obj, dist, lane, dirKey, dt = 0, holder = this, speed = 0) {
     const ut = this.uturnPlace(dist, lane);
-    if (ut) return this.poseRider(obj, ut.p, ut.ahead, ut.back, 1.0, Math.atan2(ut.back.x - ut.ahead.x, ut.back.z - ut.ahead.z), holder, dirKey, dt, speed);
+    if (ut) return this.poseRider(obj, ut.p, ut.ahead, ut.back, 1.0, Math.atan2(ut.b.x - ut.a.x, ut.b.z - ut.a.z), holder, dirKey, dt, speed);
     const p = this.geo.at(dist), ahead = this.geo.at(dist + 6), back = this.geo.at(dist - 6);
     const raw = new THREE.Vector3().subVectors(ahead, back); raw.y = 0;
     const prev = holder[dirKey];
@@ -2647,7 +2647,7 @@ export class World {
   }
 
   // On the U-turn of an out-and-back (uturn.js): {p (the rider's place), ahead, back (1 m
-  // along the path either way)}, or null away from the turns.
+  // along the path either way), a, b (0.3 m)}, or null away from the turns.
   uturnPlace(dist, lane) {
     const g = this.geo;
     if (!g || g.turn == null || g.loop) return null;
@@ -2667,7 +2667,7 @@ export class World {
       const room = near.top ? g.dMax - d0 : d0 - g.dMin;
       const half = g.halfAt(d0);
       const R = uturnRadius(half, lane);
-      path = manual ? uturnPathHere(lane, half, W) : uturnPath(lane, R, Math.max(0, Math.min(R, room - 1.5, 3)), W);
+      path = manual ? uturnPathHere(lane, half, W, room - 0.5) : uturnPath(lane, R, Math.max(0, Math.min(R, room - 1.5, 3)), W);
       cache.set(key, path);
     }
     const place = (off, ahead) => {
@@ -2679,7 +2679,9 @@ export class World {
       p.x += fz * v; p.z += -fx * v;           // v along (forward.z, -forward.x), as a lane
       return p;
     };
-    return { p: place(near.off, 0), ahead: place(near.off, 1), back: place(near.off, -1) };
+    // the heading over ±0.3 m (no step where the path leaves the lane), the slope over ±1 m
+    return { p: place(near.off, 0), ahead: place(near.off, 1), back: place(near.off, -1),
+      a: place(near.off, 0.3), b: place(near.off, -0.3) };
   }
 
   animateRider(dt, grade = 0) {

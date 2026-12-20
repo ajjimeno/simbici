@@ -86,8 +86,15 @@ for (const [lane, half] of [[-1.3, 3.5], [1.3, 3.5], [-1.3, 1.6], [-1.3, 5]]) {
   for (let i = 0; i < p.v.length; i++) assert.ok(Math.abs(p.v[i]) <= Math.max(Math.abs(lane), half - 0.5) + 1e-9);
   for (let i = 1; i < p.u.length; i++) assert.ok(Math.hypot(p.u[i] - p.u[i - 1], p.v[i] - p.v[i - 1]) < 0.3);
   assert.ok(p.P / 150 < 1.06, `${p.P}`);
-  // it starts off straight on, in the direction ridden
-  const a = uturnAt(p, 0), b = uturnAt(p, 0, 0.2);
+  // it starts off straight on, in the direction ridden: the heading over ±1 m has no jump
+  const a = uturnAt(p, 0), b = uturnAt(p, 0, 0.2), back = uturnAt(p, 0, -0.3), fwd = uturnAt(p, 0, 0.3);
   assert.ok(b[0] - a[0] > 0.19);
+  near(back[0], -0.3, 0.01); near(back[1], lane, 0.05);                // behind: on along the lane
+  assert.ok(Math.abs(Math.atan2(fwd[1] - back[1], fwd[0] - back[0])) < 0.12);    // under 7° over the world's ±0.3 m heading
+  // past the far end: on along the lane of the way down
+  const beyond = uturnAt(p, 150, 1); near(beyond[0], -151, 1e-9); near(beyond[1], -lane, 1e-9);
+  // a turn with little road ahead keeps to it
+  const tight = uturnPathHere(lane, half, 150, 1.0);
+  for (const x of tight.u) assert.ok(x <= 1.0 + 1e-9);
 }
 console.log('paths ok');

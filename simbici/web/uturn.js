@@ -49,8 +49,15 @@ export function uturnPath(lane, R, apex = 0, W = UTURN_W, before = W) {
 // further along the path (negative: back), for the direction.
 export function uturnAt(path, off, ahead = 0) {
   const { u, v, s, P, W, before } = path;
-  const t = Math.max(0, Math.min(P, (off + before) / (before + W) * P + ahead));
-  let lo = 0, hi = s.length - 1;
+  const t = (off + before) / (before + W) * P + ahead;
+  const n = s.length - 1;
+  // past either end: on along its first or last piece, so a direction taken there is the path's
+  if (t < 0 || t > P) {
+    const [i, j, k] = t < 0 ? [0, 1, t] : [n, n - 1, P - t];      // k < 0: metres beyond point i, away from j
+    const L = Math.abs(s[j] - s[i]) || 1;
+    return [u[i] + (u[j] - u[i]) / L * k, v[i] + (v[j] - v[i]) / L * k];
+  }
+  let lo = 0, hi = n;
   while (hi - lo > 1) { const m = (lo + hi) >> 1; if (s[m] <= t) lo = m; else hi = m; }
   const f = s[hi] > s[lo] ? (t - s[lo]) / (s[hi] - s[lo]) : 0;
   return [u[lo] + (u[hi] - u[lo]) * f, v[lo] + (v[hi] - v[lo]) * f];
@@ -61,10 +68,10 @@ export function uturnAt(path, off, ahead = 0) {
 // of the road (`half` m from the middle: lane + 2 R), then eased into the lane of the way
 // down (-lane) and on to W m back. Nothing is ridden on past the turn, so the path is only
 // the half circle's few metres longer than the W metres of ride it stands for.
-export function uturnPathHere(lane, half, W = 150) {
+export function uturnPathHere(lane, half, W = 150, maxR = 2.5) {
   const sg = lane > 0 ? -1 : 1;      // the way it turns: across the road, towards the other lane
   const far = Math.max(Math.abs(lane), half - 0.5);
-  const R = Math.min(2.5, Math.max(Math.abs(lane), (far + Math.abs(lane)) / 2));
+  const R = Math.max(0.5, Math.min(2.5, maxR, Math.max(Math.abs(lane), (far + Math.abs(lane)) / 2)));
   const cv = lane + sg * R, end = cv + sg * R;     // the circle's centre and where it ends
   const u = [], v = [];
   const n = Math.max(8, Math.ceil(Math.PI * R / STEP));
