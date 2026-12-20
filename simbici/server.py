@@ -30,7 +30,7 @@ from . import ghost as ghosts
 from . import group as groups
 from . import keep_awake
 from . import netguard
-from . import mapillary, osm, wallphotos
+from . import mapillary, osm, road_ends, wallphotos
 from . import sample_routes
 from . import training_api
 from . import motivation_api
@@ -410,8 +410,8 @@ class App:
             route = self.routes.get(rid)
         except KeyError:
             raise web.HTTPNotFound()
-        if not self.settings.scenery_from_osm:
-            return web.json_response({})
+        if not self.settings.scenery_from_osm:      # only the road past the route's ends
+            return web.json_response(await asyncio.to_thread(road_ends.with_ends, route, None, DemSampler(self.tiles)))
         lock = self._scenery_locks.setdefault(rid, asyncio.Lock())
         async with lock:      # one download per route, however many pages ask
             data = await asyncio.to_thread(osm.fetch, route, config.cache_dir(), DemSampler(self.tiles))
@@ -424,7 +424,9 @@ class App:
                 # the cached colours; the first time they come in the background ("walls_pending")
                 data = await asyncio.to_thread(wallphotos.with_walls, route, data,
                                                self.settings.mapillary_token, config.cache_dir())
-        return web.json_response(data or {})
+        # the road drawn on past the route's ends (from a side road it takes out of the list)
+        data = await asyncio.to_thread(road_ends.with_ends, route, data, DemSampler(self.tiles))
+        return web.json_response(data)
 
     async def delete_route(self, request):
         try:

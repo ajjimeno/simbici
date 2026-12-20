@@ -264,6 +264,7 @@ async function selectRoute(id) {
 // coming (the server's "walls_pending", the first time a route is opened)
 function loadScenery(id, tries) {
   fetch(`/api/routes/${id}/scenery`).then(x => x.ok ? x.json() : null).then(sc => {
+    if (sc && !sc.version && sc.ends && world.routeId === id) world.setScenery(sc);   // only the road past the ends
     if (sc && sc.version && world.routeId === id) {
       world.setScenery(sc);
       app.streetNames = { id, names: Array.isArray(sc.names) ? sc.names : [] };
@@ -704,7 +705,7 @@ function onControl(m) {
   $$('.last-button').forEach(el => el.textContent = app.lastButton);
   if (m.turned && app.rideRoute) {    // turned around (the handlebar's ↓ twice): back to the start
     app.rideRoute = { ...turnedAt(app.rideRoute, m.turned.turnaround_m), climbs: m.turned.climbs || [] };
-    world.setTurnaround(m.turned.turnaround_m, false);
+    world.setTurnaround(m.turned.turnaround_m, false, 2 * m.turned.turnaround_m, true);
     world.setGhost(false); $('#m-ghost-box').classList.add('hidden');   // the server drops the ghost
     drawHudProfile(); showClimbSigns(app.rideRoute);
   }
@@ -1368,7 +1369,10 @@ function syncWakeLock() {
 // no session, no trainer controls). racing: a competition (race.js drives the race panels).
 function enterHud(rideRoute, { workout = null, spectator = false, racing = false } = {}) {
   app.rideRoute = rideRoute;
-  world.setTurnaround(rideRoute.out_and_back ? rideRoute.turnaround_m : null, !!rideRoute.end_at_top);
+  // a repeated out and back (ridden as a loop) ends where the rider's choice says (Infinity: until I stop)
+  const turn = rideRoute.out_and_back ? rideRoute.turnaround_m : null, c = app.rideChoice;
+  const finish = turn == null ? null : rideRoute.loop && c ? rideLength({ distance_m: turn }, c) ?? Infinity : 2 * turn;
+  world.setTurnaround(turn, !!rideRoute.end_at_top, finish);
   sound.start(); sound.lastGear = null;   // the Ride click is the gesture browsers want before audio
   $('#btn-sound').classList.toggle('off', !sound.enabled);
   app.riding = !spectator; app.spectating = spectator; app.racing = racing;
