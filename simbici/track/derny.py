@@ -24,7 +24,8 @@ from .field import BIKE_M, DERNY_M, Rider
 STAYER_LANE = 2.3          # the derny pulls up to about the stayer's line (above the black line)
 LANE_RATE = 0.8            # m/s sideways
 WHEEL_GAP = 1.0            # where the derny drops in, and the bunch marker: 1 m off its back
-ON_WHEEL_M = 3.0           # the derny winds up only while you are this close
+ON_WHEEL_M = 3.0           # closer than this you are with it (pace, the drill)
+PICKUP_WHEEL_M = 1.8       # pickup: it winds up only while you are this close, on its wheel
 REJOIN_PLUS = 2.0          # m/s faster than you while it comes back round
 GAIN_FAIL_M = 15.0         # the drill fails once you are this far behind the derny again
 # m/s^2: winding up, easing off (gently, as a rider behind can only stop pedalling), and
@@ -111,8 +112,8 @@ class DernyPlan:
 
 class Derny:
     """The derny and its driver. Modes: pickup (rolls you up to speed: winds up only while you
-    are on its wheel), pace (holds the speed, does not wait), pull_up (up the track, easing,
-    so you go past for the sprint), sprint (waits up there while you sprint the lap), rejoin
+    are on its wheel, within PICKUP_WHEEL_M), pace (holds the speed, does not wait), pull_up
+    (up the track, easing, so you go past for the sprint), sprint (waits up there while you sprint the lap), rejoin
     (comes back round, faster than you, and drops in front), attack (the gain-a-lap drill:
     carries on at the pace while you ride away)."""
 
@@ -167,7 +168,11 @@ class Derny:
             return
         lap = int(math.floor(max(0.0, me.pos) / self.L)) + 1          # the lap being ridden
         target = self.target(me)
-        gap = self.gap(me)
+        # the gap now: you have moved for this tick already (the session moves you, then its
+        # field), the derny not yet; without its step it saw you a tick's travel closer than
+        # you are (2.5 m at 36 km/h), wound up with you still 4 m back and never let you on
+        step = self.speed * dt
+        gap = self.gap(me) + step
         # a sprint lap starts as you cross the line into it (not in the drill, nor past the end)
         if (self.plan.is_sprint_lap(lap) and lap != self._last_sprint_lap and self.mode in ("pace", "pickup")
                 and (self.ends_at is None or me.pos < self.ends_at - 1.0)):
@@ -181,6 +186,8 @@ class Derny:
         if self.mode == "pickup":
             if gap > ON_WHEEL_M:          # wait for you: a little slower than you until you are on
                 want, down = min(target, max(0.0, me.speed - 0.7)), ACCEL_REJOIN
+            elif gap > PICKUP_WHEEL_M:    # nearly on: let you close onto its wheel, where the shelter is,
+                want, down = min(target, max(0.0, me.speed - 0.3)), ACCEL_REJOIN   # before winding up
             elif self.speed >= target - 0.3:
                 self.mode = "pace"
             elif gap < 0.6:               # you are pushing it: keep in front
@@ -205,7 +212,7 @@ class Derny:
                     self.cues.append("sprint_done")
         elif self.mode == "attack":
             a = self.attack
-            got = self.gained(me)
+            got = WHEEL_GAP - gap         # self.gained(me), with the gap now
             if got >= a["target_m"] - (WHEEL_GAP if a["target_m"] >= self.L else 0.0):
                 self.gains.append({"target_m": a["target_m"], "time_s": round(elapsed - a["t0"], 1), "ok": True})
                 self.attack = None
@@ -223,7 +230,7 @@ class Derny:
         if self.mode == "rejoin":
             self.lane_target = STAYER_LANE
             want, up = max(target * 0.9, me.speed + REJOIN_PLUS), ACCEL_REJOIN
-            if self.gap(me) >= WHEEL_GAP:          # past you: drop in front and pace you back on
+            if self.gap(me) + step >= WHEEL_GAP:   # past you: drop in front and pace you back on
                 self.lane_target = 0.0
                 self.mode = "pickup"
         elif self.mode in ("pace", "pickup", "attack"):
