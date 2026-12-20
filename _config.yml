@@ -30,5 +30,10 @@ exclude:
   - run.sh
   - run-windows.bat
   - "*.log"
-# Shown when the site's link is shared (Open Graph / Twitter card).
-image: /docs/readme/social.jpg
+# Shown when a page's link is shared (Open Graph / Twitter card). jekyll-seo-tag reads it from
+# each page's front matter, so it is set for every page here.
+defaults:
+  - scope:
+      path: ""
+    values:
+      image: /docs/readme/social.jpg
