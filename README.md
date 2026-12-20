@@ -220,6 +220,7 @@ nothing is lost if the computer crashes.
 | `V` / `F` | street-level photos on/off / full screen |
 | `L` | swap road side (keep left/right) |
 | `M` | sound on/off |
+| `D` | devices: their state and latest data, Reconnect |
 | `P` | add a pacer |
 | `,` `.` / `;` | selected pacer −/+ 5% / select the next pacer |
 
@@ -228,7 +229,8 @@ nothing is lost if the computer crashes.
 - **Auto-pause** (on by default): when you stop pedalling and the bike rolls to a stop, the
   ride clock stops, and it carries on when you pedal. Never in races or group rides.
 - **Sensor warnings**: a red note on the ride screen names a sensor that stops sending data,
-  and the summary lists each dropout.
+  and the summary lists each dropout. The **Devices** button (`D`, or a click on the note) shows
+  each device's state and latest data, with Reconnect, while you keep riding.
 - **Workout audio cues** (off by default): a voice says what's next and beeps into each
   interval change.
 - **Climb milestones** (on by default): ticks on the climb panel's bar and a badge every

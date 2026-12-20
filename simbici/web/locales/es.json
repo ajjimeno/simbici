@@ -2081,6 +2081,21 @@
     "not_saved": "Sin guardar",
     "not_saved_title": "Salida de prueba: no se guardará"
   },
+  "ride_devices": {
+    "button": "Dispositivos",
+    "button_title": "Tus dispositivos: su estado y sus últimos datos",
+    "title": "Dispositivos",
+    "close": "Cerrar",
+    "live": "en directo",
+    "ago": "últimos datos hace {s} s",
+    "no_data_yet": "sin datos todavía",
+    "not_connected": "sin conectar",
+    "reconnect": "Reconectar",
+    "connect": "Conectar",
+    "reconnecting": "Reconectando…",
+    "none": "No hay dispositivos. Empareja los tuyos en Dispositivos después de la sesión.",
+    "hint": "La sesión sigue mientras está abierto. Los dispositivos Bluetooth se reconectan solos; Reconectar empieza de cero. Empareja un dispositivo nuevo en Dispositivos después de la sesión."
+  },
   "controls": {
     "start": "Empezar",
     "pause": "Pausa",

@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="/static/backup-settings.css">
 <link rel="stylesheet" href="/static/motivation.css">
 <link rel="stylesheet" href="/static/ride-assist.css">
+<link rel="stylesheet" href="/static/ride-devices.css">
 <link rel="stylesheet" href="/static/climb-milestones.css">
 <link rel="stylesheet" href="/static/track.css">
 <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
@@ -87,8 +88,15 @@
     <button id="btn-cam" title="Camera" data-i18n-title="controls.camera"><span data-i18n="controls.camera">Camera</span> <kbd>C</kbd></button>
     <button id="btn-street" title="Street-level photos" data-i18n-title="controls.street_title"><span data-i18n="controls.street">Street</span> <kbd>V</kbd></button>
     <button id="btn-sound" title="Wind, tyres and freewheel sounds" data-i18n-title="controls.sound_title"><span data-i18n="controls.sound">Sound</span> <kbd>M</kbd></button>
+    <button id="btn-devs" class="rider-only" title="Your devices: their state and latest data" data-i18n-title="ride_devices.button_title"><span id="devs-dots"></span><span data-i18n="ride_devices.button">Devices</span> <kbd>D</kbd></button>
     <span id="sim-box" class="hidden sim rider-only"><span data-i18n="controls.sim_rider">Sim rider</span> <button id="eff-minus" data-i18n="controls.easier">easier</button><b id="eff-val">100%</b><button id="eff-plus" data-i18n="controls.harder">harder</button></span>
     <span id="devstat"></span>
+  </div>
+  <!-- the devices panel (ride-devices.js): riding goes on while it is open -->
+  <div id="ride-devs" class="hidden rider-only" role="dialog" aria-labelledby="rd-title">
+    <header><h3 id="rd-title" data-i18n="ride_devices.title">Devices</h3><button id="rd-close" title="Close" data-i18n-title="ride_devices.close">×</button></header>
+    <div id="rd-list"></div>
+    <p class="hint" data-i18n="ride_devices.hint">Riding goes on while this is open. Bluetooth devices reconnect by themselves; Reconnect starts again from scratch. Pair a new device in Devices after the ride.</p>
   </div>
 </div>
 
