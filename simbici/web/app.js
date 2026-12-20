@@ -127,7 +127,9 @@ function onMessage(m) {
       break;
     case 'group': app.group = m; renderGroup(); break;
     case 'live': renderLive(m); if (app.riding) noSession(); break;
-    case 'devices': app.devices = m.devices; app.ant = m.ant; renderDevices(); break;
+    case 'devices': app.devices = m.devices; app.ant = m.ant;
+      if (m.names && app.settings) app.settings.device_names = m.names;   // names learnt since the settings were read
+      renderDevices(); break;
     case 'scan': renderScan(m); break;
     case 'control': onControl(m); break;
     case 'finished': showSummary(m); break;
@@ -624,8 +626,12 @@ const ROLES = () => [['trainer', t('devices.role.trainer.title'), t('devices.rol
   ['controls', t('devices.role.controls.title'), t('devices.role.controls.hint')],
   ['controls2', t('devices.role.controls2.title'), '']];
 const devState = (st) => (has(`devices.state.${st}`) ? t(`devices.state.${st}`) : esc(st));
+// a device's name, then its address (Bluetooth MAC / macOS id, ant:<profile>:<number>) small:
+// the address alone when no name is known; a simulator's address is only a label
+const devLabel = (d) => d.kind === 'sim' || !d.address || d.name === d.address ? esc(d.name || d.address)
+  : `${esc(d.name)} <span class="dev-addr">${esc(d.address)}</span>`;
 // the ride screen's devices button and panel (D)
-const rideDevices = initRideDevices({ app, send, esc, devState,
+const rideDevices = initRideDevices({ app, send, esc, devState, devLabel,
   roleTitle: (role) => (ROLES().find(r => r[0] === role) || [role, role])[1] });
 
 // simbici/ant/node.py INSTALL_HINT, shown in the rider's language; other stick messages are
@@ -639,7 +645,7 @@ function renderDevices() {
     const ctrl = role.startsWith('controls');
     const extra = d && ctrl ? [d.battery != null ? t('devices.battery', { pct: d.battery }) : '', d.firmware ? `fw ${esc(d.firmware)}` : ''].filter(Boolean).join(' · ') : '';
     return `<div class="slot"><h4>${title}</h4>
-      <div class="st ${d ? d.state : ''}">${d ? `${esc(d.name)} — ${devState(d.state)}${d.error ? ': ' + esc(d.error) : ''}${role === 'trainer' && d.state === 'connected' ? ' ' + (d.controllable ? t('devices.controllable') : t('devices.read_only')) : ''}${extra ? ' · ' + extra : ''}` : esc(hint)}</div>
+      <div class="st ${d ? d.state : ''}">${d ? `${devLabel(d)} — ${devState(d.state)}${d.error ? ': ' + esc(d.error) : ''}${role === 'trainer' && d.state === 'connected' ? ' ' + (d.controllable ? t('devices.controllable') : t('devices.read_only')) : ''}${extra ? ' · ' + extra : ''}` : esc(hint)}</div>
       ${ctrl && d ? `<div class="hint last-button" data-role="${role}">${app.lastButton ? esc(app.lastButton) : t('devices.press_button')}</div>` : ''}
       ${d ? `<button data-act="disconnect" data-role="${role}">${t('devices.disconnect')}</button> <button data-act="forget" data-role="${role}">${t('devices.forget')}</button>`
     : role === 'trainer' || role === 'hr' ? `<button data-act="sim" data-role="${role}">${t('devices.use_sim')}</button>` : ''}
@@ -680,7 +686,7 @@ function renderScan(m) {
   $('#scan-hint').textContent = [m.error, antText(m.ant)].filter(Boolean).join(' · ')
     || (m.devices.length ? t('devices.scan_pick') : t('devices.scan_none'));
   $('#scan-list').innerHTML = m.devices.map(d => `
-    <div class="card"><h3>${esc(d.name)}</h3><div class="meta">${esc(d.kinds.join(', '))} · ${d.ant ? 'ANT+' : `${d.rssi} dBm`}</div>
+    <div class="card"><h3>${esc(d.name)}</h3><div class="meta">${esc(d.kinds.join(', '))} · ${d.ant ? 'ANT+' : `${d.rssi} dBm`}${d.name !== d.address ? ` · <span class="dev-addr">${esc(d.address)}</span>` : ''}</div>
       <div class="row">${(d.kinds.includes('trainer') || d.kinds.includes('zwift') || d.kinds.includes('power') ? ['trainer'] : [])
     .concat(d.kinds.includes('power') ? ['power'] : []).concat(d.kinds.includes('hr') ? ['hr'] : [])
     .concat(d.kinds.includes('cadence') ? ['cadence'] : []).concat(d.kinds.includes('controls') ? ['controls'] : [])

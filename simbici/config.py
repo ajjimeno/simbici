@@ -294,6 +294,9 @@ class Settings:
     power_source: str = "auto"
     controls_address: str = ""    # Zwift Ride / Play / Click controller(s)
     controls2_address: str = ""
+    # the names of those devices by address (the scan's, or what the device says): a device that
+    # reconnects after a restart is known by its address only
+    device_names: dict = field(default_factory=dict)
     # remap controller buttons, e.g. {"y": "skip"}; see simbici/controls.py
     controller_buttons: dict = field(default_factory=dict)
 

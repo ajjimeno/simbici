@@ -28,6 +28,7 @@ from . import protocol as P
 log = logging.getLogger("simbici.ble")
 
 STALE_S = 3.0
+GAP_DEVICE_NAME = "00002a00-0000-1000-8000-00805f9b34fb"   # Generic Access: Device Name
 
 
 class Metrics:
@@ -127,6 +128,19 @@ class BleDevice(Device):
             except Exception:
                 pass
 
+    async def _learn_name(self, client) -> None:
+        """Known by its address only (reconnected from settings): the name the device gives
+        (GATT Device Name; some systems hide it, then it stays the address)."""
+        if self.name != self.address:
+            return
+        try:
+            raw = await asyncio.wait_for(client.read_gatt_char(GAP_DEVICE_NAME), 5.0)   # never holds up the setup
+        except Exception:
+            return
+        name = bytes(raw).decode("utf-8", errors="replace").strip("\x00 \r\n")[:64]
+        if name:
+            self.name = name
+
     async def _supervise(self) -> None:
         from bleak import BleakClient
 
@@ -138,6 +152,7 @@ class BleDevice(Device):
                 client = BleakClient(self.address, disconnected_callback=lambda _c: lost.set(), timeout=20.0)
                 await client.connect()
                 self._client = client
+                await self._learn_name(client)
                 await self._setup(client)
                 self._set_state("connected")
                 delay = 2.0
