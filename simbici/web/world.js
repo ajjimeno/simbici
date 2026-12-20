@@ -11,6 +11,7 @@ import { lodBands, budgetBands, pickDetail, pickShadow, animStep, roadGap } from
 import { CELL as SIGN_CELL, drawSign, drawPaint } from './climb-signs.js';
 import { SideRoads, SIDE_LOOKS, sideRoadArrays } from './side-roads.js';
 import { levelRevisits } from './revisits.js';
+import { UTURN_W, uturnRadius, uturnPath, uturnAt, uturnNear } from './uturn.js';
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
 import { treeRegion, treeMix, pickKind, treeShape, CONE, groundDryness, bushShape, BUSH_BAND } from './trees.js';
 import { mergeGeometries } from './vendor/jsm/utils/BufferGeometryUtils.js';
@@ -272,10 +273,17 @@ class RouteGeo {
     this.y = Float64Array.from(levelRevisits(this.x, this.z, this.y, this.d, this.n));
     this.length = this.d[this.n - 1];
     this.loop = !!route.loop;
-    // road half-width and "on a bridge" at each point; OpenStreetMap scenery refines them
+    this.origin = origin;
+    this.route = { x: this.x, y: this.y, z: this.z, d: this.d, n: this.n };   // without the road past its ends
+    this.lead = 0;            // points of road drawn before the start (setEnds)
+    this.dMin = 0; this.dMax = this.length;
+    this.reset();
+  }
+  // road half-width and "on a bridge" at each point (OpenStreetMap scenery refines them), and
+  // the spatial hash for "nearest road" queries
+  reset() {
     this.half = new Float32Array(this.n).fill(ROAD_HALF);
     this.bridge = new Uint8Array(this.n);
-    // spatial hash for "nearest road" queries
     this.cell = 40;
     this.grid = new Map();
     for (let i = 0; i < this.n - 1; i++) {
@@ -284,14 +292,48 @@ class RouteGeo {
       this.grid.get(k).push(i);
     }
   }
+  // The road drawn on past a point-to-point route's ends (never ridden): the scenery's
+  // ends {before, after}, each [[lat, lon, ele], ...] from the route's end outward. Its
+  // points get distances before 0 and past the route's length; the road meets the route's
+  // height at the end and eases to the given heights over 60 m. Widths and bridges are reset
+  // (applyScenery sets them again).
+  setEnds(ends) {
+    const r = this.route;
+    const tail = (list, i0) => {
+      if (this.loop || !Array.isArray(list) || list.length < 2) return [];
+      const out = [];
+      let px = r.x[i0], pz = r.z[i0], s = 0, dy = null;
+      for (const p of list) {
+        if (!Array.isArray(p) || ![p[0], p[1], p[2]].every(Number.isFinite)) return [];
+        const [X, Z] = this.origin.toLocal(p[1], p[0]);
+        if (dy === null) { dy = r.y[i0] - p[2]; continue; }   // the route's own end
+        const L = Math.hypot(X - px, Z - pz);
+        if (L < 0.5) continue;
+        s += L; px = X; pz = Z;
+        const t = Math.min(1, s / 60);
+        out.push([X, p[2] + dy * (1 - t * t * (3 - 2 * t)), Z, s]);
+        if (s > 400) break;
+      }
+      return out;
+    };
+    const before = tail(ends && ends.before, 0), after = tail(ends && ends.after, r.n - 1);
+    const n = before.length + r.n + after.length;
+    const x = new Float64Array(n), y = new Float64Array(n), z = new Float64Array(n), d = new Float64Array(n);
+    let k = 0;
+    for (let i = before.length - 1; i >= 0; i--, k++) [x[k], y[k], z[k], d[k]] = [before[i][0], before[i][1], before[i][2], -before[i][3]];
+    x.set(r.x, k); y.set(r.y, k); z.set(r.z, k); d.set(r.d, k); k += r.n;
+    for (const p of after) { [x[k], y[k], z[k], d[k]] = [p[0], p[1], p[2], this.length + p[3]]; k++; }
+    Object.assign(this, { x, y, z, d, n, lead: before.length, dMin: d[0], dMax: d[n - 1] });
+    this.reset();
+  }
   key(x, z) { return Math.floor(x / this.cell) + ',' + Math.floor(z / this.cell); }
   applyScenery(sc) {
     const inRange = (list, d) => (list || []).find(r => d >= r[0] && d <= r[1]);
     for (let i = 0; i < this.n; i++) {
-      const w = inRange(sc.width, this.d[i]);
+      const w = inRange(sc.width, Math.max(0, Math.min(this.length, this.d[i])));   // past the ends: the end's width
       // a little narrower than the mapped width: that includes the gutters and painted edges
       this.half[i] = w ? Math.max(1.6, Math.min(4.6, w[2] / 2 - 0.15)) : ROAD_HALF;
-      this.bridge[i] = inRange(sc.bridges, this.d[i]) ? 1 : 0;
+      this.bridge[i] = this.d[i] >= 0 && this.d[i] <= this.length && inRange(sc.bridges, this.d[i]) ? 1 : 0;
     }
     // ease width changes over ~60 m so the road never steps
     const h = Float32Array.from(this.half);
@@ -310,6 +352,16 @@ class RouteGeo {
   halfAt(dist) {
     if (this.turn != null) dist = this.fold(dist);
     return this.half[Math.min(this.n - 1, this.index(Math.max(0, dist)))];
+  }
+  // the road at `dist` along the route without folding or wrapping, past its ends too
+  // (the road drawn there, setEnds; beyond that, its last point)
+  atRoad(dist, out = new THREE.Vector3()) {
+    dist = Math.max(this.dMin, Math.min(this.dMax, dist));
+    const i = Math.min(this.n - 2, this.index(dist));
+    const seg = this.d[i + 1] - this.d[i], f = seg > 0 ? Math.max(0, Math.min(1, (dist - this.d[i]) / seg)) : 0;
+    return out.set(this.x[i] + (this.x[i + 1] - this.x[i]) * f,
+      this.y[i] + (this.y[i + 1] - this.y[i]) * f,
+      this.z[i] + (this.z[i + 1] - this.z[i]) * f);
   }
   index(dist) {
     let lo = 0, hi = this.n - 1;
@@ -969,9 +1021,14 @@ export class World {
 
   // OpenStreetMap scenery for the current route arrived: rebuild the road at its real width,
   // add guardrails, bridges and buildings, and re-carve the terrain near the road.
+  // Without OpenStreetMap scenery (turned off, or not downloaded) the server still sends the
+  // road past the route's ends.
   setScenery(sc) {
-    if (!this.geo || !sc || !sc.version) return;
+    if (!this.geo || !sc) return;
+    if (!sc.version) { if (sc.ends) this.setRoadEnds(sc.ends); return; }
     this.scenery = sc;
+    this.geo.setEnds(sc.ends);
+    this.uturns = null;
     this.geo.applyScenery(sc);
     this.sideRoads = Array.isArray(sc.roads) && sc.roads.length ? new SideRoads(sc.roads, this.origin) : null;
     this.setRoadside(sc);
@@ -985,6 +1042,17 @@ export class World {
     this.furniture = this.makeFurniture();
     for (const f of this.furniture) this.scene.add(f);
     if (this.signSpec) this.setClimbSigns(this.signSpec);     // the road's real width moves them
+    this.recarveNear();
+  }
+
+  // The road drawn on past the route's ends (RouteGeo.setEnds), without other scenery.
+  setRoadEnds(ends) {
+    this.geo.setEnds(ends);
+    this.uturns = null;
+    for (const o of [this.road, this.shoulder]) {
+      o.geometry.dispose();
+      o.geometry = o === this.road ? roadGeometry(this.geo) : shoulderGeometry(this.geo);
+    }
     this.recarveNear();
   }
 
@@ -1201,8 +1269,11 @@ export class World {
 
   // Out and back: past `turn` metres the rider comes back down the same road.
   // finishAtTop: hill repeats that end at the top (the FINISH arch stays there)
-  setTurnaround(turn, finishAtTop = false) {
+  // finishAt: the ride's length (no U-turn drawn there; null: until the rider stops)
+  setTurnaround(turn, finishAtTop = false, finishAt = turn != null ? 2 * turn : null) {
     if (this.geo) this.geo.turn = turn ?? null;
+    this.turnFinish = finishAt ?? Infinity;
+    this.uturns = null;
     // the ride now ends back at the start: no FINISH arch at the top
     if (this.finishArch) this.finishArch.visible = turn == null || finishAtTop;
     this.lastDir = null; this.ghostDir = null;
@@ -2529,6 +2600,8 @@ export class World {
   // `holder` keeps the eased heading (under dirKey): the world, or a competitor's record.
   // speed (m/s): the rider leans into bends by atan(v²/(g R)) = atan(v ω / g), ω the turn rate.
   placeRider(obj, dist, lane, dirKey, dt = 0, holder = this, speed = 0) {
+    const ut = this.uturnPlace(dist, lane);
+    if (ut) return this.poseRider(obj, ut.p, ut.ahead, ut.back, 1.0, Math.atan2(ut.back.x - ut.ahead.x, ut.back.z - ut.ahead.z), holder, dirKey, dt, speed);
     const p = this.geo.at(dist), ahead = this.geo.at(dist + 6), back = this.geo.at(dist - 6);
     const raw = new THREE.Vector3().subVectors(ahead, back); raw.y = 0;
     const prev = holder[dirKey];
@@ -2546,6 +2619,15 @@ export class World {
       }
     }
     const dir = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
+    const at = p.clone().add(new THREE.Vector3(dir.z, 0, -dir.x).multiplyScalar(lane));
+    return this.poseRider(obj, at, ahead, back, 6, yaw, holder, dirKey, dt, speed);
+  }
+
+  // Stand a rider at `at` (on the road), facing `yaw`, pitched by the rise from `back` to
+  // `ahead` (each `half` m away), leaning into the turn; the heading and lean kept in holder[dirKey].
+  poseRider(obj, at, ahead, back, half, yaw, holder, dirKey, dt, speed) {
+    const prev = holder[dirKey];
+    const dir = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
     let lean = prev && prev.lean ? prev.lean : 0;
     if (prev && dt > 0) {
       const w = Math.atan2(Math.sin(yaw - prev.yaw), Math.cos(yaw - prev.yaw)) / dt;   // rad/s, left +
@@ -2553,12 +2635,47 @@ export class World {
       lean += (want - lean) * Math.min(1, dt * 5);
     }
     holder[dirKey] = { yaw, lean };
-    obj.position.copy(p).add(new THREE.Vector3(dir.z, 0, -dir.x).multiplyScalar(lane));
+    obj.position.copy(at);
     obj.position.y += 0.12;
     obj.rotation.set(0, yaw, 0);
-    obj.rotateX(Math.atan2(ahead.y - back.y, 12));
+    const rise = ahead.y - back.y;
+    obj.rotateX(Math.atan2(rise, 2 * half));
     obj.rotateZ(lean);
-    return { p, dir, grade: isFinite(ahead.y - back.y) ? (ahead.y - back.y) / 12 : 0 };
+    return { p: at, dir, grade: isFinite(rise) ? rise / (2 * half) : 0 };
+  }
+
+  // On the U-turn of an out-and-back (uturn.js): {p (the rider's place), ahead, back (1 m
+  // along the path either way)}, or null away from the turns.
+  uturnPlace(dist, lane) {
+    const g = this.geo;
+    if (!g || g.turn == null || g.loop) return null;
+    const near = uturnNear(dist, g.turn);
+    if (!near) return null;
+    const centre = 2 * g.turn * near.k + (near.top ? g.turn : 0);
+    if (centre >= this.turnFinish - 1) return null;          // the ride ends there: no turn
+    const d0 = near.top ? g.turn : 0, sg = near.top ? 1 : -1;
+    const key = `${near.top ? 't' : 'b'}${lane.toFixed(2)}`;
+    const cache = this.uturns || (this.uturns = new Map());
+    let path = cache.get(key);
+    if (!path) {
+      // room past the turn: the road drawn past the route's end, or the rest of the route
+      // (turned around part way up), a little short of where it stops
+      const room = near.top ? g.dMax - d0 : d0 - g.dMin;
+      const half = g.halfAt(d0);
+      const R = uturnRadius(half, lane);
+      path = uturnPath(lane, R, Math.max(0, Math.min(R, room - 1.5, 3)));
+      cache.set(key, path);
+    }
+    const place = (off, ahead) => {
+      const [u, v] = uturnAt(path, off, ahead);
+      const d = d0 + sg * u;
+      const a = g.atRoad(d + 1), b = g.atRoad(d - 1), p = g.atRoad(d);
+      let fx = (a.x - b.x) * sg, fz = (a.z - b.z) * sg;
+      const L = Math.hypot(fx, fz) || 1; fx /= L; fz /= L;
+      p.x += fz * v; p.z += -fx * v;           // v along (forward.z, -forward.x), as a lane
+      return p;
+    };
+    return { p: place(near.off, 0), ahead: place(near.off, 1), back: place(near.off, -1) };
   }
 
   animateRider(dt, grade = 0) {
