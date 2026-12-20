@@ -263,6 +263,25 @@ def test_dropped_riders_lose_the_draft_and_the_derny_does_not_wait(tmp_path):
     assert min(late) > 20 and max(d for t, g, d in gaps if t > 110) < 0.05
 
 
+def test_derny_picks_up_a_rider_who_holds_a_steady_power(tmp_path):
+    """Pickup rolls you up to speed on its wheel, also when you just hold your power (the
+    simulator's rider, or riding steadily below the target): it does not wind up until you are
+    on the wheel, so the gap does not settle at 4-5 m with little shelter. (It used to see you
+    a tick's travel closer than you were.)"""
+    s0 = Settings()
+    s0.ftp_w = 250
+    plan = D.DernyPlan.clean({"target": "power", "sprint_laps": 0, "laps": 0, "minutes": 5})
+    seen = []
+    ride("derny", lambda s: 150.0, tmp_path, gear=Gear(54, 14), plan=plan, settings=s0, max_s=240,
+         each=lambda s, dev: seen.append((s.elapsed, s.derny.gap(s.me()), s.draft, s.speed)))
+    late = [(g, d, v) for t, g, d, v in seen if t > 90]
+    gaps = sorted(g for g, d, v in late)
+    assert gaps[len(gaps) // 2] < 2.0                       # on the wheel, most of the time
+    assert sum(d for g, d, v in late) / len(late) > 0.3    # with the shelter that goes with it
+    # and faster for it than the same watts alone (about 34 km/h)
+    assert sum(v for g, d, v in late) / len(late) * 3.6 > 38
+
+
 def test_gain_a_lap_drill(tmp_path):
     for gain, target in (("full", 250.0), ("half", 125.0)):
         plan = D.DernyPlan.clean({"start_kmh": 40, "step_laps": 0, "sprint_laps": 0, "laps": 40, "gain": gain})
@@ -275,12 +294,18 @@ def test_gain_a_lap_drill(tmp_path):
             if s.derny.mode == "attack":
                 return 700.0
             return hold_the_wheel(s)
-        s = ride("derny", power, tmp_path, gear=Gear(56, 14), plan=plan, max_s=400)
+        at_gain = []
+
+        def each(s, dev):
+            if s.derny.gains and not at_gain:
+                at_gain.append((s.derny.pos - s.pos, s.derny.gap(s.me())))
+        s = ride("derny", power, tmp_path, gear=Gear(56, 14), plan=plan, max_s=400, each=each)
         g = s.derny.gains
         assert g and g[0]["ok"] and g[0]["target_m"] == target and 20 < g[0]["time_s"] < 200
         assert "gained" in [c["kind"] for c in s.cues]
-        if gain == "full":   # back on the derny's wheel, a lap up on it
-            assert s.derny.pos - s.pos > 0 and s.derny.gap(s.me()) < 5
+        if gain == "full":   # back on the derny's wheel, a lap up on it, as the lap is gained
+            ahead, gap = at_gain[0]
+            assert ahead > 0 and 0 <= gap < 5
     # no drill: attacking does nothing
     s = TrackSession(Settings(), Devices(), tmp_path, E.make("derny"), Gear(54, 14), derny_plan=D.DernyPlan())
     s.state = "riding"
