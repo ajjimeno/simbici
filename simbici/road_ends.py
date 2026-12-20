@@ -20,7 +20,8 @@ from .osm import M_LAT
 TAIL_M = 250.0          # m of road drawn past each end
 STEP_M = 8.0            # m between its points
 HEADING_M = 25.0        # the direction at an end: over the route's last this many metres
-FIND_M = 30.0           # a side road this close to an end can continue it...
+FIND_M = 30.0           # a side road this close to an end can continue it (this far on)...
+BESIDE_M = 6.0          # ...joining it at most this far to the side of the way on...
 ALIGN = 0.5             # ...when it goes on within 60° of the route's direction there
 JUNCTION_M = 15.0       # another side road this close: the end is a junction, nothing added
 EASE_M = 120.0          # the route's height at the end eases to the terrain's over this
@@ -73,20 +74,15 @@ def _walk(poly: list, start: tuple[float, float], length: float) -> list:
 
 
 def _resample(poly: list, step: float) -> list:
-    """The polyline every ``step`` metres (its first and last points kept)."""
-    out, carry = [poly[0]], 0.0
+    """The polyline with its own points kept and every piece cut into equal steps of at most
+    ``step`` metres."""
+    out = [poly[0]]
     for a, b in zip(poly, poly[1:]):
         L = math.hypot(b[0] - a[0], b[1] - a[1])
-        s = step - carry
-        while s <= L - 1e-6:
-            f = s / L
-            out.append((a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f))
-            s += step
-        carry = (carry + L) % step
-    if math.hypot(out[-1][0] - poly[-1][0], out[-1][1] - poly[-1][1]) > step * 0.3 or len(out) < 2:
-        out.append(poly[-1])
-    else:
-        out[-1] = poly[-1]          # a last step shorter than that: its point moved to the end
+        if L < 0.5:
+            continue
+        k = max(1, math.ceil(L / step - 1e-9))
+        out.extend((a[0] + (b[0] - a[0]) * i / k, a[1] + (b[1] - a[1]) * i / k) for i in range(1, k + 1))
     return out
 
 
@@ -121,8 +117,8 @@ def _continuation(roads: list, fr: _Frame, hx: float, hy: float):
                 if el < 5:
                     continue
                 align = (ex * hx + ey * hy) / el
-                # in front of the end, not off to the side behind it
-                front = (qx * hx + qy * hy) >= -3.0
+                # in front of the end, not off to the side behind it, nor a road beside it
+                front = (qx * hx + qy * hy) >= -3.0 and abs(qx * hy - qy * hx) <= BESIDE_M
                 if align >= ALIGN and front:
                     score = align - q / 60.0
                     if score > best_score:
@@ -230,7 +226,7 @@ def with_ends(route: dict, data: Optional[dict], dem: Optional[Callable]) -> dic
     if route.get("loop") or len(pts) < 2 or pts[-1][3] < 2 * HEADING_M:
         return out
     roads = list(out.get("roads") or [])
-    ends, cuts = {}, {}
+    ends, cut = {}, False
     for key, at_start in (("before", True), ("after", False)):
         try:
             tail, used = _end(pts, at_start, roads, dem)
@@ -238,13 +234,12 @@ def with_ends(route: dict, data: Optional[dict], dem: Optional[Callable]) -> dic
             continue
         if tail and len(tail) >= 2:
             ends[key] = tail
-            if used and used[0] not in cuts:
-                cuts[used[0]] = used[1]
-    if cuts:
-        kept = []
-        for ri, r in enumerate(roads):
-            kept.extend(cuts[ri] if ri in cuts else [r])
-        out["roads"] = kept
+            if used:      # that road, less the part drawn as the tail (the other end sees it so)
+                ri, left = used
+                roads = roads[:ri] + left + roads[ri + 1:]
+                cut = True
+    if cut:
+        out["roads"] = roads
     if ends:
         out["ends"] = ends
     return out

@@ -48,5 +48,33 @@ assert.deepEqual(uturnNear(1990, 1000), { top: false, off: -10, k: 1 });
 assert.deepEqual(uturnNear(2010, 1000), { top: false, off: 10, k: 1 });
 assert.deepEqual(uturnNear(3000, 1000), { top: true, off: 0, k: 1 });
 assert.equal(uturnNear(10, 1000), null);          // the start of the ride is no turn
-assert.equal(uturnNear(30, 50), null);            // too short a route for one
+// a short out and back (60 m): the window shrinks to half of it
+assert.deepEqual(uturnNear(40, 60, 30), { top: true, off: -20, k: 0 });
+// turned around at 500 m by hand: only after it, never at the start again
+assert.equal(uturnNear(490, 500, 35, true), null);
+assert.deepEqual(uturnNear(510, 500, 35, true), { top: true, off: 10, k: 0 });
+assert.equal(uturnNear(995, 500, 35, true), null);
 console.log('uturn ok');
+
+// ends exactly W back whatever the radius (no jump on leaving the path)
+for (const R of [2.7, 3.13, 1.2]) {
+  const p = uturnPath(-1.3, R, 0);
+  assert.equal(p.u[p.u.length - 1], -UTURN_W); assert.equal(p.v[p.v.length - 1], 1.3);
+  near(uturnAt(p, 0)[0], 0, 0.15);
+}
+// turned around where the rider was: in the lane at the turn, the half circle ahead
+{
+  const R = 3, p = uturnPath(-1.3, R, R + 7.5, 20, 0);
+  near(uturnAt(p, 0)[0], 0, 1e-9); near(uturnAt(p, 0)[1], -1.3, 1e-9);
+  near(uturnAt(p, 20)[0], -20); near(uturnAt(p, 20)[1], 1.3);
+  let maxU = -Infinity; for (const x of p.u) maxU = Math.max(maxU, x);
+  near(maxU, R + 7.5, 0.01);
+  for (let i = 1; i < p.u.length; i++) assert.ok(Math.hypot(p.u[i] - p.u[i - 1], p.v[i] - p.v[i - 1]) < 0.3);
+}
+// a short window: still from the lane to the other lane without a jump
+{
+  const p = uturnPath(-1.3, 3, 0, 12);
+  near(p.v[0], -1.3, 1e-6); near(p.v[p.v.length - 1], 1.3, 1e-6);
+  for (let i = 1; i < p.u.length; i++) assert.ok(Math.hypot(p.u[i] - p.u[i - 1], p.v[i] - p.v[i - 1]) < 0.3);
+}
+console.log('paths ok');

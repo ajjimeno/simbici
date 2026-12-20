@@ -78,6 +78,40 @@ def test_a_road_off_to_the_side_behind_the_end_is_not_taken():
     assert abs(xy(after[-1])[0]) < 1                     # straight on north instead
 
 
+def test_a_road_beside_the_end_is_not_taken():
+    # a road running on north 25 m east of the end, not joining it
+    beside = ["plain", 6, [north(990, 25), north(1300, 25)]]
+    out = road_ends.with_ends(route(), {"version": osm.VERSION, "roads": [beside]}, None)
+    assert abs(xy(out["ends"]["after"][-1])[0]) < 1
+    assert out["roads"] == [beside]
+
+
+def test_a_road_both_ends_join_is_cut_for_both():
+    # a horseshoe: the route goes north 1 km, ends 14 m short of a mapped road that runs on north,
+    # round and back south to 14 m before the start
+    r = route()
+    loop_road = ["plain", 6, [north(1014), north(1400), north(1400, -100), north(-400, -100), north(-400), north(-14)]]
+    out = road_ends.with_ends(r, {"version": osm.VERSION, "roads": [loop_road]}, None)
+    assert set(out["ends"]) == {"before", "after"}
+    # what is drawn as side road no longer covers either tail
+    for key in ("before", "after"):
+        tail = out["ends"][key]
+        mid = xy(tail[len(tail) // 2])
+        for rd in out["roads"]:
+            pts = [xy(p) for p in rd[2]]
+            for a, b in zip(pts, pts[1:]):
+                L2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2
+                t = max(0, min(1, ((mid[0] - a[0]) * (b[0] - a[0]) + (mid[1] - a[1]) * (b[1] - a[1])) / L2))
+                assert math.dist(mid, (a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)) > 3
+
+
+def test_the_tail_keeps_the_mapped_road_s_corners():
+    pts = road_ends._resample([(0.0, 0.0), (8.0, 0.0), (8.0, 8.0)], 8.0)
+    assert (8.0, 0.0) in pts and pts[-1] == (8.0, 8.0)
+    pts = road_ends._resample([(0.0, 0.0), (20.0, 0.0)], 8.0)
+    assert len(pts) == 4 and pts[-1] == (20.0, 0.0)
+
+
 def test_heights_meet_the_route_then_follow_the_terrain_gently():
     def dem(lats, lons):        # the terrain drops 30 % north of the summit; 20 m under the route there
         return [580.0 - max(0.0, xy([a, b])[1] - 1000) * 0.3 for a, b in zip(lats, lons)]

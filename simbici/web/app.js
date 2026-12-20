@@ -705,7 +705,7 @@ function onControl(m) {
   $$('.last-button').forEach(el => el.textContent = app.lastButton);
   if (m.turned && app.rideRoute) {    // turned around (the handlebar's ↓ twice): back to the start
     app.rideRoute = { ...turnedAt(app.rideRoute, m.turned.turnaround_m), climbs: m.turned.climbs || [] };
-    world.setTurnaround(m.turned.turnaround_m, false);
+    world.setTurnaround(m.turned.turnaround_m, false, 2 * m.turned.turnaround_m, true);
     world.setGhost(false); $('#m-ghost-box').classList.add('hidden');   // the server drops the ghost
     drawHudProfile(); showClimbSigns(app.rideRoute);
   }
