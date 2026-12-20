@@ -79,7 +79,9 @@ def _resample(poly: list, step: float) -> list:
     out = [poly[0]]
     for a, b in zip(poly, poly[1:]):
         L = math.hypot(b[0] - a[0], b[1] - a[1])
-        if L < 0.5:
+        if L < 0.5:             # a sliver: its end point stands for the last one (never the route's end)
+            if len(out) > 1:
+                out[-1] = b
             continue
         k = max(1, math.ceil(L / step - 1e-9))
         out.extend((a[0] + (b[0] - a[0]) * i / k, a[1] + (b[1] - a[1]) * i / k) for i in range(1, k + 1))

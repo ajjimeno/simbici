@@ -108,6 +108,8 @@ def test_a_road_both_ends_join_is_cut_for_both():
 def test_the_tail_keeps_the_mapped_road_s_corners():
     pts = road_ends._resample([(0.0, 0.0), (8.0, 0.0), (8.0, 8.0)], 8.0)
     assert (8.0, 0.0) in pts and pts[-1] == (8.0, 8.0)
+    pts = road_ends._resample([(0.0, 0.0), (8.0, 0.0), (8.3, 0.0)], 8.0)
+    assert pts[-1] == (8.3, 0.0)                          # a last sliver still reaches the end
     pts = road_ends._resample([(0.0, 0.0), (20.0, 0.0)], 8.0)
     assert len(pts) == 4 and pts[-1] == (20.0, 0.0)
 
