@@ -1,6 +1,6 @@
 # simbici
 
-A **free bike simulator** for indoor cycling: ride and **race on any road in the world** in 3D,
+A **free cycling simulator** for indoor cycling: ride and **race on any road in the world** in 3D,
 or on the **track**. Import a GPX file or pick a famous climb, race others online or bots, or
 ride timed events on a velodrome. Source-available, free for non-commercial use.
 The terrain comes from real elevation data, with satellite imagery on top. Your smart trainer
