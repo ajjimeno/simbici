@@ -41,6 +41,14 @@ the trainer's growing resistance until it stalls, as on a real trainer, unless E
   ride, and the summary lists them ("Heart rate sent no data at 12:30 for 0:08"). Samples
   from those stretches are marked, so their zeros don't pull NP down. A device you remove
   on the Devices tab is not warned about.
+- **Devices during a ride.** The **Devices** button in the ride controls has a dot per device:
+  green while its data flows, amber while it connects or has sent nothing for 3 s, red (and the
+  button outlined) when it is disconnected or the trainer is missing. It, `D` or a click on a
+  sensor warning opens a panel with each device, its state, its latest number ("202 W · live",
+  "last data 8 s ago": no number once it is old) and **Reconnect**, which starts its connection again from
+  scratch; a remembered device that is not connected has **Connect**. The ride goes on while
+  the panel is open. Bluetooth and ANT+ devices also reconnect by themselves, and a trainer
+  that comes back gets its ERG target or slope again. Pair a new device on the Devices tab.
 - **Workout audio cues** (off by default; **Rider** tab → *Workout audio cues*, kept in this
   browser). During a workout a voice says what's next 10 s ahead ("Next: 3 minutes at 250
   watts in 10 seconds"), beeps 3-2-1 into each interval change, and says *Halfway*, *Last

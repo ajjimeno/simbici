@@ -657,6 +657,7 @@ class RideSession:
                            "off_because": self.no_autopause_reason() if self.autopause.enabled else None,
                            "still_s": round(self.autopause.still_s, 1)},
             "dropouts": self.sensors.state(),
+            "sensors": self.sensors.readings(),
             "climbed": round(self.climbed), "kj": round(self.energy_j / 1000),
             "wkg": round(r["power"] / max(1.0, self.settings.rider_weight_kg), 2),
             "activity_id": self.activity_id,

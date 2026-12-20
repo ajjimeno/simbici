@@ -2081,6 +2081,21 @@
     "not_saved": "Not saved",
     "not_saved_title": "Test ride: it won't be saved"
   },
+  "ride_devices": {
+    "button": "Devices",
+    "button_title": "Your devices: their state and latest data",
+    "title": "Devices",
+    "close": "Close",
+    "live": "live",
+    "ago": "last data {s} s ago",
+    "no_data_yet": "no data yet",
+    "not_connected": "not connected",
+    "reconnect": "Reconnect",
+    "connect": "Connect",
+    "reconnecting": "Reconnecting…",
+    "none": "No devices. Pair them in Devices after the ride.",
+    "hint": "Riding goes on while this is open. Bluetooth devices reconnect by themselves; Reconnect starts again from scratch. Pair a new device in Devices after the ride."
+  },
   "controls": {
     "start": "Start",
     "pause": "Pause",

@@ -415,3 +415,38 @@ def test_a_ride_held_by_a_failed_save_is_not_auto_paused(tmp_path):
     snap = sess.snapshot()
     assert snap["state"] == "paused" and snap["save_error"] and not snap["auto_pause"]["paused"]
     assert "paused_s" in sess.summary() and sess.summary()["auto_pauses"] == 1
+
+
+# ------------------------------------------------------------- devices panel --
+def test_readings_say_each_devices_latest_number_and_its_age():
+    rig = Rig(roles=("trainer", "hr", "power", "controls"))
+    w = SensorWatch(rig.dm, after_s=5.0, clock=rig.clock)
+    assert w.readings() == {"trainer": {"age": None, "value": None}, "hr": {"age": None, "value": None},
+                            "power": {"age": None, "value": None}}   # a controller sends no readings
+    rig.send(trainer_power=201.6, trainer_cadence=88, hr=141, pm_cadence=90)
+    assert w.readings()["trainer"] == {"age": 0.0, "value": 202}
+    rig.clock.t += 3.25
+    rig.send(trainer_cadence=89)
+    assert w.readings() == {"trainer": {"age": 0.0, "value": None}, "hr": {"age": 3.2, "value": None},
+                            "power": {"age": 3.2, "value": None}}   # power and HR stopped 3.25 s ago: no number
+    rig.send(trainer_power=180, hr=150)
+    assert w.readings()["trainer"] == {"age": 0.0, "value": 180} and w.readings()["hr"] == {"age": 0.0, "value": 150}
+
+
+def test_a_speed_only_sensor_has_readings():
+    rig = Rig(roles=("trainer", "cadence"))
+    w = SensorWatch(rig.dm, after_s=5.0, clock=rig.clock)
+    rig.send(cad_speed=8.3)
+    assert w.readings()["cadence"] == {"age": 0.0, "value": None}
+
+
+def test_devices_panel_js():
+    import shutil
+    import subprocess
+    from pathlib import Path
+    if not shutil.which("node"):
+        pytest.skip("node not installed")
+    root = Path(__file__).resolve().parent.parent
+    r = subprocess.run(["node", str(root / "tests/js/ride-devices.test.mjs")], capture_output=True, text=True,
+                       timeout=60, encoding="utf-8")
+    assert r.returncode == 0, r.stdout + r.stderr

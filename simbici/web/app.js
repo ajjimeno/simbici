@@ -15,6 +15,7 @@ import { initBackupSettings } from './backup-settings.js';
 import { initMotivation } from './motivation.js';
 import { t, has, fmt, errorText, LANGUAGES, languagePref, setLanguage, onLanguageChange, setUnits, unitsPreference, toUnit, unitInput, readUnitInput } from './i18n.js';
 import { initRideAssist } from './ride-assist.js';
+import { initRideDevices } from './ride-devices.js';
 import { ScreenWakeLock } from './wake-lock.js';
 import { ClimbMilestones, categorised, marks, badge } from './climb-milestones.js';
 import { signPlan, baseName } from './climb-signs.js';
@@ -623,6 +624,9 @@ const ROLES = () => [['trainer', t('devices.role.trainer.title'), t('devices.rol
   ['controls', t('devices.role.controls.title'), t('devices.role.controls.hint')],
   ['controls2', t('devices.role.controls2.title'), '']];
 const devState = (st) => (has(`devices.state.${st}`) ? t(`devices.state.${st}`) : esc(st));
+// the ride screen's devices button and panel (D)
+const rideDevices = initRideDevices({ app, send, esc, devState,
+  roleTitle: (role) => (ROLES().find(r => r[0] === role) || [role, role])[1] });
 
 // simbici/ant/node.py INSTALL_HINT, shown in the rider's language; other stick messages are
 // exception texts and stay as they are
@@ -654,6 +658,7 @@ function renderDevices() {
     $('#eff-val').title = t('hud.sim_effort_title', { watts: Math.round((tr.ftp || 200) * 0.72 * tr.effort) });
   }
   renderDevstat();
+  rideDevices.render();
   const ant = app.ant || {};   // the ANT+ USB stick (its messages are English from simbici/ant)
   $('#ant-status').textContent = ant.state === 'ready' ? t('devices.ant.in_use', { used: ant.channels_used, total: ant.channels })
     : antText(ant.message);
@@ -1382,6 +1387,7 @@ function enterHud(rideRoute, { workout = null, spectator = false, racing = false
 // Back from the HUD (or the ride summary) to the menu.
 function leaveHud() {
   $('#summary').classList.add('hidden'); $('#hud').classList.add('hidden'); $('#menu').classList.remove('hidden');
+  rideDevices.leave();
   $('#hud').classList.remove('spectating');
   if (race.active) race.leave();
   app.riding = app.spectating = app.racing = false; app.autoStarted = false;
@@ -1620,6 +1626,7 @@ function updateHud(s) {
   $('#ride-state').textContent = s.auto_pause && s.auto_pause.paused && s.state === 'riding' ? t('hud.state.auto_paused')
     : has(`hud.state.${s.state}`) ? t(`hud.state.${s.state}`) : s.state;
   rideAssist.onState(s);
+  rideDevices.onState(s);
   $('#btn-go').innerHTML = `${s.state === 'riding' ? t('controls.pause') : s.state === 'ready' ? t('controls.start') : t('controls.resume')} <kbd>${t('controls.space_key')}</kbd>`;
   $('#erg-box').classList.toggle('hidden', s.mode !== 'erg' || !!s.workout);
   $('#erg-w').textContent = `${Math.round(s.erg_watts)} W`;
@@ -1796,6 +1803,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === 'v') toggleStreet();
   else if (k === 'f') $('#street').classList.toggle('big');
   else if (k === 'm') toggleSound();
+  else if (k === 'd') rideDevices.toggle();
   sound.start(); rideAssist.cues.prime();   // any key counts as the user gesture audio needs
 });
 

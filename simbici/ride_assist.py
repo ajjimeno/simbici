@@ -24,6 +24,15 @@ FRESH_S = 2.0          # data this recent counts as "reporting" (seen, or back a
 STOP_SPEED = 0.5       # m/s (1.8 km/h): below this and not pedalling counts as stopped
 PEDAL_W = 10.0         # watts that count as pedalling (noise on an idle power meter stays below)
 
+LIVE_S = 3.0           # a reading older than this is not shown as the device's number now
+# device role -> the metric keys its data arrives in, the main number (devices panel) first
+READING_KEYS = {
+    "trainer": ("trainer_power", "trainer_cadence", "trainer_speed", "trainer_hr"),
+    "power": ("pm_power", "pm_cadence"),
+    "cadence": ("cad_cadence", "cad_speed"),
+    "hr": ("hr",),
+}
+
 
 def _source(key: str) -> str:
     """Which device a metric key comes from: the trainer's keys share one source."""
@@ -130,6 +139,23 @@ class SensorWatch:
         """The open dropouts, for the HUD."""
         now = self.clock()
         return [{"sensor": d["sensor"], "why": d["why"], "s": round(now - d["at"])} for d in self.active.values()]
+
+    def readings(self) -> dict:
+        """Each connected sensor device's latest data, for the HUD's devices panel:
+        role -> {"age": seconds since it last sent anything (None: nothing yet), "value": its
+        main number now (W, bpm, rpm; None: none)}. Controllers send no readings."""
+        devs = getattr(self.devices, "devices", None) or {}
+        vals = getattr(getattr(self.devices, "metrics", None), "_v", {})
+        now = self.clock()
+        out = {}
+        for role, keys in READING_KEYS.items():
+            if role not in devs:
+                continue
+            items = [vals[k] for k in keys if k in vals]
+            main = vals.get(keys[0])      # its own age: speed can flow on while power stopped
+            out[role] = {"age": round(max(0.0, now - max(ts for _, ts in items)), 1) if items else None,
+                         "value": round(main[0]) if main and now - main[1] <= LIVE_S else None}
+        return out
 
     def missing(self) -> list[str]:
         """The readings that are not real right now (recorded with each sample as "gap")."""
