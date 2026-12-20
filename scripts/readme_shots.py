@@ -538,7 +538,10 @@ async def run(chrome: str, work: Path, out: Path, only: list[str], gl: str, cach
             threading.Thread(target=fetch_scenery, args=(base, cache, rid), daemon=True).start()
         aid = None
         if "activity" in only:       # ridden here, then the server reads it from the data folder
-            aid = make_activity(home, next(v for k, v in names.items() if k.startswith(ACTIVITY_ROUTE)), ACTIVITY_WORKOUT)
+            # in a thread, off this event loop: on it, each minute's checkpoint would be a task
+            # that ran after the final save and wrote the first minute over the whole ride
+            aid = await asyncio.to_thread(make_activity, home, next(v for k, v in names.items() if k.startswith(ACTIVITY_ROUTE)),
+                                          ACTIVITY_WORKOUT)
         b = Browser(chrome, work, "1600,900", gl=gl)
         await b.start()
         await b.cmd("Page.addScriptToEvaluateOnNewDocument",
