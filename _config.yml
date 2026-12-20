@@ -1,0 +1,34 @@
+# GitHub Pages site (https://ajjimeno.github.io/simbici/): README.md is the home page and
+# docs/*.md the other pages. It exists so search engines find the project.
+title: simbici
+tagline: Free bike simulator, ride and race on any road in the world or on the track
+description: >-
+  Free bike simulator: ride and race on any road in the world in 3D, or on a 250 m velodrome.
+  Import a GPX route or pick a famous climb, and your smart trainer (Zwift Hub, Wahoo KICKR,
+  Tacx, Elite, Saris or any FTMS trainer) follows the real gradient. Race others online or bots,
+  track events with derny pacing, workouts in ERG mode, TCX export for Strava.
+  Windows, macOS, Linux.
+url: https://ajjimeno.github.io
+baseurl: /simbici
+lang: en
+theme: jekyll-theme-cayman
+plugins:
+  - jekyll-seo-tag
+  - jekyll-sitemap
+  - jekyll-relative-links
+  - jekyll-readme-index
+relative_links:
+  enabled: true
+  collections: false
+exclude:
+  - simbici/
+  - simbici.egg-info/
+  - tests/
+  - scripts/
+  - changes/
+  - pyproject.toml
+  - run.sh
+  - run-windows.bat
+  - "*.log"
+# Shown when the site's link is shared (Open Graph / Twitter card).
+image: /docs/readme/social.jpg
