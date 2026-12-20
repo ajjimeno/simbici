@@ -2536,6 +2536,10 @@ export class World {
       this.lastSubj = sid;
       this.viewDist = subj ? subj.dist : null;
       this.updateCamera(dt, rp, subj ? subj.dir : dir, subj ? subj.dist : this.dist, subj ? subj.lean : (this.lastDir ? this.lastDir.lean : 0));
+      // the race's name tags, sized and sorted for this frame's camera: with the last frame's,
+      // a camera that jumps (a new camera mode, another rider followed) showed them a frame
+      // at the wrong size, a near one filling the screen
+      if (this.raceTags) { placeLabels(this.camera, this.renderer, this.raceTags); this.raceTags = null; }
       this.updateTreeLod();
       this.updateClimbSigns(dt);
       this.placeSunLight(rp, subj ? subj.dir : dir);
@@ -2587,7 +2591,7 @@ export class World {
       if (this.follow) tags.push({ id: '\u0000me', tag: this.meTag, pos: this.meTag.getWorldPosition(new THREE.Vector3()), prio: 1 });
       else this.meTag.visible = false;
     }
-    placeLabels(this.camera, this.renderer, tags);
+    this.raceTags = tags;      // laid out once the camera has moved for this frame (frame())
     im.count = n;
     im.instanceMatrix.needsUpdate = true;
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
