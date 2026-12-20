@@ -339,7 +339,9 @@ class TrackSession(RideSession):
         if self.derny is not None:
             if self.pace is not None:
                 me = self.me()
-                on = self.derny.mode in ("pace", "pickup") and 0.0 <= self.derny.gap(me) <= dernies.ON_WHEEL_M
+                # the gap now: you have moved for this tick, the derny moves in field.tick below
+                gap = self.derny.gap(me) + self.derny.speed * (t1 - t0)
+                on = self.derny.mode in ("pace", "pickup") and 0.0 <= gap <= dernies.ON_WHEEL_M
                 self.derny.pace_kmh = self.pace.update(t1 - t0, t1, power, self.derny.speed * 3.6, on)
                 for c in self.pace.take_cues():
                     self._cue(c)

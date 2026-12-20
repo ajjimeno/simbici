@@ -712,3 +712,15 @@ def test_free_ride_with_a_workout_on_the_track(tmp_path):
     s5.set_mode("erg", 180)
     assert s5.mode == "sim"
     assert E.make("free", {"minutes": 50}).options == {"minutes": 45}
+
+
+def test_power_pacing_counts_you_on_the_wheel_at_the_gap_now(tmp_path):
+    """The power target's cruise control counts the time you are on the derny's wheel with the
+    gap now (you have moved for the tick, the derny not yet): a steady rider 1-2 m back is on."""
+    s0 = Settings()
+    s0.ftp_w = 250
+    plan = D.DernyPlan.clean({"target": "power", "sprint_laps": 0, "laps": 0, "minutes": 5, "cruise": True})
+    ons = []
+    ride("derny", lambda s: 150.0, tmp_path, gear=Gear(54, 14), plan=plan, settings=s0, max_s=200,
+         each=lambda s, dev: ons.append((s.elapsed, s.pace.on_wheel_s)) if s.pace is not None else None)
+    assert max(v for t, v in ons if t > 100) > 30          # on the wheel for long stretches
