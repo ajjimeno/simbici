@@ -25,7 +25,7 @@ export function rows(devices, settings) {
   return ROLES.filter(r => by[r] || (settings && settings[`${r}_address`])).map(role => by[role]
     // a simulator is connected again as "sim" (its address is only a label)
     ? { role, info: by[role], address: by[role].kind === 'sim' ? 'sim' : by[role].address, name: by[role].name }
-    : { role, info: null, address: settings[`${role}_address`], name: '' });
+    : { role, info: null, address: settings[`${role}_address`], name: (settings.device_names || {})[settings[`${role}_address`]] || '' });
 }
 
 /** "202 W · live", "last data 8 s ago" (no number: it would be an old one), "no data yet",
@@ -39,7 +39,7 @@ export function liveText(role, info, reading) {
   return v + t('ride_devices.live');
 }
 
-export function initRideDevices({ app, send, esc, devState, roleTitle }) {
+export function initRideDevices({ app, send, esc, devState, devLabel, roleTitle }) {
   const btn = $('#btn-devs'), dots = $('#devs-dots'), panel = $('#ride-devs'), list = $('#rd-list');
   let sensors = {}, shape = '';
 
@@ -56,7 +56,7 @@ export function initRideDevices({ app, send, esc, devState, roleTitle }) {
       shape = now;
       list.innerHTML = rs.length ? rs.map(r => `<div class="rd-row" data-role="${esc(r.role)}">
           <i class="rd-dot"></i>
-          <div class="rd-main"><b>${esc(roleTitle(r.role))}</b> <span class="rd-name">${esc(r.name || r.address)}</span>
+          <div class="rd-main"><b>${esc(roleTitle(r.role))}</b> <span class="rd-name">${devLabel(r.info || { name: r.name || r.address, address: r.address })}</span>
             <div class="rd-sub"><span class="rd-state">${r.info ? devState(r.info.state) + (r.info.error ? ': ' + esc(r.info.error) : '') : esc(t('ride_devices.not_connected'))}</span><span class="rd-live"></span></div></div>
           <button data-act="connect">${esc(r.info ? t('ride_devices.reconnect') : t('ride_devices.connect'))}</button>
         </div>`).join('') : `<p class="hint">${esc(t('ride_devices.none'))}</p>`;

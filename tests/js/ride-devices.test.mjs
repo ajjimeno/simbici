@@ -21,8 +21,9 @@ assert.equal(health(null, null), 'bad');
 
 // connected devices, then the remembered ones that are not, in a fixed order
 const hr = { role: 'hr', address: 'BB', name: 'Strap', state: 'connected' };
-const rs = rows([hr, trainer], { trainer_address: 'AA', power_address: 'CC', hr_address: 'BB', cadence_address: '' });
-assert.deepEqual(rs.map(r => [r.role, r.address, !!r.info]), [['trainer', 'AA', true], ['power', 'CC', false], ['hr', 'BB', true]]);
+const rs = rows([hr, trainer], { trainer_address: 'AA', power_address: 'CC', hr_address: 'BB', cadence_address: '', device_names: { CC: 'Assioma' } });
+assert.deepEqual(rs.map(r => [r.role, r.address, r.name, !!r.info]),
+  [['trainer', 'AA', 'KICKR', true], ['power', 'CC', 'Assioma', false], ['hr', 'BB', 'Strap', true]]);
 assert.deepEqual(rows([], {}), []);
 // a simulator reconnects as "sim", whatever its address says
 assert.equal(rows([{ role: 'trainer', address: 'sim-trainer', kind: 'sim', state: 'connected' }], {})[0].address, 'sim');

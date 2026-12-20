@@ -81,6 +81,8 @@ nav button.active { color: var(--fg); background: rgba(255,255,255,.08); }
 .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-bottom: 8px; }
 .slot { background: var(--bg2); border-radius: var(--radius); padding: 12px; }
 .slot h4 { margin: 0 0 6px; text-transform: capitalize; }
+/* a device's address after its name (app.js devLabel) */
+.dev-addr { font-size: .85em; color: var(--dim); opacity: .8; font-variant-numeric: tabular-nums; }
 .slot .st { font-size: .85rem; color: var(--dim); margin-bottom: 8px; overflow-wrap: anywhere;   /* long BLE addresses wrap, words stay whole */ }
 .slot .st.connected { color: var(--ok); }
 .slot .st.error { color: var(--bad); }

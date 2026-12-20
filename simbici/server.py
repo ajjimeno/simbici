@@ -247,7 +247,11 @@ class App:
                 self.update_keep_awake()
                 if self._dev_dirty:
                     self._dev_dirty = False
-                    await self.broadcast({"type": "devices", "devices": self.devices.info(), "ant": self.devices.ant_status()})
+                    # a name a device gave once connected is kept for the next start
+                    learnt = {d.address: d.name for d in self.devices.devices.values() if getattr(d, "kind", "") != "sim"}
+                    if self.remember_names(learnt):
+                        self.settings.save()
+                    await self.broadcast({"type": "devices", "devices": self.devices.info(), "ant": self.devices.ant_status(), "names": self.settings.device_names})
                 if self.lan:
                     self.hub.update(self.me())
                 ctl = self.race_ctl
@@ -275,6 +279,25 @@ class App:
             except Exception:
                 log.exception("broadcast failed")
 
+    def device_name(self, address: str) -> str:
+        names = self.settings.device_names
+        return str(names.get(address) or "") if isinstance(names, dict) else ""
+
+    def remember_names(self, names: dict) -> bool:
+        """Keep these devices' names (address -> name; an address is not a name), and only those
+        of the devices in the settings. True when that changed something."""
+        keep = {getattr(self.settings, r + "_address", "") for r in ROLES} - {""}
+        old = self.settings.device_names if isinstance(self.settings.device_names, dict) else {}
+        new = {a: str(n)[:64] for a, n in old.items() if a in keep and isinstance(n, str) and n}
+        for a, n in names.items():
+            n = str(n or "").strip()[:64]
+            if a in keep and n and n != a:
+                new[a] = n
+        if new == old:
+            return False
+        self.settings.device_names = new
+        return True
+
     async def autoconnect(self) -> None:
         s = self.settings
         if self.sim:
@@ -285,7 +308,7 @@ class App:
             addr = getattr(s, role + "_address", "")
             if addr:
                 try:
-                    await self.devices.connect(role, addr, ftp=s.ftp_w)
+                    await self.devices.connect(role, addr, self.device_name(addr), ftp=s.ftp_w)
                 except ValueError as e:     # a hand-edited settings.json
                     log.warning("%s %s: %s", role, addr, e)
 
@@ -491,7 +514,8 @@ class App:
 
     # never through the API: the --lan sign-in secret, and what loads code or opens files
     # (profile_store is a python import or a file path): edit settings.json for those
-    SETTINGS_FILE_ONLY = ("tile_sources", "profile_store", "network_pin", "network_secret")
+    SETTINGS_FILE_ONLY = ("tile_sources", "profile_store", "network_pin", "network_secret",
+                          "device_names")     # kept by the device commands (remember_names)
 
     def settings_view(self) -> dict:
         d = self.settings.to_dict()
@@ -1452,6 +1476,7 @@ class App:
                 return {"type": "error", "message": str(e)}
             if addr != "sim":
                 setattr(self.settings, role + "_address", addr)
+                self.remember_names({addr: str(c.get("name") or "")})
                 self.settings.save()
         elif op == "disconnect":
             await self.devices.disconnect(c["role"])
@@ -1460,6 +1485,7 @@ class App:
                 return None
             await self.devices.disconnect(c["role"])
             setattr(self.settings, c["role"] + "_address", "")
+            self.remember_names({})
             self.settings.save()
         elif op == "button":   # same as pressing a controller button (testing, on-screen remote)
             await self.press(str(c.get("button", "")))   # broadcast to every page, this one included
