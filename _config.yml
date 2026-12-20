@@ -1,9 +1,9 @@
 # GitHub Pages site (https://ajjimeno.github.io/simbici/): index.html is the landing page, and
 # README.md and docs/*.md are the guide pages, in _layouts/default.html with assets/site.css. It exists so search engines find the project.
 title: simbici
-tagline: Free bike simulator, ride and race on any road in the world or on the track
+tagline: Free cycling simulator, ride and race on any road in the world or on the track
 description: >-
-  Free bike simulator: ride and race on any road in the world in 3D, or on a 250 m velodrome.
+  Free cycling simulator: ride and race on any road in the world in 3D, or on a 250 m velodrome.
   Import a GPX route or pick a famous climb, and your smart trainer (Zwift Hub, Wahoo KICKR,
   Tacx, Elite, Saris or any FTMS trainer) follows the real gradient. Race others online or bots,
   track events with derny pacing, workouts in ERG mode, TCX export for Strava.

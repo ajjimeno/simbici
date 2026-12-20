@@ -74,6 +74,17 @@ h1 { font-size: clamp(40px, 6.2vw, 86px); line-height: 1.02; letter-spacing: -.0
 
 /* screenshot + text rows */
 section { scroll-margin-top: 70px; }
+.video { max-width: var(--max); margin: 0 auto; padding: 70px clamp(16px, 4vw, 48px) 10px; text-align: center; }
+.video video { width: 100%; aspect-ratio: 16 / 9; background: #000; border-radius: var(--radius);
+  border: 1px solid var(--line); box-shadow: 0 30px 80px #0009; }
+.player { position: relative; }
+.player .play { position: absolute; left: 50%; top: 50%; width: 96px; height: 96px; margin: -48px 0 0 -48px;
+  border: 0; border-radius: 50%; cursor: pointer; background: linear-gradient(135deg, var(--accent), var(--accent2));
+  box-shadow: 0 10px 40px #0008, 0 0 0 10px #ffffff22; transition: transform .15s; }
+.player .play::after { content: ""; position: absolute; left: 38px; top: 28px; border-style: solid;
+  border-width: 20px 0 20px 32px; border-color: transparent transparent transparent #1a0d00; }
+.player .play:hover { transform: scale(1.08); }
+.video .note { color: var(--muted); font-size: 14px; margin: 14px 0 0; }
 .feature { max-width: var(--max); margin: 0 auto; padding: 90px clamp(16px, 4vw, 48px);
   display: grid; grid-template-columns: 1.35fr 1fr; gap: 56px; align-items: center; }
 .feature.flip .shot { order: 2; }

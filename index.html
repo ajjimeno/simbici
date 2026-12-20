@@ -1,6 +1,6 @@
 ---
 layout: null
-title: simbici · Free bike simulator
+title: simbici · Free cycling simulator
 ---
 <!DOCTYPE html>
 <html lang="en">
@@ -9,7 +9,7 @@ title: simbici · Free bike simulator
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#0b0f17">
   {% seo title=false %}
-  <title>simbici · Free bike simulator: ride and race any road in the world, or on the track</title>
+  <title>simbici · Free cycling simulator: ride and race any road in the world, or on the track</title>
   <link rel="stylesheet" href="{{ '/assets/site.css' | relative_url }}">
   <link rel="icon" href="{{ '/assets/favicon.svg' | relative_url }}">
 </head>
@@ -18,6 +18,7 @@ title: simbici · Free bike simulator
 <header class="nav">
   <a class="brand" href="{{ '/' | relative_url }}"><span class="dot"></span>simbici</a>
   <nav>
+    <a href="#video">Video</a>
     <a href="#features">Features</a>
     <a href="#track">Track</a>
     <a href="#get">Get it</a>
@@ -30,13 +31,13 @@ title: simbici · Free bike simulator
   <img class="hero-bg" src="{{ '/assets/hero.jpg' | relative_url }}" alt="A road race against bots on Mt Hotham: the bunch on the mountain road through the snow gums">
   <div class="hero-shade"></div>
   <div class="hero-text">
-    <p class="kicker">Free bike simulator</p>
+    <p class="kicker">Free cycling simulator</p>
     <h1>Ride and race<br><span class="grad">any road<br>on Earth.</span></h1>
     <p class="lead">Pick a famous climb or import a GPX file. simbici builds the road in 3D from real
       elevation and satellite imagery, and your smart trainer feels every gradient.</p>
     <div class="cta">
       <a class="btn primary" href="#get">Get simbici, it's free</a>
-      <a class="btn ghost" href="https://github.com/ajjimeno/simbici">View on GitHub</a>
+      <a class="btn ghost" href="#video">▶ Watch the 30 s video</a>
     </div>
     <p class="os">Windows · macOS · Linux &nbsp;·&nbsp; Zwift Hub, Wahoo KICKR, Tacx, Elite, Saris or any FTMS trainer</p>
   </div>
@@ -48,6 +49,26 @@ title: simbici · Free bike simulator
   <div><b>250 m</b><span>velodrome with fixed gear</span></div>
   <div><b>∞</b><span>workouts: design your own, or import</span></div>
   <div><b>0 €</b><span>free for non-commercial use</span></div>
+</section>
+
+<section id="video" class="video">
+  <p class="kicker">See it in 30 seconds</p>
+  <div class="player">
+  <video controls preload="none" playsinline poster="{{ '/assets/promo-poster.jpg' | relative_url }}"
+         aria-label="simbici in 30 seconds: real roads in 3D, a road race, the route builder, the velodrome and the workout editor">
+    <source src="{{ '/assets/promo-30s.mp4' | relative_url }}" type="video/mp4">
+    <a href="{{ '/assets/promo-30s.mp4' | relative_url }}">Watch the video (MP4, 4.5 MB)</a>
+  </video>
+  <button class="play" type="button" aria-label="Play the video"></button>
+  </div>
+  <script>
+    (() => {
+      const p = document.currentScript.previousElementSibling, v = p.querySelector('video'), b = p.querySelector('.play');
+      b.onclick = () => v.play();
+      v.addEventListener('play', () => b.hidden = true);
+    })();
+  </script>
+  <p class="note">Everything in it is simbici itself, recorded with simulated devices. With sound.</p>
 </section>
 
 <section id="features" class="feature">
