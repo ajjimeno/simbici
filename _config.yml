@@ -1,5 +1,5 @@
-# GitHub Pages site (https://ajjimeno.github.io/simbici/): README.md is the home page and
-# docs/*.md the other pages. It exists so search engines find the project.
+# GitHub Pages site (https://ajjimeno.github.io/simbici/): index.html is the landing page, and
+# README.md and docs/*.md are the guide pages, in _layouts/default.html with assets/site.css. It exists so search engines find the project.
 title: simbici
 tagline: Free bike simulator, ride and race on any road in the world or on the track
 description: >-
@@ -11,12 +11,10 @@ description: >-
 url: https://ajjimeno.github.io
 baseurl: /simbici
 lang: en
-theme: jekyll-theme-cayman
 plugins:
   - jekyll-seo-tag
   - jekyll-sitemap
   - jekyll-relative-links
-  - jekyll-readme-index
 relative_links:
   enabled: true
   collections: false
@@ -36,4 +34,5 @@ defaults:
   - scope:
       path: ""
     values:
+      layout: default
       image: /docs/readme/social.jpg

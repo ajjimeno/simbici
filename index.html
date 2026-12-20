@@ -1,0 +1,170 @@
+---
+layout: null
+title: simbici · Free bike simulator
+---
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0f17">
+  {% seo title=false %}
+  <title>simbici · Free bike simulator: ride and race any road in the world, or on the track</title>
+  <link rel="stylesheet" href="{{ '/assets/site.css' | relative_url }}">
+  <link rel="icon" href="{{ '/assets/favicon.svg' | relative_url }}">
+</head>
+<body class="home">
+
+<header class="nav">
+  <a class="brand" href="{{ '/' | relative_url }}"><span class="dot"></span>simbici</a>
+  <nav>
+    <a href="#features">Features</a>
+    <a href="#track">Track</a>
+    <a href="#get">Get it</a>
+    <a class="keep" href="{{ '/README.html' | relative_url }}">Guide</a>
+    <a class="gh" href="https://github.com/ajjimeno/simbici">GitHub</a>
+  </nav>
+</header>
+
+<section class="hero">
+  <img class="hero-bg" src="{{ '/assets/hero.jpg' | relative_url }}" alt="A road race against bots on Mt Hotham: the bunch on the mountain road through the snow gums">
+  <div class="hero-shade"></div>
+  <div class="hero-text">
+    <p class="kicker">Free bike simulator</p>
+    <h1>Ride and race<br><span class="grad">any road<br>on Earth.</span></h1>
+    <p class="lead">Pick a famous climb or import a GPX file. simbici builds the road in 3D from real
+      elevation and satellite imagery, and your smart trainer feels every gradient.</p>
+    <div class="cta">
+      <a class="btn primary" href="#get">Get simbici, it's free</a>
+      <a class="btn ghost" href="https://github.com/ajjimeno/simbici">View on GitHub</a>
+    </div>
+    <p class="os">Windows · macOS · Linux &nbsp;·&nbsp; Zwift Hub, Wahoo KICKR, Tacx, Elite, Saris or any FTMS trainer</p>
+  </div>
+</section>
+
+<section class="stats">
+  <div><b>Any</b><span>GPX, TCX, Strava or Komoot route</span></div>
+  <div><b>43</b><span>famous climbs ready to ride</span></div>
+  <div><b>250 m</b><span>velodrome with fixed gear</span></div>
+  <div><b>∞</b><span>workouts: design your own, or import</span></div>
+  <div><b>0 €</b><span>free for non-commercial use</span></div>
+</section>
+
+<section id="features" class="feature">
+  <div class="shot"><img loading="lazy" src="{{ '/docs/readme/town.jpg' | relative_url }}" alt="Mill Valley at the foot of Mt Tamalpais: buildings from OpenStreetMap along the road"></div>
+  <div class="copy">
+    <p class="tag">The world is your map</p>
+    <h2>Your local loop. The Alps. That climb you saw on TV.</h2>
+    <p>Draw a route on a map, paste a Strava, Komoot or RideWithGPS link, or drop in a GPX file.
+      The 3D world is built from the route itself: real terrain, satellite imagery, the road at its
+      real width, bridges, guardrails and the buildings from OpenStreetMap.</p>
+    <a class="more" href="{{ '/docs/routes.html' | relative_url }}">Routes and the 3D world →</a>
+  </div>
+</section>
+
+<section class="feature flip">
+  <div class="shot"><img loading="lazy" src="{{ '/docs/readme/climb.jpg' | relative_url }}" alt="Climbing Mt Hamilton: the ride screen with the climb panel and a km sign by the road"></div>
+  <div class="copy">
+    <p class="tag">Feel the gradient</p>
+    <h2>Every climb found, categorised and timed.</h2>
+    <p>Your trainer follows the real slope, with 24 virtual gears and a difficulty slider. Climbs
+      are detected on any route, with km signs by the road, a climb panel and your time against
+      your best.</p>
+    <a class="more" href="{{ '/docs/hardware.html' | relative_url }}">Trainers and sensors →</a>
+  </div>
+</section>
+
+<section class="feature">
+  <div class="shot"><img loading="lazy" src="{{ '/docs/readme/race.jpg' | relative_url }}" alt="A road race: the field on the road and the live leaderboard"></div>
+  <div class="copy">
+    <p class="tag">Race</p>
+    <h2>Road races and time trials, online or against bots.</h2>
+    <p>Line up with other riders over the internet, or with bots on your own computer. Drafting,
+      a live leaderboard by category, and anyone can watch. Group rides on your home network too.</p>
+    <a class="more" href="{{ '/docs/competitions.html' | relative_url }}">Competitions →</a>
+  </div>
+</section>
+
+<section id="track" class="track">
+  <div class="track-head">
+    <p class="tag">Track mode</p>
+    <h2>A 250 m velodrome. 42° banking. One gear.</h2>
+    <p>Fixed-gear track bike, your own track kit, timed events, derny pacing and bunch races
+      against bots: points race, scratch, elimination, keirin.</p>
+  </div>
+  <div class="trio">
+    <img loading="lazy" src="{{ '/docs/readme/hero-track.jpg' | relative_url }}" alt="A points race on the velodrome: the bunch strung out on the banking">
+    <img loading="lazy" src="{{ '/docs/readme/velodrome.jpg' | relative_url }}" alt="A pursuit on the aero bars, in the track kit">
+    <img loading="lazy" src="{{ '/docs/readme/derny.jpg' | relative_url }}" alt="Derny pacing on the velodrome">
+  </div>
+  <a class="more" href="{{ '/docs/track.html' | relative_url }}">Track mode →</a>
+</section>
+
+<section class="feature flip">
+  <div class="shot"><img loading="lazy" src="{{ '/docs/readme/activity.jpg' | relative_url }}" alt="A saved ride: power, heart rate and elevation, the climbs and the workout's intervals"></div>
+  <div class="copy">
+    <p class="tag">Train</p>
+    <h2>Design your own workouts. Ride them in ERG.</h2>
+    <p>Build any session in the workout editor: warm-ups, steps, ramps and interval blocks.
+      Start from 27 built-in workouts, or import your own <code>.zwo</code>, <code>.erg</code>,
+      <code>.mrc</code> and FIT files, Zwift custom workouts included. Your trainer holds the
+      watts in ERG mode, and every second is saved: power, heart rate, W′ balance, each interval.
+      Export to TCX or upload to Strava and intervals.icu.</p>
+    <a class="more" href="{{ '/docs/workouts.html#workout-editor' | relative_url }}">The workout editor →</a>
+  </div>
+</section>
+
+<section class="grid">
+  <div class="card"><h3>Your look</h3><p>Kit, bike, a separate track look, or your own 3D model.</p>
+    <img loading="lazy" src="{{ '/docs/readme/look.jpg' | relative_url }}" alt="The look editor with its turning preview"></div>
+  <div class="card"><h3>Every route, by place</h3><p>The route list grouped by country and region.</p>
+    <img loading="lazy" src="{{ '/docs/readme/routes.jpg' | relative_url }}" alt="The route list, grouped by country"></div>
+  <div class="card text"><h3>Pacers and ghosts</h3><p>Race your own best, or follow a pacer holding the watts you want.</p>
+    <h3>Phone and tablet</h3><p>A phone companion, or a tablet as the screen.</p>
+    <h3>Handlebar controllers</h3><p>Zwift Ride, Play and Click, plus ANT+ sensors.</p>
+    <h3>No trainer yet?</h3><p><code>--sim</code> rides a virtual rider so you can try it all.</p></div>
+</section>
+
+<section id="get" class="get">
+  <h2>Get riding in two minutes</h2>
+  <p class="sub">You need Python 3.10+ and Bluetooth LE. The launcher sets up everything else.</p>
+  <pre><code>git clone https://github.com/ajjimeno/simbici.git
+cd simbici
+./run.sh            <span class="c"># Windows: double-click run-windows.bat</span>
+./run.sh --sim      <span class="c"># no trainer? try it with a simulated one</span></code></pre>
+  <p class="sub">Your browser opens at <code>http://127.0.0.1:8765/</code>. Pick a route and ride.</p>
+  <div class="cta center">
+    <a class="btn primary" href="{{ '/README.html#install--first-ride' | relative_url }}">Install guide</a>
+    <a class="btn ghost" href="{{ '/docs/troubleshooting.html' | relative_url }}">Troubleshooting</a>
+  </div>
+</section>
+
+<section class="docs">
+  <h2>Guides</h2>
+  <div class="links">
+    <a href="{{ '/docs/riding.html' | relative_url }}">Riding</a>
+    <a href="{{ '/docs/routes.html' | relative_url }}">Routes</a>
+    <a href="{{ '/docs/hardware.html' | relative_url }}">Hardware</a>
+    <a href="{{ '/docs/workouts.html' | relative_url }}">Workouts</a>
+    <a href="{{ '/docs/training.html' | relative_url }}">Training</a>
+    <a href="{{ '/docs/track.html' | relative_url }}">Track</a>
+    <a href="{{ '/docs/competitions.html' | relative_url }}">Competitions</a>
+    <a href="{{ '/docs/racing.html' | relative_url }}">Race server</a>
+    <a href="{{ '/docs/backup.html' | relative_url }}">Backup</a>
+    <a href="{{ '/docs/troubleshooting.html' | relative_url }}">Troubleshooting</a>
+    <a href="{{ '/docs/development.html' | relative_url }}">Development</a>
+  </div>
+</section>
+
+<footer>
+  <p><b>simbici</b> is source-available under the PolyForm Noncommercial License 1.0.0: free for
+    personal and non-commercial use. <a href="{{ '/COMMERCIAL.html' | relative_url }}">Commercial licensing</a>.</p>
+  <p class="small">Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community ·
+    Elevation: Terrain Tiles on AWS (SRTM, USGS and others) · Roads and buildings © OpenStreetMap
+    contributors. simbici is an independent project, not affiliated with Zwift, Inc. or any other
+    company named here; their names appear only to say which hardware and formats simbici works
+    with. <a href="{{ '/README.html#trademarks' | relative_url }}">Trademarks</a>.</p>
+</footer>
+
+</body>
+</html>
