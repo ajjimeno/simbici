@@ -11,7 +11,7 @@ import { lodBands, budgetBands, pickDetail, pickShadow, animStep, roadGap } from
 import { CELL as SIGN_CELL, drawSign, drawPaint } from './climb-signs.js';
 import { SideRoads, SIDE_LOOKS, sideRoadArrays } from './side-roads.js';
 import { levelRevisits } from './revisits.js';
-import { UTURN_W, uturnRadius, uturnPath, uturnAt, uturnNear } from './uturn.js';
+import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } from './uturn.js';
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
 import { treeRegion, treeMix, pickKind, treeShape, CONE, groundDryness, bushShape, BUSH_BAND } from './trees.js';
 import { mergeGeometries } from './vendor/jsm/utils/BufferGeometryUtils.js';
@@ -2603,7 +2603,7 @@ export class World {
   // speed (m/s): the rider leans into bends by atan(v²/(g R)) = atan(v ω / g), ω the turn rate.
   placeRider(obj, dist, lane, dirKey, dt = 0, holder = this, speed = 0) {
     const ut = this.uturnPlace(dist, lane);
-    if (ut) return this.poseRider(obj, ut.p, ut.ahead, ut.back, 1.0, Math.atan2(ut.back.x - ut.ahead.x, ut.back.z - ut.ahead.z), holder, dirKey, dt, speed);
+    if (ut) return this.poseRider(obj, ut.p, ut.ahead, ut.back, 1.0, Math.atan2(ut.b.x - ut.a.x, ut.b.z - ut.a.z), holder, dirKey, dt, speed);
     const p = this.geo.at(dist), ahead = this.geo.at(dist + 6), back = this.geo.at(dist - 6);
     const raw = new THREE.Vector3().subVectors(ahead, back); raw.y = 0;
     const prev = holder[dirKey];
@@ -2647,13 +2647,12 @@ export class World {
   }
 
   // On the U-turn of an out-and-back (uturn.js): {p (the rider's place), ahead, back (1 m
-  // along the path either way)}, or null away from the turns.
+  // along the path either way), a, b (0.3 m)}, or null away from the turns.
   uturnPlace(dist, lane) {
     const g = this.geo;
     if (!g || g.turn == null || g.loop) return null;
-    // turned around by hand there is no turn back at the start: a longer stretch of the way
-    // down takes the extra metres of the swing (the rider never runs visibly fast)
-    const manual = !!this.turnManual, W = manual ? Math.min(80, g.turn) : Math.min(UTURN_W, g.turn / 2);
+    // turned around by hand: the turn begins where the rider is (no turn back at the start)
+    const manual = !!this.turnManual, W = manual ? Math.min(150, g.turn) : Math.min(UTURN_W, g.turn / 2);
     const near = uturnNear(dist, g.turn, W, manual);
     if (!near) return null;
     const centre = 2 * g.turn * near.k + (near.top ? g.turn : 0);
@@ -2668,9 +2667,7 @@ export class World {
       const room = near.top ? g.dMax - d0 : d0 - g.dMin;
       const half = g.halfAt(d0);
       const R = uturnRadius(half, lane);
-      // turned around where they were: the swing out and the half circle all ahead of them
-      path = manual ? uturnPath(lane, R, Math.max(0, Math.min(R + 4, room - 1.5)), W, 0)
-        : uturnPath(lane, R, Math.max(0, Math.min(R, room - 1.5, 3)), W);
+      path = manual ? uturnPathHere(lane, half, W, room - 0.5) : uturnPath(lane, R, Math.max(0, Math.min(R, room - 1.5, 3)), W);
       cache.set(key, path);
     }
     const place = (off, ahead) => {
@@ -2682,7 +2679,9 @@ export class World {
       p.x += fz * v; p.z += -fx * v;           // v along (forward.z, -forward.x), as a lane
       return p;
     };
-    return { p: place(near.off, 0), ahead: place(near.off, 1), back: place(near.off, -1) };
+    // the heading over ±0.3 m (no step where the path leaves the lane), the slope over ±1 m
+    return { p: place(near.off, 0), ahead: place(near.off, 1), back: place(near.off, -1),
+      a: place(near.off, 0.3), b: place(near.off, -0.3) };
   }
 
   animateRider(dt, grade = 0) {
