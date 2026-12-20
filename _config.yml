@@ -15,8 +15,8 @@ plugins:
   - jekyll-seo-tag
   - jekyll-sitemap
   - jekyll-relative-links
-# GitHub Pages always runs jekyll-readme-index, which would drop README.md in favour of
-# index.html; off, the README is the guide page README.html.
+# GitHub Pages always runs jekyll-readme-index; off, it leaves index.html as the home page.
+# The README is published by guide.html.
 readme_index:
   enabled: false
 relative_links:
