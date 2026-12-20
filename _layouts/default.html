@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="{{ site.lang | default: 'en' }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0f17">
+  {% seo %}
+  <link rel="stylesheet" href="{{ '/assets/site.css' | relative_url }}">
+  <link rel="icon" href="{{ '/assets/favicon.svg' | relative_url }}">
+</head>
+<body class="page">
+<header class="nav">
+  <a class="brand" href="{{ '/' | relative_url }}"><span class="dot"></span>simbici</a>
+  <nav>
+    <a href="{{ '/#features' | relative_url }}">Features</a>
+    <a href="{{ '/#get' | relative_url }}">Get it</a>
+    <a class="keep" href="{{ '/README.html' | relative_url }}">Guide</a>
+    <a class="gh" href="https://github.com/ajjimeno/simbici">GitHub</a>
+  </nav>
+</header>
+<main class="doc">
+{{ content }}
+</main>
+<footer>
+  <p><b>simbici</b>: free bike simulator, source-available under the PolyForm Noncommercial
+    License 1.0.0. <a href="https://github.com/ajjimeno/simbici">GitHub</a> ·
+    <a href="{{ '/README.html#trademarks' | relative_url }}">Trademarks</a></p>
+</footer>
+</body>
+</html>
