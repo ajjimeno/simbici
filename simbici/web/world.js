@@ -11,7 +11,7 @@ import { lodBands, budgetBands, pickDetail, pickShadow, animStep, roadGap } from
 import { CELL as SIGN_CELL, drawSign, drawPaint } from './climb-signs.js';
 import { SideRoads, SIDE_LOOKS, sideRoadArrays } from './side-roads.js';
 import { levelRevisits } from './revisits.js';
-import { UTURN_W, uturnRadius, uturnPath, uturnAt, uturnNear } from './uturn.js';
+import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } from './uturn.js';
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
 import { treeRegion, treeMix, pickKind, treeShape, CONE, groundDryness, bushShape, BUSH_BAND } from './trees.js';
 import { mergeGeometries } from './vendor/jsm/utils/BufferGeometryUtils.js';
@@ -2651,9 +2651,8 @@ export class World {
   uturnPlace(dist, lane) {
     const g = this.geo;
     if (!g || g.turn == null || g.loop) return null;
-    // turned around by hand there is no turn back at the start: a longer stretch of the way
-    // down takes the extra metres of the swing (the rider never runs visibly fast)
-    const manual = !!this.turnManual, W = manual ? Math.min(80, g.turn) : Math.min(UTURN_W, g.turn / 2);
+    // turned around by hand: the turn begins where the rider is (no turn back at the start)
+    const manual = !!this.turnManual, W = manual ? Math.min(150, g.turn) : Math.min(UTURN_W, g.turn / 2);
     const near = uturnNear(dist, g.turn, W, manual);
     if (!near) return null;
     const centre = 2 * g.turn * near.k + (near.top ? g.turn : 0);
@@ -2668,9 +2667,7 @@ export class World {
       const room = near.top ? g.dMax - d0 : d0 - g.dMin;
       const half = g.halfAt(d0);
       const R = uturnRadius(half, lane);
-      // turned around where they were: the swing out and the half circle all ahead of them
-      path = manual ? uturnPath(lane, R, Math.max(0, Math.min(R + 4, room - 1.5)), W, 0)
-        : uturnPath(lane, R, Math.max(0, Math.min(R, room - 1.5, 3)), W);
+      path = manual ? uturnPathHere(lane, half, W) : uturnPath(lane, R, Math.max(0, Math.min(R, room - 1.5, 3)), W);
       cache.set(key, path);
     }
     const place = (off, ahead) => {

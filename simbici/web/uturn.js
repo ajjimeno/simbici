@@ -56,6 +56,27 @@ export function uturnAt(path, off, ahead = 0) {
   return [u[lo] + (u[hi] - u[lo]) * f, v[lo] + (v[hi] - v[lo]) * f];
 }
 
+// The turn of a rider who turned around where they were (the handlebar's ↓ twice): a half
+// circle begun at once from their lane (radius at most 2.5 m), ending towards the far side
+// of the road (`half` m from the middle: lane + 2 R), then eased into the lane of the way
+// down (-lane) and on to W m back. Nothing is ridden on past the turn, so the path is only
+// the half circle's few metres longer than the W metres of ride it stands for.
+export function uturnPathHere(lane, half, W = 150) {
+  const sg = lane > 0 ? -1 : 1;      // the way it turns: across the road, towards the other lane
+  const far = Math.max(Math.abs(lane), half - 0.5);
+  const R = Math.min(2.5, Math.max(Math.abs(lane), (far + Math.abs(lane)) / 2));
+  const cv = lane + sg * R, end = cv + sg * R;     // the circle's centre and where it ends
+  const u = [], v = [];
+  const n = Math.max(8, Math.ceil(Math.PI * R / STEP));
+  for (let k = 0; k <= n; k++) { const th = Math.PI * k / n; u.push(R * Math.sin(th)); v.push(cv - sg * R * Math.cos(th)); }
+  const e = Math.min(12, W);       // back into the lane gently: across up to 3 m
+  for (let x = -STEP; x > -W + 1e-6; x -= STEP) { u.push(x); v.push(end + (-lane - end) * smooth(-x / e)); }
+  u.push(-W); v.push(-lane);
+  const s = new Float64Array(u.length);
+  for (let i = 1; i < u.length; i++) s[i] = s[i - 1] + Math.hypot(u[i] - u[i - 1], v[i] - v[i - 1]);
+  return { u: Float64Array.from(u), v: Float64Array.from(v), s, P: s[s.length - 1], W, before: 0 };
+}
+
 // Where an out-and-back turning at `turn` m (repeated every 2 × turn) puts ride distance
 // `dist` relative to a turn: {top: true at the top, false back at the start; off: m from
 // it, -W .. W; k: the lap}, or null away from them. The very start is no turn. manual: the
