@@ -84,8 +84,11 @@ guest = False
 
 
 def home() -> Path:
-    if rider_home is not None:
-        return rider_home
+    return rider_home if rider_home is not None else default_home()
+
+
+def default_home() -> Path:
+    """The data folder of the default rider; the other local riders' are inside it."""
     override = names.env("HOME")
     if override:
         p = Path(override)
@@ -387,8 +390,8 @@ class Settings:
 
     # ---- persistence -------------------------------------------------------
     @classmethod
-    def load(cls) -> "Settings":
-        path = home() / "settings.json"
+    def load(cls, folder: Path | None = None) -> "Settings":
+        path = (folder or home()) / "settings.json"
         # API keys and the --lan secret are in there: make a file and folder written by an
         # older simbici (0644 / 0755) private too
         _chmod(path.parent, 0o700)
@@ -403,8 +406,8 @@ class Settings:
                 s.update(data)      # a bad or null value keeps its default; the rest still load
         return s
 
-    def save(self) -> None:
-        write_private(home() / "settings.json", json.dumps(asdict(self), indent=2))
+    def save(self, folder: Path | None = None) -> None:
+        write_private((folder or home()) / "settings.json", json.dumps(asdict(self), indent=2))
 
     def _convert(self, k: str, v):
         """`v` as the type of field `k`; ValueError/TypeError when it can't be."""

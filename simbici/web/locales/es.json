@@ -368,7 +368,13 @@
     "race_too_many_signups": "Demasiadas inscripciones desde esta dirección: vuelve a intentarlo más tarde",
     "race_too_many_spectators": "demasiados espectadores en este evento",
     "upload_failed": "No se pudo subir a {service}: {detail}",
-    "upload_strava_no_id": "Strava no ha dicho dónde quedó la subida; mira strava.com en un minuto"
+    "upload_strava_no_id": "Strava no ha dicho dónde quedó la subida; mira strava.com en un minuto",
+    "rider_name_invalid": "Ese nombre no sirve: necesita al menos una letra o cifra (A–Z, 0–9).",
+    "rider_exists": "Ya hay un ciclista con ese nombre.",
+    "rider_unknown": "Ese ciclista no está en este ordenador.",
+    "rider_switch_riding": "Termina tu salida antes de cambiar de ciclista.",
+    "rider_switch_restoring": "Hay una restauración en curso: prueba dentro de un momento.",
+    "rider_switch_unavailable": "Este simbici no puede cambiar de ciclista. Arráncalo con simbici serve."
   },
   "progress": {
     "reading": "Leyendo tus salidas…",
@@ -2636,5 +2642,20 @@
     "hint": "Cruceta: mover · A: elegir · B: atrás · Y: botón principal · cambios: pestañas",
     "hint_ride": "Cruceta: mover · A: pulsar · B o Z: volver a rodar",
     "hint_edit": "Cruceta: cambiar · A: aceptar · B: deshacer"
+  },
+  "riders": {
+    "title": "¿Quién pedalea?",
+    "me": "Yo",
+    "guest": "Invitado",
+    "guest_hint": "No se guarda nada",
+    "current": "Pedaleando ahora",
+    "new": "Nuevo ciclista",
+    "name_placeholder": "Nombre",
+    "add": "Añadir",
+    "button_title": "¿Quién pedalea? Cambiar de ciclista",
+    "hint": "Cada ciclista tiene sus propios ajustes, salidas, objetivos y cuentas. Las rutas se comparten. No es una cerradura: cualquiera en este ordenador puede elegir a cualquier ciclista.",
+    "switching": "Cambiando de ciclista…",
+    "switching_hint": "Unos segundos: simbici vuelve a arrancar y conecta tus dispositivos.",
+    "switch_failed": "simbici no ha vuelto. Mira su ventana o arráncalo de nuevo."
   }
 }

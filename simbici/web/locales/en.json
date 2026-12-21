@@ -368,7 +368,13 @@
     "race_too_many_signups": "Too many sign-ups from this address: try again later",
     "race_too_many_spectators": "too many spectators on this event",
     "upload_failed": "Upload to {service} failed: {detail}",
-    "upload_strava_no_id": "Strava didn't say where the upload went; check strava.com in a minute"
+    "upload_strava_no_id": "Strava didn't say where the upload went; check strava.com in a minute",
+    "rider_name_invalid": "That name can't be used: it needs at least one letter or digit (A–Z, 0–9).",
+    "rider_exists": "There is already a rider with that name.",
+    "rider_unknown": "That rider is not on this computer.",
+    "rider_switch_riding": "Finish your ride before changing rider.",
+    "rider_switch_restoring": "A restore is running: try again in a moment.",
+    "rider_switch_unavailable": "This simbici can't change rider. Start it with simbici serve."
   },
   "progress": {
     "reading": "Reading your rides…",
@@ -2636,5 +2642,20 @@
     "hint": "D-pad: move · A: select · B: back · Y: main button · shifters: tabs",
     "hint_ride": "D-pad: move · A: press · B or Z: back to riding",
     "hint_edit": "D-pad: change · A: keep · B: undo"
+  },
+  "riders": {
+    "title": "Who's riding?",
+    "me": "Me",
+    "guest": "Guest",
+    "guest_hint": "Nothing is kept",
+    "current": "Riding now",
+    "new": "New rider",
+    "name_placeholder": "Name",
+    "add": "Add",
+    "button_title": "Who's riding? Change rider",
+    "hint": "Each rider has their own settings, rides, goals and accounts. Routes are shared. This is not a lock: anyone at this computer can pick any rider.",
+    "switching": "Changing rider…",
+    "switching_hint": "A few seconds: simbici starts again and connects your devices.",
+    "switch_failed": "simbici did not come back. Look at its window, or start it again."
   }
 }

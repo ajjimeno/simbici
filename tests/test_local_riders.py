@@ -1,5 +1,13 @@
 import argparse
 import asyncio
+import json
+import os
+import socket
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
 
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
@@ -134,3 +142,133 @@ def test_builder_knows_the_rider(tmp_path, monkeypatch):
         with riders.selected(name):
             assert asyncio.run(rider()) == name.lower()
     assert config.rider_name == ""
+
+
+# ------------------------------------------------- "Who's riding?" on the page --
+
+def test_a_new_rider_from_the_page(tmp_path, monkeypatch):
+    monkeypatch.setenv("SIMBICI_HOME", str(tmp_path))
+    config.Settings(trainer_address="trainer", hr_address="personal", rider_name="Ana").save()
+    assert riders.create("  José   María ") == "jose-maria"
+    assert config.home() == tmp_path and config.rider_name == ""       # nobody was switched
+    d = config.Settings.load(tmp_path / "riders" / "rider-jose-maria")
+    assert (d.rider_name, d.trainer_address, d.hr_address) == ("José María", "trainer", "")
+    assert [(r["id"], r["name"]) for r in riders.listing()] == [("default", "Ana"), ("jose-maria", "José María")]
+    assert d.look["jersey"]["colors"][0] == riders.JERSEYS[0][0]
+    for name, why in (("José maría", "rider_exists"), ("ana", "rider_exists"), ("", "rider_name_invalid"),
+                      ("///", "rider_name_invalid"), ("guest", "rider_name_invalid"), (None, "rider_name_invalid")):
+        with pytest.raises(ValueError, match=why):
+            riders.create(name)
+    (tmp_path / "riders" / "rider-jose-maria" / "settings.json").write_text("[broken", encoding="utf-8")
+    assert riders.listing()[1]["name"] == "Jose-maria"
+    with riders.selected("kim"):
+        assert [r["id"] for r in riders.listing()] == ["default", "jose-maria", "kim"]      # the same list for everyone
+        assert riders.create("Lee") == "lee"
+    assert (tmp_path / "riders" / "rider-lee").is_dir()
+
+
+def test_the_lan_pin_is_the_computers(tmp_path, monkeypatch):
+    monkeypatch.setenv("SIMBICI_HOME", str(tmp_path))
+    config.Settings(network_pin="123456", network_secret="s" * 32).save()
+    for name in ("alex", "guest"):
+        with riders.selected(name):
+            s = config.Settings.load()
+            assert (s.network_pin, s.network_secret) == ("123456", "s" * 32)
+
+
+def test_riders_api(tmp_path, monkeypatch):
+    monkeypatch.setenv("SIMBICI_HOME", str(tmp_path))
+    stopped = []
+    monkeypatch.setattr(server.App, "_stop_server", staticmethod(lambda: stopped.append(1)))
+
+    async def go():
+        app = server.make_app(sim=True)
+        core = app[server.CORE]
+        async with TestClient(TestServer(app)) as c:
+            async def post(**d):
+                r = await c.post("/api/riders", json=d)
+                return r.status, await r.json()
+
+            assert (await post(id="guest"))[0] == 409                 # nobody would start it again
+            core.can_switch = True
+            d = await (await c.get("/api/riders")).json()
+            assert d["current"] == "default" and not d["ask"]         # one rider: no question
+            riders.create("Alex")
+            assert (await (await c.get("/api/riders")).json())["ask"]
+            assert await post(id="default") == (200, {"id": "default", "switching": False})
+            assert not (await (await c.get("/api/riders")).json())["ask"]     # answered
+            assert (await post(id="nobody"))[0] == 404 and (await post(id="../alex"))[0] == 404
+            assert (await post(name="Alex"))[1]["code"] == "rider_exists"
+
+            class Riding:
+                state = "riding"
+            core.session = Riding()
+            assert (await post(id="alex"))[1]["code"] == "rider_switch_riding" and core.switch_to is None
+            core.session = None
+            assert await post(id="alex") == (200, {"id": "alex", "switching": True})
+            assert await post(id="guest") == (200, {"id": "alex", "switching": True})     # the first one counts
+            reply = await core.command({"cmd": "start_route", "route_id": "abcdef12"})
+            assert reply["type"] == "error"
+            await asyncio.sleep(0.4)
+            assert stopped == [1]
+    asyncio.run(go())
+
+
+def open_page(port):
+    """The page's websocket, left open and never answering (a tablet gone to sleep)."""
+    s = socket.create_connection(("127.0.0.1", port), 10)
+    s.sendall(f"GET /ws HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n"
+              "Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n".encode())
+    assert b"101" in s.recv(64)
+    return s
+
+
+def test_switching_restarts_simbici_as_the_other_rider(tmp_path):
+    """The real thing: `simbici serve` in a process of its own, twice over."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    env = {**os.environ, "SIMBICI_HOME": str(tmp_path), "SIMBICI_SAMPLES": "0"}
+    log = open(tmp_path / "log.txt", "w", encoding="utf-8")
+    p = subprocess.Popen([sys.executable, "-m", "simbici", "serve", "--sim", "--no-browser", "--port", str(port)],
+                         env=env, stdout=log, stderr=subprocess.STDOUT, cwd=Path(__file__).parent.parent)
+    url = f"http://127.0.0.1:{port}/api/riders"
+
+    def call(body=None):
+        req = urllib.request.Request(url, json.dumps(body).encode() if body else None, {"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return json.loads(r.read())
+
+    def current(want):
+        end = time.time() + 60
+        while time.time() < end:
+            try:
+                d = call()
+                if d["current"] == want and not d["switching"]:
+                    return d
+            except OSError:
+                pass
+            assert p.poll() is None, (tmp_path / "log.txt").read_text(encoding="utf-8", errors="replace")
+            time.sleep(0.2)
+        raise AssertionError(f"never became {want}: " + (tmp_path / "log.txt").read_text(encoding="utf-8", errors="replace"))
+
+    try:
+        current("default")
+        page = open_page(port)                      # an open page doesn't hold the switch up
+        t = time.time()
+        assert call({"name": "Alex"}) == {"id": "alex", "switching": True}
+        assert not current("alex")["ask"]
+        assert time.time() - t < 40
+        page.close()
+        assert call({"id": "guest"})["switching"]
+        current("guest")
+        assert call({"id": "default"})["switching"]
+        current("default")
+        assert not list((tmp_path / "riders").glob("*guest*"))
+    finally:
+        if os.name == "nt":      # the waiting process and the one it started
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(p.pid)], capture_output=True)
+        else:
+            p.terminate()
+        p.wait(20)
+        log.close()

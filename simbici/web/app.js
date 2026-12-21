@@ -5,6 +5,7 @@ import { RideSound } from './sound.js';
 import { initRace } from './race.js';
 import { ask, askOptions, dismissAsk } from './ask.js';
 import { initHandlebar } from './handlebar.js';
+import { initRiders } from './riders.js';
 import { initPacers } from './pacer.js';
 import { initTrack } from './track.js';
 import { initTraining } from './training.js';
@@ -87,6 +88,7 @@ function toast(msg, ms = 3500) {
 }
 
 // ------------------------------------------------------------ websocket --
+let localRiders = null;
 let ws, handlebar = null;   // handlebar: the page worked from the controller's buttons (handlebar.js)
 const outbox = [];   // commands sent while (re)connecting are delivered once the socket is open
 function connectWs() {
@@ -96,10 +98,11 @@ function connectWs() {
     connectWs.lost = false;
     while (outbox.length && ws.readyState === 1) ws.send(outbox.shift());
     handlebar?.connected(again);
+    if (again) localRiders?.recheck();
   };
   ws.onmessage = (e) => onMessage(JSON.parse(e.data));
   ws.onclose = () => {
-    if (app.riding && !connectWs.lost) toast(t('misc.reconnecting'), 6000);
+    if (app.riding && !app.changingRider && !connectWs.lost) toast(t('misc.reconnecting'), 6000);
     connectWs.lost = true;
     setTimeout(connectWs, 1500);
   };
@@ -892,6 +895,7 @@ $('#settings-form').onsubmit = async (e) => {
   street.configure(app.settings);
   configureMilestones();
   toast(t('common.saved'));
+  localRiders.refresh();      // a new name or jersey on the button
   if ((app.settings.language || 'auto') !== languagePref()) await setLanguage(app.settings.language || 'auto');
   if ((app.settings.units || 'auto') !== unitsPreference()) setUnits(app.settings.units || 'auto');
   applyHudTextSize();
@@ -1996,6 +2000,7 @@ const builder = initBuilder({ toast, loadRoutes, selectRoute, app });   // Build
 const companion = initCompanionSettings({ toast });   // Rider tab → Phone companion (pairing, phones)
 const backups = initBackupSettings({ toast });        // Rider tab → Backup & restore
 // handy for debugging from the console; simbici.mockRace() watches a fake race on the selected route
+localRiders = initRiders({ app, toast, esc });   // who is riding on this computer
 handlebar = initHandlebar({ app, send, online: () => ws?.readyState === 1, t, openModal, closers: CLOSERS });
 handlebar.connected();
 window.simbici = { world, app, askOptions, handlebar, sound, track, wakeLock, rideAssist, milestones, showClimbMilestone, race, pacers, builder, workoutEditor, motivation, companion, backups, mockRace: (o) => race.mockRace(o) };
@@ -2008,6 +2013,7 @@ onLanguageChange(() => {
   loadSettings(); loadActivities();
 });
 connectWs();
+localRiders.start();
 await Promise.all([loadRoutes(), loadWorkouts(), loadSettings(), refreshGroup(), tileInfo]);
 updateSelection();
 if (app.routes.length) selectRoute(app.routes[0].id);

@@ -32,7 +32,7 @@ from . import group as groups
 from . import keep_awake
 from . import netguard
 from . import mapillary, osm, road_ends, wallphotos
-from . import sample_routes
+from . import riders, sample_routes
 from . import training_api
 from . import motivation_api
 from . import pacer as pacers
@@ -115,6 +115,10 @@ class App:
         self._race_rides: dict[str, tuple] = {}           # event id -> (activity id, race block, rider id)
         self._race_waits: set[asyncio.Task] = set()       # fetching results of races we left
         self.awake = keep_awake.KeepAwake()               # the computer doesn't sleep mid-ride
+        # local riders (riders.py): whether somebody said who is riding, and who comes next
+        self.rider_picked = False
+        self.can_switch = False           # started by riders.run, which starts it again
+        self.switch_to: Optional[str] = None
 
     # ------------------------------------------------------------ helpers --
     def _configure_devices(self) -> None:
@@ -409,6 +413,51 @@ class App:
 
     async def favicon(self, request):
         return web.FileResponse(WEB / "favicon.svg")
+
+    # -------------------------------------------------------- local riders --
+    async def list_riders(self, request):
+        """Who can ride on this computer, who does now, and whether to ask."""
+        found = await asyncio.to_thread(riders.listing)
+        current = config.rider_name or "default"
+        return web.json_response({"riders": found, "current": current, "can_switch": self.can_switch,
+                                  "switching": self.switch_to is not None,
+                                  "ask": self.can_switch and not self.rider_picked and len(found) > 1})
+
+    async def pick_rider(self, request):
+        """{"id"} of a rider (or "guest"), or {"name"} of a new one: ride as them. Another rider
+        than the current one restarts the server; the page waits for it and loads again."""
+        d = await request.json()
+        d = d if isinstance(d, dict) else {}
+        current = config.rider_name or "default"
+        rid = str(d.get("id") or "")
+        if rid and rid == current:
+            self.rider_picked = True
+            return web.json_response({"id": rid, "switching": False})
+        if not self.can_switch:
+            return api_error("rider_switch_unavailable", "this simbici can't change rider: restart it with simbici serve", 409)
+        async with self.lifecycle:           # not while a ride starts or ends
+            if self.session is not None and self.session.state != "finished":
+                return api_error("rider_switch_riding", "finish your ride before changing rider", 409)
+            if getattr(self, "backup", None) is not None and self.backup.restoring:
+                return api_error("rider_switch_restoring", "a restore is running: try again in a moment", 409)
+            if self.switch_to is not None:
+                return web.json_response({"id": self.switch_to, "switching": True})
+            if rid:
+                if rid != "guest" and rid not in ("default", *await asyncio.to_thread(riders.names)):
+                    return api_error("rider_unknown", "that rider is not on this computer", 404)
+            else:
+                try:
+                    rid = await asyncio.to_thread(riders.create, d.get("name"))
+                except ValueError as e:
+                    return api_error(str(e), "choose another name", 400)
+            self.switch_to = rid
+        log.info("changing rider: %s -> %s", current, rid)
+        asyncio.get_running_loop().call_later(0.3, self._stop_server)       # after this answer
+        return web.json_response({"id": rid, "switching": True})
+
+    @staticmethod
+    def _stop_server() -> None:
+        raise web.GracefulExit()
 
     # ------------------------------------------------- optional rider model --
     async def list_models(self, request):
@@ -1456,6 +1505,8 @@ class App:
         op = c.get("cmd")
         s = self.session
         log.debug("ws command %s (session %s)", op, s.state if s else None)
+        if op in ("start_track", "start_route") and self.switch_to is not None:
+            return {"type": "error", "message": "Changing rider: one moment"}
         if op == "start_track":         # a ride on the velodrome (simbici/track/)
             return await track_api.start(self, c)
         if op == "track" and s:
@@ -1779,6 +1830,8 @@ def make_app(sim: bool = False, starter: bool = False) -> web.Application:
     r.add_get("/", core.index)
     r.add_get("/static/index.html", core.index)      # not the bare file: the page comes with its policy
     r.add_get("/favicon.ico", core.favicon)
+    r.add_get("/api/riders", core.list_riders)
+    r.add_post("/api/riders", core.pick_rider)
     r.add_get("/api/models", core.list_models)
     r.add_get("/models/{name}", core.model)
     r.add_get("/api/routes", core.list_routes)
@@ -1890,6 +1943,8 @@ def make_app(sim: bool = False, starter: bool = False) -> web.Application:
         await asyncio.gather(core.progress_worker, core.upload_worker, return_exceptions=True)
         app[TICKER].cancel()
         core.awake.stop()        # first: whatever fails below, the computer may sleep again
+        # open pages would hold the server up for a minute (aiohttp waits for them to finish)
+        await asyncio.gather(*(core._drop(ws) for ws in list(core.sockets)))
         if PROBE in app:
             app[PROBE].cancel()
         if core.link:
@@ -1909,8 +1964,12 @@ def make_app(sim: bool = False, starter: bool = False) -> web.Application:
     return app
 
 
-def serve(host: str = "127.0.0.1", port: int = 8765, sim: bool = False, open_browser: bool = True) -> None:
+def serve(host: str = "127.0.0.1", port: int = 8765, sim: bool = False, open_browser: bool = True,
+          picked: bool = False) -> Optional[str]:
+    """Run until stopped. Returns the local rider to start again as, when the page switched
+    (riders.run). ``picked``: the rider was chosen already, so the page doesn't ask."""
     app = make_app(sim, starter=True)
+    app[CORE].rider_picked, app[CORE].can_switch = picked, True
     url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '127.0.0.1', 'localhost') else host}:{port}/"
     print(f"simbici running at {url}  (Ctrl+C to quit)")
     if host not in ("127.0.0.1", "localhost", "::1"):
@@ -1928,3 +1987,4 @@ def serve(host: str = "127.0.0.1", port: int = 8765, sim: bool = False, open_bro
         except Exception:
             pass
     web.run_app(app, host=host, port=port, print=None)
+    return app[CORE].switch_to
