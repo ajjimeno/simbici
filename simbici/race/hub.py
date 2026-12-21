@@ -194,6 +194,17 @@ class _Sub:
         self.route_hash, self.on_route_changed = route_hash, on_route_changed
         self.credential, self.on_refused = credential, on_refused   # the hello's sign-in (accounts), re-checked at the gun
 
+    def notify(self, hook: str) -> None:
+        """Call on_replaced / on_route_changed / on_refused (it closes the rider's socket), if
+        there is one. A failure is logged and goes no further: the others still get theirs."""
+        call = getattr(self, hook)
+        if call is None:
+            return
+        try:
+            call()
+        except Exception:
+            log.exception("%s failed for rider %s", hook, self.rider_id or "(spectator)")
+
 
 ROUTE_MISMATCH = "Your copy of the route differs from the race's; re-join to download it"
 
@@ -431,11 +442,7 @@ class RaceHub:
                 pass
             self._deliver(eid, s, {"type": "error", "message": "your account can't race on this server"})
             self._drop(eid, s)
-            if s.on_refused is not None:
-                try:
-                    s.on_refused()
-                except Exception:
-                    pass
+            s.notify("on_refused")
         return refused
 
     def _tick(self, L: _Live, now: float) -> None:
@@ -589,11 +596,7 @@ class RaceHub:
         for s in [x for x in self._subs.get(ev.id, ()) if x.rider_id and x.route_hash and x.route_hash != ev.route_hash]:
             self._deliver(ev.id, s, {"type": "error", "message": ROUTE_MISMATCH})
             self._drop(ev.id, s)
-            if s.on_route_changed is not None:
-                try:
-                    s.on_route_changed()
-                except Exception:
-                    pass
+            s.notify("on_route_changed")
 
     @staticmethod
     def _allow(book: dict, key: str, limit: int, window: float = 3600.0, record: bool = True) -> bool:
@@ -1081,11 +1084,7 @@ class RaceHub:
         for sub in [x for x in self._subs.get(ev.id, ()) if x.rider_id == rid]:
             self._deliver(ev.id, sub, {"type": "error", "message": "the organiser removed you from this event"})
             self._drop(ev.id, sub)
-            if sub.on_replaced is not None:
-                try:
-                    sub.on_replaced()
-                except Exception:
-                    pass
+            sub.notify("on_replaced")
         self.moderation.log("event_ban" if ban else "event_remove", by=by or "organiser", event_id=ev.id, rider_id=rid,
                             reason=str(reason or "")[:200])
         return {"banned": list(ev.banned)}
@@ -1096,11 +1095,7 @@ class RaceHub:
             for sub in [x for x in subs if x.rider_id == rider_id]:
                 self._deliver(eid, sub, {"type": "error", "message": message})
                 self._drop(eid, sub)
-                if sub.on_replaced is not None:
-                    try:
-                        sub.on_replaced()
-                    except Exception:
-                        pass
+                sub.notify("on_replaced")
 
     def unban_rider(self, eid: str, rider_id: str, admin_token: str, *, by: str = "") -> dict:
         ev = self._event(eid, hidden_ok=True)
@@ -1378,11 +1373,7 @@ class RaceHub:
             for old in [x for x in self._subs.get(ev.id, ()) if x.rider_id == rider_id]:
                 self._deliver(ev.id, old, {"type": "error", "message": "connected again from another simbici"})
                 self._drop(ev.id, old)
-                if old.on_replaced is not None:
-                    try:
-                        old.on_replaced()
-                    except Exception:
-                        pass
+                old.notify("on_replaced")
         subs = self._subs.setdefault(ev.id, [])
         if rider_id is None and sum(1 for x in subs if x.rider_id is None) >= self.MAX_SPECTATORS:
             if not subs:

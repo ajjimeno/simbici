@@ -642,3 +642,21 @@ def test_one_connection_per_rider_and_states_limited_per_rider(hub):
         finally:
             await c.close()
     asyncio.run(go())
+
+
+def test_a_failing_close_callback_is_logged_and_stops_nobody(hub, caplog):
+    def broken():
+        raise RuntimeError("socket gone")
+
+    async def go():
+        eid = hub.create_event(body())["event"]["id"]
+        closed = []
+        for i, hook in enumerate((broken, lambda: closed.append("u-2")), 1):
+            s = hub.signup(eid, prof(f"u-{i}"), trusted=True)
+            hub.subscribe(eid, lambda m: None, f"u-{i}", s["entry_token"], hook)
+        for i in (1, 2):
+            hub.kick(f"u-{i}", "bye")
+        assert closed == ["u-2"]
+    asyncio.run(go())
+    rec = [r for r in caplog.records if "on_replaced failed for rider u-1" in r.getMessage()]
+    assert len(rec) == 1 and "socket gone" in str(rec[0].exc_info[1])
