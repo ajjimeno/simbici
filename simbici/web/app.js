@@ -870,7 +870,7 @@ $('#settings-form').onsubmit = async (e) => {
   }
   const q = $('#quality').value;
   if (q !== quality) { localStorage.setItem('simbici.quality', q); }
-  const before = [app.settings.imagery_provider, app.settings.cesium_ion_token];
+  const before = [app.settings.imagery_provider, app.settings.cesium_ion_token, app.settings.google_maps_key];
   data.look = app.look;
   const z = readZonesEditor();
   $('#zones-err').textContent = z.error || '';
@@ -901,7 +901,9 @@ $('#settings-form').onsubmit = async (e) => {
   motivation.configure(app.settings);
   await refreshAccount();
   const imageryChanged = before[0] !== app.settings.imagery_provider || before[1] !== app.settings.cesium_ion_token;
-  if (q !== quality || imageryChanged) setTimeout(() => location.reload(), 400);
+  // Google's scripts are let into the page only when it is served with a key set (server.py page_csp)
+  const googleChanged = !before[2] !== !app.settings.google_maps_key;
+  if (q !== quality || imageryChanged || googleChanged) setTimeout(() => location.reload(), 400);
 };
 
 // ----------------------------------------------------------- activities --
@@ -923,7 +925,7 @@ async function loadActivities() {
     <table class="acts"><tr><th><input type="checkbox" id="act-all" title="${t('activities.select_all')}"></th><th>${t('activities.col.date')}</th><th>${t('activities.col.route')}</th><th>${t('activities.col.distance')}</th><th>${t('activities.col.time')}</th><th>${t('activities.col.avg_w')}</th><th>NP</th><th>TSS</th><th>${t('activities.col.avg_hr')}</th><th>${t('activities.col.zones')}</th><th></th></tr>${list.map(a => `
     <tr data-id="${a.id}"><td class="pick"><input type="checkbox" data-id="${a.id}"></td><td>${fmt.dateTime(a.start * 1000)}</td><td>${esc(a.route_name)}${a.workout ? `<br><small class="hint">${esc(a.workout)}</small>` : ''}</td>
     <td>${fmt.distance(a.distance_m)}</td><td>${fmtTime(a.elapsed_s)}</td><td>${a.avg_power}</td><td>${a.np ?? '--'}</td><td>${a.tss ?? '--'}</td><td>${a.avg_hr || '--'}</td><td>${zoneStrip(a.zones?.power?.s)}</td>
-    <td><a href="/api/activities/${a.id}.tcx" onclick="event.stopPropagation()">TCX</a> <button class="del-row" data-id="${a.id}" title="${t('activities.delete_ride')}">✕</button></td></tr>`).join('')}</table>
+    <td><a href="/api/activities/${a.id}.tcx">TCX</a> <button class="del-row" data-id="${a.id}" title="${t('activities.delete_ride')}">✕</button></td></tr>`).join('')}</table>
     <p class="hint">${t('activities.hint')}</p>` : `<p class="hint">${t('activities.empty')}</p>`;
   $$('#activity-list tr[data-id]').forEach(tr => tr.onclick = () => showActivity(tr.dataset.id));
   const boxes = $$('#activity-list td.pick input');
@@ -933,6 +935,7 @@ async function loadActivities() {
   $$('#activity-list td.pick').forEach(td => td.onclick = (e) => e.stopPropagation());
   if ($('#act-all')) $('#act-all').onchange = (e) => { boxes.forEach(b => b.checked = e.target.checked); sync(); };
   if ($('#act-del-sel')) $('#act-del-sel').onclick = () => deleteActivities(picked());
+  $$('#activity-list td a').forEach(a => a.onclick = (e) => e.stopPropagation());   // the download, not the ride
   $$('#activity-list .del-row').forEach(b => b.onclick = (e) => { e.stopPropagation(); deleteActivities([b.dataset.id]); });
 }
 

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import hashlib
 import hmac
 import ipaddress
@@ -401,7 +402,10 @@ class App:
 
     # ------------------------------------------------------------- routes --
     async def index(self, request):
-        return web.FileResponse(WEB / "index.html")
+        page = (WEB / "index.html").read_text(encoding="utf-8")
+        return web.Response(text=page, content_type="text/html", headers={
+            "Content-Security-Policy": page_csp(page, request.host, bool(self.settings.google_maps_key)),
+            "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin"})
 
     async def favicon(self, request):
         return web.FileResponse(WEB / "favicon.svg")
@@ -1735,12 +1739,45 @@ async def no_stale_assets(request, handler):
     return resp
 
 
+_INLINE_SCRIPT = re.compile(r"<script(?![^>]*\bsrc=)[^>]*>(.*?)</script>", re.S)
+_PLAIN_HOST = re.compile(r"[A-Za-z0-9.-]+(:[0-9]+)?")
+
+
+def page_csp(page: str, host: str, google: bool) -> str:
+    """The main page's Content-Security-Policy: only simbici's own script files run, so text
+    from outside (a rider's or a route's name) that ever got into the page as HTML could not
+    run anything. Inline scripts are allowed by hash (the import map); inline styles freely.
+    Photos come from Mapillary's servers (any https image). Google's hosts, and the eval its
+    Maps script may use, are let in only for riders who set their own Street View key."""
+    hashes = " ".join("'sha256-%s'" % base64.b64encode(hashlib.sha256(s.encode()).digest()).decode()
+                      for s in _INLINE_SCRIPT.findall(page))
+    # Safari before 15.4 does not take 'self' to cover the page's own WebSocket
+    ws = f" ws://{host} wss://{host}" if _PLAIN_HOST.fullmatch(host or "") else ""
+    g = " https://*.googleapis.com https://*.gstatic.com https://*.google.com" if google else ""
+    csp = {
+        "default-src": "'self'",
+        "script-src": f"'self' {hashes}" + (f" 'unsafe-eval' blob:{g}" if google else ""),
+        "style-src": "'self' 'unsafe-inline'" + (" https://fonts.googleapis.com" if google else ""),
+        "font-src": "'self' data:" + (" https://fonts.gstatic.com" if google else ""),
+        "img-src": "'self' data: blob: https:",
+        "connect-src": f"'self'{ws} data: blob: https://graph.mapillary.com{g}",
+        "worker-src": "'self' blob:",
+        "frame-src": "https://*.google.com" if google else "'none'",
+        "object-src": "'none'",
+        "base-uri": "'none'",
+        "form-action": "'self'",
+        "frame-ancestors": "'self'",
+    }
+    return "; ".join(f"{k} {v}" for k, v in csp.items())
+
+
 def make_app(sim: bool = False, starter: bool = False) -> web.Application:
     core = App(sim=sim)
     app = web.Application(client_max_size=MAX_UPLOAD, middlewares=[local_guard, network_auth, no_stale_assets, race_errors])
     app[CORE] = core
     r = app.router
     r.add_get("/", core.index)
+    r.add_get("/static/index.html", core.index)      # not the bare file: the page comes with its policy
     r.add_get("/favicon.ico", core.favicon)
     r.add_get("/api/models", core.list_models)
     r.add_get("/models/{name}", core.model)
