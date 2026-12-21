@@ -444,3 +444,20 @@ def test_road_race_late_entrant_gets_time_to_start():
     while other.t < protocol.LATE_JOIN_S + 1:
         other.tick(1.0)
     assert other._by_id["late"].state == "dns"
+
+
+def test_an_uphill_finish_is_timed_in_map_metres():
+    """Their simbici stops at the line, so the crossing is worked out from their speed. That is
+    road speed, along the slope: the last 10 m of map up 25 % are 10.3 m of road."""
+    eng = engine(road(2000, ele=lambda d: 100 + 0.25 * d), real=[(rider(ftp=400), None)], bots_per_category=0)
+    me, v = eng._by_id["me"], 2.0
+    eng.tick(0.25)
+    d = 0.0
+    while me.state != "finished":
+        eng.tick(10.0)
+        before, d = d, min(2000.0, d + v / (1 + 0.25 ** 2) ** 0.5 * 10.0)
+        last = me.rep_e
+        eng.update_real("me", {"state": "riding", "distance": d, "speed_kmh": v * 3.6, "power": 400})
+        assert eng.t < 3000
+    assert me.rep_d == 2000 and 0 < 2000 - before < 20
+    assert me.time_s == pytest.approx(last + (2000 - before) * (1 + 0.25 ** 2) ** 0.5 / v, abs=0.02)
