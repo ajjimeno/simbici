@@ -3,6 +3,7 @@
 // workout on the Workouts tab and "how hard was it" after a plan ride. Off: nothing here shows
 // and the server's /api/training endpoints answer 404.
 import { t, tOr, fmt, errorText, onLanguageChange } from './i18n.js';
+import { ask } from './ask.js';
 
 import { zoneStrip } from './zones.js';
 
@@ -379,7 +380,7 @@ export function initTraining({ app, toast, esc, fmtTime, startRide, showActivity
     };
     $$('#tr-plan [data-plan]').forEach(b => b.onclick = async () => {
       const act = b.dataset.plan;
-      if (act === 'quit' && planView.plan.status !== 'done' && !confirm(t('plans.quit_confirm'))) return;
+      if (act === 'quit' && planView.plan.status !== 'done' && !await ask(t('plans.quit_confirm'))) return;
       try { planView = await post('/api/training/plan/action', { action: act }); } catch (e) { toast(e.message); return; }
       $('#tr-plan').innerHTML = planHtml(); bindPlan(); renderToday();
     });

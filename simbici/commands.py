@@ -158,6 +158,9 @@ CLEANERS: dict[str, Callable[[dict], dict]] = {
     "disconnect": lambda c: {"role": _role(c)},
     "forget": lambda c: {"role": _role(c)},
     "button": lambda c: {"button": _str(c, "button", 40)},
+    # what a page shows, so handlebar buttons go to the right place (App.press)
+    "nav": lambda c: {"page": _bool(c, "page"), "riding": _bool(c, "riding"), "open": _bool(c, "open"),
+                      "used": _bool(c, "used")},
     "pacer": _pacer,
     "race_follow": lambda c: {"id": _str(c, "id", 80) or None},
     "race_say": lambda c: {"preset": _str(c, "preset", 40)},

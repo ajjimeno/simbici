@@ -76,9 +76,12 @@ that assume their own mass feel proportionally lighter or heavier on every grade
 
 ## Handlebar controllers
 
-The buttons on the **Zwift Ride** hoods, a **Zwift Play** pair or a **Zwift Click** control
-the ride. Pair them in **Devices → Scan → Use as controller**. A Zwift Play has two pads, so
-pair both: simbici has two controller slots.
+With the buttons on the **Zwift Ride** hoods or a **Zwift Play** pair you can run simbici
+without a keyboard or mouse: pick a route, ride it, end and save it. A **Zwift Click** shifts
+gears (it has only two buttons). Pair them in **Devices → Scan → Use as controller**. A Zwift
+Play has two pads, so pair both: simbici has two controller slots.
+
+### While you ride
 
 | Button | Action |
 | --- | --- |
@@ -87,15 +90,52 @@ pair both: simbici has two controller slots.
 | **A** | Start / pause / resume |
 | **B** | ERG mode on/off |
 | **Y** | Street-level photos on/off |
-| **Z**, d-pad **→** | Change camera |
+| **Z** | Open the ride screen's controls (below) |
+| d-pad **→** | Change camera |
 | d-pad **↑ / ↓** | Workout intensity ±5% (ERG: ±10 W) |
 | d-pad **↓** twice, riding a route (no workout or ERG) | Turn around: ride the same road back to the start, where the ride ends |
 | d-pad **←** twice | Skip the current workout segment |
 
+**Everything else is one button away.** Press **Z** and an orange ring shows on the ride
+screen's controls. Move it with the d-pad and press **A**: end the ride, add or change a pacer,
+sound, devices, street photos, a race message, the lane on the track... The shifters keep
+changing gear meanwhile. **B** or **Z** gives the buttons back to the ride, and so do 20 seconds
+without a press.
+
+### Menus and dialogs
+
+Outside a ride, and in any dialog, the buttons move around the screen:
+
+| Button | Action |
+| --- | --- |
+| d-pad | Move the orange ring |
+| **A** | Press what the ring is on |
+| **B** | Back: close the dialog, or go to the tabs |
+| **Y** | Jump to the main button (**Ride** in the menu, **Save** and the like in a dialog) |
+| Shifters and paddles | Previous / next tab; scroll a long dialog |
+
+So a ride takes: d-pad to a route, **A**, **Y** to jump to **Ride**, **A**, and **A** again to
+start. To end it: **Z**, d-pad to **End ride**, **A**, then **A** on **Save**.
+
+On a list or a number, **A** opens it (the ring turns white and dashed), the d-pad changes it,
+**A** keeps the new value and **B** puts the old one back. If you have just used the mouse or
+the keyboard, the first press of the d-pad or **A** only shows where the ring is.
+
+What still needs a keyboard, mouse or touch screen: typing text (names, codes, passwords),
+choosing a file to import, and drawing a route on the map. A browser may also keep the ride
+sounds off until the page has had one click or key press.
+
+With simbici open on several screens, the buttons work the one you last touched, and during a ride
+the one showing the ride.
+
+### Remapping and testing
+
 To remap a button, add it to `controller_buttons` in `~/.simbici/settings.json`, e.g.
-`"controller_buttons": {"y": "skip", "z": "none"}`. The actions are `gear_up`, `gear_down`,
+`"controller_buttons": {"y": "skip", "right": "none"}`. The actions are `gear_up`, `gear_down`,
 `pause`, `erg`, `harder`, `easier`, `skip`, `turn_around`, `easier_or_turn` (the ↓ default),
-`camera`, `street` and `none`. The button names
+`camera`, `street`, `menu` (the ride screen's controls) and `none`. Remapping changes what a
+button does during a ride; in menus and dialogs the buttons stay as above. Keep `menu` on one
+of them, or the ride screen's controls can't be reached from the handlebar. The button names
 are printed by `simbici controller` (below), and shown in the Devices tab when you press one.
 
 **Testing a controller:** run `simbici controller`. It finds the controller, prints its

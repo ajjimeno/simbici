@@ -7,7 +7,6 @@
     "retryNow": "Reintentar ahora",
     "again": "Volver a subir",
     "missing": "Ya no está en línea. Abre la actividad guardada para volver a subirla.",
-
     "ownerMismatch": "El progreso de esta carpeta pertenece a otro ciclista. Usa un SIMBICI_HOME distinto para cada uno.",
     "goalConflict": "Los objetivos cambiaron en ambos dispositivos. Elige qué valores conservar (este equipo / en línea).",
     "keepHere": "Conservar locales",
@@ -42,7 +41,9 @@
     "delete": "Borrar",
     "close": "Cerrar",
     "edit": "Editar",
-    "duplicate": "Duplicar"
+    "duplicate": "Duplicar",
+    "cancel": "Cancelar",
+    "go_on": "Sí"
   },
   "settings": {
     "sync": {
@@ -2630,5 +2631,10 @@
         }
       }
     }
+  },
+  "handlebar": {
+    "hint": "Cruceta: mover · A: elegir · B: atrás · Y: botón principal · cambios: pestañas",
+    "hint_ride": "Cruceta: mover · A: pulsar · B o Z: volver a rodar",
+    "hint_edit": "Cruceta: cambiar · A: aceptar · B: deshacer"
   }
 }

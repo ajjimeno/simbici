@@ -329,10 +329,16 @@ Why it matters and how a gear feels on the trainer are in
 
 ### Handlebar controllers (Zwift Ride / Play / Click)
 
-The buttons on the **Zwift Ride** hoods, a **Zwift Play** pair or a **Zwift Click** control
-the ride. Pair them in **Devices → Scan → Use as controller**. A Zwift Play has two pads, so
-pair both: simbici has two controller slots. The shifters change the virtual gear, **A**
-starts and pauses, **B** turns ERG on and off; the full button map, remapping buttons and
+With a **Zwift Ride** or a **Zwift Play** pair you can run simbici from the handlebar, with no
+keyboard or mouse; a **Zwift Click** shifts gears. Pair them in **Devices → Scan → Use as
+controller**. A Zwift Play has two pads, so pair both: simbici has two controller slots.
+
+- **In menus and dialogs:** the d-pad moves an orange ring, **A** presses, **B** goes back, **Y**
+  jumps to the main button (**Ride**) and the shifters change tab.
+- **While you ride:** the shifters change the virtual gear, **A** starts and pauses, **B** turns ERG
+  on and off, and **Z** puts the ring on the ride screen's controls: end the ride, pacers, sound...
+
+The full button map, what still needs a keyboard, remapping buttons and
 `simbici controller` for testing are in [docs/hardware.md](docs/hardware.md#handlebar-controllers).
 Zwift locks the **Zwift Ride V2** (firmware 1.3 and later) and the **Zwift Click v2** to its
 own app, and simbici can't unlock them.

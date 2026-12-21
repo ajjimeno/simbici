@@ -7,7 +7,6 @@
     "retryNow": "Retry now",
     "again": "Upload again",
     "missing": "No longer online. Open the saved ride to upload it again.",
-
     "ownerMismatch": "Another rider owns the progress in this data folder. Use a separate SIMBICI_HOME for each rider.",
     "goalConflict": "Goals changed on both devices. Choose which conflicting targets to keep (this computer / online).",
     "keepHere": "Keep local targets",
@@ -42,7 +41,9 @@
     "delete": "Delete",
     "close": "Close",
     "edit": "Edit",
-    "duplicate": "Duplicate"
+    "duplicate": "Duplicate",
+    "cancel": "Cancel",
+    "go_on": "Yes"
   },
   "settings": {
     "sync": {
@@ -2630,5 +2631,10 @@
         }
       }
     }
+  },
+  "handlebar": {
+    "hint": "D-pad: move · A: select · B: back · Y: main button · shifters: tabs",
+    "hint_ride": "D-pad: move · A: press · B or Z: back to riding",
+    "hint_edit": "D-pad: change · A: keep · B: undo"
   }
 }

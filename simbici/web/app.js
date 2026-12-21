@@ -3,6 +3,8 @@ import { World, groupKit, setImageryKind } from './world.js';
 import { StreetView } from './street.js';
 import { RideSound } from './sound.js';
 import { initRace } from './race.js';
+import { ask, askOptions, dismissAsk } from './ask.js';
+import { initHandlebar } from './handlebar.js';
 import { initPacers } from './pacer.js';
 import { initTrack } from './track.js';
 import { initTraining } from './training.js';
@@ -85,11 +87,16 @@ function toast(msg, ms = 3500) {
 }
 
 // ------------------------------------------------------------ websocket --
-let ws;
+let ws, handlebar = null;   // handlebar: the page worked from the controller's buttons (handlebar.js)
 const outbox = [];   // commands sent while (re)connecting are delivered once the socket is open
 function connectWs() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
-  ws.onopen = () => { connectWs.lost = false; while (outbox.length && ws.readyState === 1) ws.send(outbox.shift()); };
+  ws.onopen = () => {
+    const again = connectWs.opened; connectWs.opened = true;
+    connectWs.lost = false;
+    while (outbox.length && ws.readyState === 1) ws.send(outbox.shift());
+    handlebar?.connected(again);
+  };
   ws.onmessage = (e) => onMessage(JSON.parse(e.data));
   ws.onclose = () => {
     if (app.riding && !connectWs.lost) toast(t('misc.reconnecting'), 6000);
@@ -132,6 +139,7 @@ function onMessage(m) {
       renderDevices(); break;
     case 'scan': renderScan(m); break;
     case 'control': onControl(m); break;
+    case 'nav': onNav(m); break;
     case 'finished': showSummary(m); break;
     case 'uploaded': toast(m.message, m.error ? 7000 : 3000); break;
     case 'error': toast(m.message); break;
@@ -215,7 +223,7 @@ function renderRoutes() {
     </section>`).join('');
   const rm = $('#btn-remove-copies');
   if (rm) rm.onclick = async () => {
-    if (!confirm(t('routes.remove_copies_confirm'))) return;
+    if (!await ask(t('routes.remove_copies_confirm'))) return;
     const r = await fetch('/api/routes/remove-copies', { method: 'POST' });
     const res = await r.json().catch(() => ({}));
     if (!r.ok) return toast(errorText(res));
@@ -230,7 +238,7 @@ function renderRoutes() {
     c.onclick = () => selectRoute(c.dataset.id);
     c.querySelector('.del').onclick = async (e) => {
       e.stopPropagation();
-      if (!confirm(t('routes.delete_confirm', { name: r.name }))) return;
+      if (!await ask(t('routes.delete_confirm', { name: r.name }))) return;
       await fetch(`/api/routes/${c.dataset.id}`, { method: 'DELETE' });
       if (app.routeId === c.dataset.id) app.routeId = null;
       loadRoutes(); updateSelection();
@@ -599,7 +607,7 @@ function renderWorkouts() {
     const del = c.querySelector('.del');
     if (del) del.onclick = async (e) => {
       e.stopPropagation();
-      if (!confirm(t('workouts.delete_confirm', { name: w.name }))) return;
+      if (!await ask(t('workouts.delete_confirm', { name: w.name }))) return;
       await fetch(`/api/workouts/${w.id}`, { method: 'DELETE' });
       if (app.workoutId === w.id) app.workoutId = null;
       loadWorkouts(); updateSelection();
@@ -712,7 +720,15 @@ function onControl(m) {
   if (!app.riding) return;
   if (m.action === 'camera') world.cycleCamera();
   else if (m.action === 'street') toggleStreet();
+  else if (m.action === 'menu') handlebar.openMenu();
   if (m.message && !m.action?.startsWith('gear')) toast(m.message, 1500);   // gear is on the HUD already
+}
+
+// ... or, in a menu or a dialog, a button for the page itself
+function onNav(m) {
+  app.lastButton = m.button;
+  $$('.last-button').forEach(el => el.textContent = app.lastButton);
+  handlebar.onButton(m.button, m.action);
 }
 
 function renderLive(m) {
@@ -892,7 +908,7 @@ $('#settings-form').onsubmit = async (e) => {
 
 // ----------------------------------------------------------- activities --
 async function deleteActivities(ids) {
-  if (!ids.length || !confirm(t('activities.delete_confirm', { count: ids.length }))) return false;
+  if (!ids.length || !await ask(t('activities.delete_confirm', { count: ids.length }))) return false;
   let failed = 0;
   for (const id of ids) {
     try { if (!(await fetch(`/api/activities/${id}`, { method: 'DELETE' })).ok) failed++; } catch { failed++; }
@@ -1018,10 +1034,10 @@ async function syncProfile(action, preview, fields) {
     };
     panel.querySelector('tbody').addEventListener('change', refresh);
     refresh();
-    for (const button of buttons) button.onclick = () => {
+    for (const button of buttons) button.onclick = async () => {
       const mode = button.dataset.mode, selected = picked(mode);
       if (!selected.length) return;
-      if (confirm(t(mode === 'pull' ? 'settings.sync.confirm' : 'settings.sync.upload'))) {
+      if (await ask(t(mode === 'pull' ? 'settings.sync.confirm' : 'settings.sync.upload'))) {
         syncProfile(mode, result.preview, selected);
       }
     };
@@ -1084,17 +1100,17 @@ async function onlineUploads(action, values = {}, poll = false) {
     $('#check-rides').onclick = () => onlineUploads('check');
     panel.querySelectorAll('[data-retry]').forEach(btn => btn.onclick = () => onlineUploads('retry', {id:btn.dataset.retry}));
     const sync = $('#online-progress');
-    if (sync) sync.onchange = () => {
-      if (sync.checked && !confirm(t('online.shareProgress'))) { sync.checked = false; return; }
+    if (sync) sync.onchange = async () => {
+      if (sync.checked && !await ask(t('online.shareProgress'))) { sync.checked = false; return; }
       onlineUploads('progress', {enabled:sync.checked});
     };
     panel.querySelectorAll('[data-goals]').forEach(btn => btn.onclick = () =>
       onlineUploads('resolveGoals', {choice:btn.dataset.goals, conflict:state.goal_conflict}));
     const now = $('#progress-now');
     if (now) now.onclick = () => onlineUploads('progress', {enabled:true});
-    panel.querySelectorAll('input:not(#online-progress)').forEach(input => input.onchange = () => {
+    panel.querySelectorAll('input:not(#online-progress)').forEach(input => input.onchange = async () => {
       const auto = $('#online-auto').checked, gps = !!$('#online-gps')?.checked;
-      if (input.checked && !confirm(t(input.id === 'online-auto' ? 'online.confirmAuto' : 'online.confirmGps'))) {
+      if (input.checked && !await ask(t(input.id === 'online-auto' ? 'online.confirmAuto' : 'online.confirmGps'))) {
         input.checked = false; return;
       }
       onlineUploads('settings', {auto, gps});
@@ -1106,8 +1122,8 @@ async function onlineUploads(action, values = {}, poll = false) {
       el.innerHTML = `${status ? esc(t(`online.${status}`)) : ''} ${busy || status === 'uploaded' ? '' :
         `<button type="button">${status === 'missing' ? t('online.again') : t('activity.upload.to',{service:'simbici'})}</button>`}`;
       const button = el.querySelector('button');
-      if (button) button.onclick = () => {
-        if (confirm(t(state.gps ? 'online.confirmWithGps' : 'online.confirm'))) {
+      if (button) button.onclick = async () => {
+        if (await ask(t(state.gps ? 'online.confirmWithGps' : 'online.confirm'))) {
           button.disabled = true;
           onlineUploads('upload', {id});
         }
@@ -1696,10 +1712,11 @@ function sendEnd(discard = false) {
   send({ cmd: 'end', ...(discard ? { discard: true } : {}) });
   clearTimeout(sendEnd.t);
   const ride = app.rideOpenedAt;
-  sendEnd.t = setTimeout(() => {
+  sendEnd.t = setTimeout(async () => {
     if (!app.riding || app.rideOpenedAt !== ride) return;
-    if (confirm(t('ride.end_failed_confirm'))) leaveHud();
-    else app.endSent = false;
+    const out = await ask(t('ride.end_failed_confirm'));
+    if (!app.riding || app.rideOpenedAt !== ride) return;    // it ended while the question was up
+    if (out) leaveHud(); else app.endSent = false;
   }, 15000);   // saving a long ride takes a few seconds on a slow computer
 }
 
@@ -1710,8 +1727,8 @@ function togglePause() {
   if (st === 'riding') send({ cmd: 'pause' }); else { app.autoStarted = true; send({ cmd: 'resume' }); }
 }
 $('#btn-go').onclick = togglePause;
-$('#btn-end').onclick = () => {
-  if (app.racing) { if (confirm(app.last?.state !== 'finished' ? t('controls.abandon_confirm') : t('controls.end_confirm'))) sendEnd(); return; }
+$('#btn-end').onclick = async () => {
+  if (app.racing) { if (await ask(app.last?.state !== 'finished' ? t('controls.abandon_confirm') : t('controls.end_confirm')) && app.riding) sendEnd(); return; }
   endDialog();
 };
 
@@ -1730,7 +1747,7 @@ function endDialog() {
   el.onclick = (e) => { if (e.target === el) close(); };
   $('#end-keep').onclick = close;
   $('#end-save').onclick = () => { close(); sendEnd(); };
-  if (!test) $('#end-discard').onclick = () => { if (confirm(t('controls.end_dialog.discard_confirm'))) { close(); sendEnd(true); } };
+  if (!test) $('#end-discard').onclick = async () => { if (await ask(t('controls.end_dialog.discard_confirm')) && app.riding) { close(); sendEnd(true); } };
   $('#end-save').focus();
 }
 $('#btn-up').onclick = () => send({ cmd: 'shift', delta: 1 });
@@ -1829,6 +1846,8 @@ function showSummary(m) {
   syncWakeLock();
   sound.update(0, 0, false);
   $('#hud').classList.add('hidden');
+  for (const id of ['#end-dialog', '#pacer-dialog']) $(id).classList.add('hidden');   // the ride ended while one was open
+  dismissAsk();
   $('#summary').classList.remove('hidden');
   $('#summary').innerHTML = `<div class="box wide"><h2>${s.race ? t('summary.race_complete') : t('summary.ride_complete')}</h2><div>${esc(s.route_name)}${lapsDone(s)}${s.workout ? ` · ${esc(s.workout)}` : ''}</div>
     ${race.summaryBlock(s)}
@@ -1977,7 +1996,9 @@ const builder = initBuilder({ toast, loadRoutes, selectRoute, app });   // Build
 const companion = initCompanionSettings({ toast });   // Rider tab → Phone companion (pairing, phones)
 const backups = initBackupSettings({ toast });        // Rider tab → Backup & restore
 // handy for debugging from the console; simbici.mockRace() watches a fake race on the selected route
-window.simbici = { world, app, sound, track, wakeLock, rideAssist, milestones, showClimbMilestone, race, pacers, builder, workoutEditor, motivation, companion, backups, mockRace: (o) => race.mockRace(o) };
+handlebar = initHandlebar({ app, send, online: () => ws?.readyState === 1, t, openModal, closers: CLOSERS });
+handlebar.connected();
+window.simbici = { world, app, askOptions, handlebar, sound, track, wakeLock, rideAssist, milestones, showClimbMilestone, race, pacers, builder, workoutEditor, motivation, companion, backups, mockRace: (o) => race.mockRace(o) };
 // A new language: everything drawn from JS draws again (static HTML is done by i18n.js).
 // The HUD catches up on its next update.
 onLanguageChange(() => {
