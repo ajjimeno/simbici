@@ -30,7 +30,7 @@ from typing import Callable, Optional
 
 import aiohttp
 
-from . import names
+from . import names, netguard
 from .look import clean_look
 from .route import ROUTE_HASH, route_fingerprint
 
@@ -420,11 +420,8 @@ class Relay:
         self.trust_proxy = trust_proxy
 
     def _ip(self, request) -> str:
-        if self.trust_proxy:
-            fwd = request.headers.get("X-Forwarded-For", "")
-            if fwd:
-                return fwd.split(",")[-1].strip()
-        return request.remote or "?"
+        """What this relay's limits count: the rider's address (an IPv6 one's /64 network)."""
+        return netguard.limit_key(netguard.client_address(request, self.trust_proxy))
 
     def _sweep(self) -> None:
         now = time.monotonic()
