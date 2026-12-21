@@ -11,7 +11,7 @@ from simbici import cornering
 from simbici.ble.devices import DeviceManager
 from simbici.config import Settings
 from simbici.cornering import CornerLimit, curvature, speed_limits
-from simbici.physics import G, BikeModel
+from simbici.physics import G, BikeModel, horizontal_speed
 from simbici.route import Route, ride_plan
 from simbici.session import RideSession
 
@@ -126,7 +126,7 @@ def test_setting_off_is_the_old_physics(tmp_path):
     for dist, speed, _ in t_off[:400]:
         p = r.at(d)
         v = b.step(v, 0.0, p.grade, 0.25, p.ele)
-        d += v * 0.25
+        d += horizontal_speed(v, p.grade) * 0.25
         assert speed == pytest.approx(v) and dist == pytest.approx(d)
     assert max(v for d, v, _ in t_off if 1010 <= d <= 1050) * 3.6 > 60
     t_on = ride(on, 1500)

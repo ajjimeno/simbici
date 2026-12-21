@@ -19,7 +19,7 @@ from .ble.devices import DeviceManager
 from .config import Settings
 from .erg import ErgEase
 from .ble.protocol import SIM_GRADE_MAX, SIM_GRADE_MIN
-from .physics import G, BikeModel
+from .physics import G, BikeModel, horizontal_speed
 from .route import RidePlan, Route, turned_at
 from .workout import Workout
 
@@ -497,7 +497,7 @@ class RideSession:
         braked = self.corner_cap(self.speed, v, self.distance, dt)
         self.braking = braked < v - 0.05
         self.speed = braked
-        self.distance += self.speed * dt
+        self.distance += horizontal_speed(self.speed, pos.grade) * dt   # along the map
         self.elapsed += dt
         self.sensors.update(self.elapsed)
         # auto-paused: the ride clock stops (moving time, the workout, the recording); the
