@@ -18,13 +18,17 @@ concurrency:              # a newer push to the same pull request cancels the ol
 jobs:
   unit:
     name: ${{ matrix.os }} / Python ${{ matrix.python }}
-    runs-on: ${{ matrix.os }}
+    runs-on: ${{ matrix.runner || matrix.os }}
     timeout-minutes: 30          # a run takes 5-10 min; a hung test shouldn't hold a PR for 6 h
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
         python: ["3.10", "3.12"]   # 3.10 is the oldest supported version
+        include:
+          # On an Intel Mac: Apple silicon runners (macos-latest) run short, and two jobs waiting
+          # for one held up merges. Same job name, so main's required checks stay as they are.
+          - { os: macos-latest, python: "3.10", runner: macos-15-intel }
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
