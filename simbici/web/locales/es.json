@@ -374,7 +374,9 @@
     "rider_unknown": "Ese ciclista no está en este ordenador.",
     "rider_switch_riding": "Termina tu salida antes de cambiar de ciclista.",
     "rider_switch_restoring": "Hay una restauración en curso: prueba dentro de un momento.",
-    "rider_switch_unavailable": "Este simbici no puede cambiar de ciclista. Arráncalo con simbici serve."
+    "rider_switch_unavailable": "Este simbici no puede cambiar de ciclista. Arráncalo con simbici serve.",
+    "rider_changed": "Ahora pedalea otro ciclista: la página se vuelve a cargar.",
+    "rider_switching": "Cambiando de ciclista: un momento."
   },
   "progress": {
     "reading": "Leyendo tus salidas…",

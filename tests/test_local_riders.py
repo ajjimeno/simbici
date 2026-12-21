@@ -209,9 +209,87 @@ def test_riders_api(tmp_path, monkeypatch):
             assert await post(id="guest") == (200, {"id": "alex", "switching": True})     # the first one counts
             reply = await core.command({"cmd": "start_route", "route_id": "abcdef12"})
             assert reply["type"] == "error"
-            await asyncio.sleep(0.4)
+            r = await c.put("/api/settings", json={"ftp_w": 300})
+            assert (r.status, (await r.json())["code"]) == (503, "rider_switching")
+            await asyncio.sleep(0.5)
             assert stopped == [1]
     asyncio.run(go())
+
+
+def test_a_page_of_another_rider_changes_nothing(tmp_path, monkeypatch):
+    monkeypatch.setenv("SIMBICI_HOME", str(tmp_path))
+
+    async def go():
+        async with TestClient(TestServer(server.make_app(sim=True))) as c:
+            assert '<meta name="simbici-rider" content="alex">' in await (await c.get("/")).text()
+            ftp = (await (await c.get("/api/settings")).json())["ftp_w"]
+            r = await c.put("/api/settings", json={"ftp_w": 321}, headers={server.RIDER_HEADER: "default"})
+            assert (r.status, (await r.json())["code"]) == (409, "rider_changed")
+            assert (await (await c.get("/api/settings")).json())["ftp_w"] == ftp
+            ws = await c.ws_connect("/ws?rider=default")
+            await ws.receive(timeout=5)
+            assert ws.close_code == server.WS_OTHER_RIDER
+            ws = await c.ws_connect("/ws?rider=alex")
+            assert (await ws.receive_json(timeout=5))["type"]
+            r = await c.put("/api/settings", json={"ftp_w": 321}, headers={server.RIDER_HEADER: "alex"})
+            assert r.status == 200
+    with riders.selected("alex"):
+        asyncio.run(go())
+
+
+def test_switching_waits_for_a_ride_to_be_saved_and_uploaded(tmp_path, monkeypatch):
+    monkeypatch.setenv("SIMBICI_HOME", str(tmp_path))
+    riders.create("Alex")
+    order = []
+    monkeypatch.setattr(server.App, "_stop_server", staticmethod(lambda: order.append("stop")))
+
+    class Finishing:
+        state = "finished"
+
+        async def stop(self):
+            await asyncio.sleep(0.1)
+            order.append("saved")
+
+    async def go():
+        app = server.make_app(sim=True)
+        core = app[server.CORE]
+        async with TestClient(TestServer(app)) as c:
+            async def upload(aid):
+                await asyncio.sleep(0.8)
+                order.append("uploaded " + aid)
+            core.can_switch, core.session, core.auto_upload = True, Finishing(), upload
+            core._upload_later("ride")
+            assert (await c.post("/api/riders", json={"id": "alex"})).status == 200
+            await asyncio.sleep(1.5)
+            assert order == ["saved", "uploaded ride", "stop"]
+            core.session = None
+    asyncio.run(go())
+
+
+def test_rider_folders_that_are_links_or_odd_are_left_alone(tmp_path, monkeypatch):
+    monkeypatch.setenv("SIMBICI_HOME", str(tmp_path))
+    (tmp_path / "riders" / "rider-old copy").mkdir(parents=True)
+    other = tmp_path / "other"
+    other.mkdir()
+    (other / "settings.json").write_text("{}", encoding="utf-8")
+    try:
+        (tmp_path / "riders" / "rider-alex").symlink_to(other, target_is_directory=True)
+    except OSError:
+        pytest.skip("no symbolic links here")
+    assert riders.names() == []
+    with pytest.raises(ValueError, match="rider_exists"):
+        riders.create("Alex")
+    assert (other / "settings.json").read_text(encoding="utf-8") == "{}"
+
+
+def test_a_named_rider_first_with_lan_makes_the_computers_pin(tmp_path, monkeypatch):
+    monkeypatch.setenv("SIMBICI_HOME", str(tmp_path))
+    pins = []
+    for name in ("alex", "kim", "guest", "default"):
+        with riders.selected(name):
+            s = config.Settings.load()
+            pins.append((server.ensure_pin(s), s.network_secret))
+    assert len(set(pins)) == 1 and len(pins[0][0]) == 6
 
 
 def open_page(port):

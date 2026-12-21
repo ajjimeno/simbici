@@ -3,8 +3,9 @@
 // starts again as the other rider, and the page loads again once it answers.
 import { t, errorText, onLanguageChange } from './i18n.js';
 import { normalizeLook } from './look.js';
+import { pageRider, reload } from './page-rider.js';
 
-const WAIT_MS = 60000;      // for the server to come back
+const WAIT_MS = 120000;     // for the server to come back (it may finish an upload first)
 
 export function initRiders({ app, toast, esc }) {
   const $ = (s) => document.querySelector(s);
@@ -69,27 +70,20 @@ export function initRiders({ app, toast, esc }) {
     while (performance.now() < until) {
       await new Promise(ok => setTimeout(ok, 400));
       try {
-        const now = await (await fetch('/api/riders', { cache: 'no-store' })).json();
-        if (now.current === j.id && !now.switching) { location.replace('/'); return; }
+        const now = await (await fetch('/api/riders', { cache: 'no-store', signal: AbortSignal.timeout(5000) })).json();
+        // whoever it is now (another screen may have picked too): this page is the old rider's
+        if (!now.switching && now.current !== pageRider) { reload(); return; }
       } catch { /* not back yet */ }
     }
-    switching = false;
+    switching = app.changingRider = false;
     el.innerHTML = `<div class="box"><p>${t('riders.switch_failed')}</p><div class="row"><button type="button" data-act="cancel">${t('common.close')}</button></div></div>`;
-    el.querySelector('[data-act=cancel]').onclick = close;
+    el.querySelector('[data-act=cancel]').onclick = reload;       // not back to a page that may be stale
   }
 
   button.onclick = open;
   onLanguageChange(() => { if (info) load().catch(() => {}); });
   return {
     refresh: () => load().catch(() => {}),
-    // the server is back after a lost connection: another screen may have changed the rider,
-    // and everything on this one is the old rider's
-    recheck: async () => {
-      const was = info?.current;
-      if (switching || !was) return;
-      try { await load(); } catch { return; }
-      if (info.current !== was) { app.changingRider = true; location.replace('/'); }
-    },
     start: async () => { try { await load(); } catch { return; } if (info.ask) { render(); el.classList.remove('hidden'); } },
   };
 }

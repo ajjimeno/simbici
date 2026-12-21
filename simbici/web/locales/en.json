@@ -374,7 +374,9 @@
     "rider_unknown": "That rider is not on this computer.",
     "rider_switch_riding": "Finish your ride before changing rider.",
     "rider_switch_restoring": "A restore is running: try again in a moment.",
-    "rider_switch_unavailable": "This simbici can't change rider. Start it with simbici serve."
+    "rider_switch_unavailable": "This simbici can't change rider. Start it with simbici serve.",
+    "rider_changed": "Another rider is riding now: the page loads again.",
+    "rider_switching": "Changing rider: one moment."
   },
   "progress": {
     "reading": "Reading your rides…",

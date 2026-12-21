@@ -26,6 +26,9 @@ DEVICES = ("trainer_address", "power_address", "cadence_address",
            "controls_address", "controls2_address")
 
 
+_ID = re.compile(r"[a-z0-9][a-z0-9_-]{0,31}")
+
+
 def rider_id(name):
     if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}", name):
         raise argparse.ArgumentTypeError("Use 1–32 letters or digits, with optional - or _.")
@@ -48,7 +51,8 @@ def names():
     folder = base() / "riders"
     if not folder.is_dir():
         return []
-    return sorted(p.name[6:] for p in folder.glob("rider-*") if p.is_dir() and not p.is_symlink())
+    return sorted(p.name[6:] for p in folder.glob("rider-*")       # (only what `selected` would open)
+                  if _ID.fullmatch(p.name[6:]) and p.is_dir() and not p.is_symlink())
 
 
 def listing():
@@ -88,7 +92,11 @@ def create(display_name):
     folder = base() / "riders" / ("rider-" + rid)
     if folder.parent.is_symlink():
         raise ValueError("rider_name_invalid")
-    folder.mkdir(mode=0o700, parents=True, exist_ok=True)
+    folder.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    try:
+        folder.mkdir(mode=0o700)
+    except FileExistsError:         # a link or a file by that name, too
+        raise ValueError("rider_exists") from None
     settings = _first_settings(config.Settings.load(base()))
     settings.rider_name = name
     main, band = JERSEYS[(len(names()) - 1) % len(JERSEYS)]

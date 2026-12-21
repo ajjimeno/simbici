@@ -1,4 +1,5 @@
 import './storage-rename.js';     // first: old settings keys copied before anything reads them
+import { pageRider, reload as reloadPage } from './page-rider.js';   // before anything uses fetch
 import { World, groupKit, setImageryKind } from './world.js';
 import { StreetView } from './street.js';
 import { RideSound } from './sound.js';
@@ -92,16 +93,16 @@ let localRiders = null;
 let ws, handlebar = null;   // handlebar: the page worked from the controller's buttons (handlebar.js)
 const outbox = [];   // commands sent while (re)connecting are delivered once the socket is open
 function connectWs() {
-  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
+  ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?rider=${encodeURIComponent(pageRider)}`);
   ws.onopen = () => {
     const again = connectWs.opened; connectWs.opened = true;
     connectWs.lost = false;
     while (outbox.length && ws.readyState === 1) ws.send(outbox.shift());
     handlebar?.connected(again);
-    if (again) localRiders?.recheck();
   };
   ws.onmessage = (e) => onMessage(JSON.parse(e.data));
-  ws.onclose = () => {
+  ws.onclose = (e) => {
+    if (e.code === 4009) { reloadPage(); return; }     // another rider took over (server.py WS_OTHER_RIDER)
     if (app.riding && !app.changingRider && !connectWs.lost) toast(t('misc.reconnecting'), 6000);
     connectWs.lost = true;
     setTimeout(connectWs, 1500);
