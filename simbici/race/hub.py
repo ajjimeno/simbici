@@ -200,10 +200,17 @@ class _Sub:
         call = getattr(self, hook)
         if call is None:
             return
+        who = self.rider_id or "(spectator)"
+
+        def closed(task) -> None:
+            if not task.cancelled() and task.exception() is not None:
+                log.error("%s failed for rider %s", hook, who, exc_info=task.exception())
         try:
-            call()
+            r = call()
+            if isinstance(r, asyncio.Future):       # the socket closes in a task of its own
+                r.add_done_callback(closed)
         except Exception:
-            log.exception("%s failed for rider %s", hook, self.rider_id or "(spectator)")
+            log.exception("%s failed for rider %s", hook, who)
 
 
 ROUTE_MISMATCH = "Your copy of the route differs from the race's; re-join to download it"
