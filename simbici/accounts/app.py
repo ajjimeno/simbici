@@ -80,7 +80,7 @@ from aiohttp import web
 
 from .. import config as core_config, names
 from ..i18n import language_middleware, tr
-from .. import progress_sync
+from .. import netguard, progress_sync
 from . import activities, history, progress, pages, profile, passwords, providers as provider_mod, totp
 from .providers import ProviderError
 from .db import APP_TOKEN_TTL_S, SESSION_TTL_S, Store
@@ -496,11 +496,11 @@ class Accounts:
         """The rider's network address. Behind exactly one trusted proxy (--behind-proxy) it
         is the last X-Forwarded-For entry, the one that proxy added (earlier ones come from
         the client and can be anything)."""
-        if self.cfg.behind_proxy:
-            fwd = request.headers.get("X-Forwarded-For", "")
-            if fwd:
-                return fwd.split(",")[-1].strip()
-        return request.remote or "?"
+        return netguard.client_address(request, self.cfg.behind_proxy)
+
+    def _net(self, request) -> str:
+        """The same for the limits: an IPv6 rider counts as their /64 network."""
+        return netguard.limit_key(self._ip(request))
 
     def _check_proxy(self, request) -> None:
         """Warn (once) when a proxy on this machine forwards requests but --behind-proxy is
@@ -804,7 +804,7 @@ class Accounts:
         form = await request.post()
         if not self._csrf_ok(request, form):
             return self._expired_form(request)
-        if not await self._allow("ip:" + self._ip(request), *SIGNUPS_PER_IP):
+        if not await self._allow("ip:" + self._net(request), *SIGNUPS_PER_IP):
             return self._page(request, pages.message(tr("accounts.msg.too_many_signups"), tr("accounts.msg.wait_hour")), 429)
         if str(form.get("website", "")).strip():       # a field people can't see: only a bot fills it in
             raise web.HTTPSeeOther("/signup/sent")
@@ -893,7 +893,7 @@ class Accounts:
         return self._page(request, pages.login(token, providers=self.providers.values()), new_csrf=new)
 
     def _login_key(self, request, email):
-        return f"login:{self._ip(request)}:{email or '?'}"
+        return f"login:{self._net(request)}:{email or '?'}"
 
     async def login(self, request):
         form = await request.post()
@@ -901,7 +901,7 @@ class Accounts:
             return self._expired_form(request)
         shown, password = str(form.get("email", ""))[:254].strip(), str(form.get("password", ""))
         email = clean_email(shown)
-        by_ip = "login-ip:" + self._ip(request)
+        by_ip = "login-ip:" + self._net(request)
         by_account = self._login_key(request, email)
 
         def again(text: str, status: int) -> web.Response:
@@ -1207,7 +1207,7 @@ class Accounts:
         p = self._provider(request)
         if request[USER]:
             raise web.HTTPSeeOther("/account")
-        if not await self._allow("provider-ip:" + self._ip(request), *PROVIDER_TRIPS_PER_IP):
+        if not await self._allow("provider-ip:" + self._net(request), *PROVIDER_TRIPS_PER_IP):
             return self._page(request, pages.message(tr("accounts.msg.too_many_attempts_title"), tr("accounts.msg.wait_hour")), 429)
         url, state = await self._provider_trip(p)
         resp = web.HTTPSeeOther(url)
@@ -1396,7 +1396,7 @@ class Accounts:
         form = await request.post()
         if not self._csrf_ok(request, form):
             return self._expired_form(request)
-        if not await self._allow("reset-ip:" + self._ip(request), *RESETS_PER_IP):
+        if not await self._allow("reset-ip:" + self._net(request), *RESETS_PER_IP):
             return self._page(request, pages.message(tr("accounts.msg.too_many_requests"), tr("accounts.msg.wait_hour")), 429)
         shown = str(form.get("email", ""))[:254].strip()
         email = clean_email(shown)
@@ -1537,7 +1537,7 @@ class Accounts:
 
     async def api_token(self, request):
         """simbici trades the one-time code for its app token (no cookies: server to server)."""
-        if not await self._allow("app-token-ip:" + self._ip(request), *APP_TOKENS_PER_IP):
+        if not await self._allow("app-token-ip:" + self._net(request), *APP_TOKENS_PER_IP):
             return self._json_error(429, "too many attempts: wait and try again")
         d = await self._json_body(request)
         code, redirect = str(d.get("code") or ""), str(d.get("redirect_uri") or "")
@@ -1571,7 +1571,7 @@ class Accounts:
     async def _bearer_user(self, request, touch: bool, sync=False, activity=False):
         """The user behind the request's app token, or an error response. Unknown tokens are
         counted per address and slowed down."""
-        ip = self._ip(request)
+        ip = self._net(request)
         if not self.api_limiter.allow("api:" + ip, *API_PER_IP):
             return None, self._json_error(429, "too many requests: slow down")
         if await asyncio.to_thread(self.limiter.blocked, "api-fail:" + ip, *API_FAILS_PER_IP):
@@ -1739,7 +1739,7 @@ class Accounts:
     async def api_revoke(self, request):
         """The app signs out: its token ends. Unknown tokens get the same answer."""
         m = _BEARER.match(request.headers.get("Authorization", ""))
-        if not self.api_limiter.allow("api:" + self._ip(request), *API_PER_IP):
+        if not self.api_limiter.allow("api:" + self._net(request), *API_PER_IP):
             return self._json_error(429, "too many requests: slow down")
         if m:
             user = await asyncio.to_thread(self.store.app_token_user, m.group(1), False)
@@ -1753,7 +1753,7 @@ class Accounts:
         key = self.cfg.introspect_key
         if not key:
             return self._json_error(404, "not found")
-        ip = self._ip(request)
+        ip = self._net(request)
         if await asyncio.to_thread(self.limiter.blocked, "introspect-fail:" + ip, *INTROSPECT_KEY_FAILS):
             return self._json_error(429, "too many wrong keys: wait 15 minutes")
         if not _same(names.first(request.headers, INTROSPECT_HEADER, ""), key):

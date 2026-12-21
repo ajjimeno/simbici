@@ -43,7 +43,7 @@ from pathlib import Path
 from typing import Any, Optional
 from urllib.parse import urlencode, urlsplit
 
-from .. import names
+from .. import names, netguard
 from .events import STATUSES
 from .policy import REVIEW_TEXT, is_address
 from .profiles import PROFILE_ID
@@ -363,11 +363,12 @@ needs two-step login, and a login from the last 15 minutes.</p>
     def _limited(self, ip: str) -> bool:
         """Too many sign-ins (or failed ones) from this address lately."""
         allow = self.hub._allow
+        ip = netguard.limit_key(ip)
         return (not allow(self._fails, ip, LOGIN_FAILS_PER_IP[0], LOGIN_FAILS_PER_IP[1], record=False)
                 or not allow(self._trips, ip, *LOGIN_TRIPS_PER_IP))
 
     def _failed(self, ip: str, **kw) -> None:
-        self.hub._allow(self._fails, ip, 10 ** 9, LOGIN_FAILS_PER_IP[1])
+        self.hub._allow(self._fails, netguard.limit_key(ip), 10 ** 9, LOGIN_FAILS_PER_IP[1])
         self._log("admin_login_failed", by="?", address=ip, **kw)
 
     async def login(self, request):

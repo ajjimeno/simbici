@@ -123,6 +123,33 @@ def check(request, lan: bool) -> Optional[tuple[int, str]]:
     return None
 
 
+def client_address(request, behind_proxy: bool) -> str:
+    """The network address a request comes from, on the public services (accounts, race server,
+    relay). Behind exactly one trusted proxy it is the last ``X-Forwarded-For`` entry, the one
+    that proxy added; earlier ones come from the client and can be anything. Some proxies
+    (HAProxy) add theirs as a header line of its own after the client's, so every line counts."""
+    ip = ""
+    if behind_proxy:
+        ip = ",".join(request.headers.getall("X-Forwarded-For", ())).rpartition(",")[2].strip()
+    ip = ip or request.remote or "?"
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    return str(getattr(a, "ipv4_mapped", None) or a)      # ::ffff:203.0.113.9 is 203.0.113.9
+
+
+def limit_key(ip: str) -> str:
+    """What the per-address limits count: an IPv4 address, or the /64 network of an IPv6 one.
+    One home or rented server gets a whole /64, so a limit on single IPv6 addresses would
+    give it 2^64 sets of tries."""
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return ip
+    return ip if a.version == 4 else str(ipaddress.IPv6Network((int(a) >> 64 << 64, 64)))
+
+
 class Attempts:
     """Sign-in attempts under ``serve --lan``. ``take`` counts an attempt at once, before
     anything is awaited, and ``ok`` gives it back when it succeeded: so N requests sent
