@@ -902,11 +902,14 @@ async def handlebar_step(b: Browser, shots: Path | None) -> None:
     await b.until("document.querySelector('[data-tab=routes]').classList.contains('active')", 5, "the tab before")
     await press("down", "right")
     assert (await at())["on"], await at()
-    picked = await b.js("return document.querySelector('.card.selected')?.dataset.id;")
-    for _ in range(4):                       # another card than the one selected
-        await press("down")
-        if "DIV|id=" in str((await at())["at"]) and str(picked) not in (await at())["at"]:
+    picked = str(await b.js("return document.querySelector('.card.selected')?.dataset.id;"))
+    for _ in range(20):                      # to a route card that is not the one selected
+        sig = str((await at())["at"])
+        if sig.startswith("DIV|id=") and picked not in sig:
             break
+        await press("left" if sig.startswith("BUTTON") and "|" in sig and not sig.startswith("BUTTON|tab") else "down")
+    else:
+        raise AssertionError(f"the d-pad never reached another route: {await at()}")
     if shots:
         await b.shot(shots / "handlebar-menu.png")
     await press("a")

@@ -209,7 +209,7 @@ def test_hundred_riders_at_ten_hertz_is_cheap():
         if _ % 5 == 0:
             eng.rows()
     spent = time.perf_counter() - t
-    assert spent < 6.0                       # about 0.5 s on a laptop; the hub runs at 4 Hz
+    assert spent < 20.0                      # a third of real time: under 1 s on a laptop, 9 s on a busy Intel Mac in CI
     assert sum(r["state"] == "racing" for r in eng.rows()) == 100
 
 
