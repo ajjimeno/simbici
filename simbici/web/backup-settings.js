@@ -1,6 +1,7 @@
 // Rider tab → Backup & restore: download everything as one .zip, restore one (preview first),
 // and the automatic weekly backups. The work is done by simbici/backup.py.
 import { t, fmt, errorText, onLanguageChange } from './i18n.js';
+import { ask } from './ask.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -104,7 +105,7 @@ export function initBackupSettings({ toast }) {
   async function restore() {
     const mode = box.querySelector('input[name=bk-mode]:checked').value;
     const conflicts = box.querySelector('#bk-conflicts')?.value || 'newer';
-    if (mode === 'replace' && !confirm(t('backup.restore.confirm_replace'))) return;
+    if (mode === 'replace' && !await ask(t('backup.restore.confirm_replace'))) return;
     state.result = await api('POST', '/api/restore', { token: state.preview.token, mode, conflicts });
     state.preview = null;
     toast(t('backup.restore.done'));

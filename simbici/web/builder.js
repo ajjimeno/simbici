@@ -3,6 +3,7 @@
 // rides like an imported GPX. Leaflet (vendor/leaflet, BSD-2-Clause) is loaded the first time
 // the builder opens; map tiles come through the local server's tile cache like the 3D view's.
 import { t, fmt, errorText, translateDom, onLanguageChange, unitSystem } from './i18n.js';
+import { ask } from './ask.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -378,8 +379,8 @@ export function initBuilder({ toast, loadRoutes, selectRoute, app }) {
     if (!(s.routing_url || '').trim()) { $('#bd-roads').checked = false; st.mode = 'straight'; }
     refresh();
   }
-  function close(force = false) {
-    if (!force && !st.saved && st.wps.length > 1 && !confirm(t('builder.close_confirm'))) return;
+  async function close(force = false) {
+    if (!force && !st.saved && st.wps.length > 1 && !await ask(t('builder.close_confirm'))) return;
     $('#builder').classList.add('hidden');
   }
   function clear() { if (st.wps.length) commit([]); $('#bd-name').value = ''; st.saved = true; }
@@ -390,7 +391,7 @@ export function initBuilder({ toast, loadRoutes, selectRoute, app }) {
   $('#bd-reverse').onclick = () => st.wps.length > 1 && commit(edits.reverse(st.wps));
   $('#bd-oab').onclick = () => st.wps.length > 1 && commit(edits.outAndBack(st.wps));
   $('#bd-loop').onclick = () => st.wps.length > 1 && commit(edits.closeLoop(st.wps, st.mode));
-  $('#bd-clear').onclick = () => st.wps.length && confirm(t('builder.clear_confirm')) && commit([]);
+  $('#bd-clear').onclick = async () => { if (st.wps.length && await ask(t('builder.clear_confirm'))) commit([]); };
   $('#bd-fit').onclick = () => { if (st.track.length > 1) map.fitBounds(L.latLngBounds(st.track).pad(0.1)); };
   $('#bd-roads').onchange = (e) => { st.mode = e.target.checked ? 'road' : 'straight'; };
   $('#bd-cfg-save').onclick = async () => {

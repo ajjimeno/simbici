@@ -7,6 +7,7 @@
 // page. From the console, window.simbici.mockRace() runs a fake race on the selected route.
 
 import { t, fmt, lang, errorText, onLanguageChange, unitInput, readUnitInput } from './i18n.js';
+import { ask } from './ask.js';
 
 // ------------------------------------------------------------- pure helpers --
 export const DEFAULT_CATEGORIES = [
@@ -348,10 +349,10 @@ export function initRace(ctx) {
       else if (b.dataset.act === 'edit') { await openForm(id); return; }
       else if (b.dataset.act === 'riders') { await entrants(id); return; }
       else if (b.dataset.act === 'cancel') {
-        if (!confirm(t('race.confirm.cancel', { name: ev ? ev.name : id }))) return;
+        if (!await ask(t('race.confirm.cancel', { name: ev ? ev.name : id }))) return;
         await api('DELETE', `/api/race/events/${id}`); toast(t('race.toast.cancelled'));
       } else if (b.dataset.act === 'delete') {
-        if (!confirm(t('race.confirm.delete'))) return;
+        if (!await ask(t('race.confirm.delete'))) return;
         await api('DELETE', `/api/race/events/${id}`);
       }
     } catch (err) { fail(err); b.disabled = false; }
@@ -406,7 +407,7 @@ export function initRace(ctx) {
       $('#er-close').onclick = () => m.classList.add('hidden');
       $$('#summary [data-er]').forEach(b => b.onclick = async () => {
         const rid = b.dataset.rid, who = (list.find(e => e.id === rid) || {}).name || rid, ban = b.dataset.er === 'ban';
-        if (!confirm(ban ? t('race.entrants.confirm_ban', { who }) : t('race.entrants.confirm_remove', { who }))) return;
+        if (!await ask(ban ? t('race.entrants.confirm_ban', { who }) : t('race.entrants.confirm_remove', { who }))) return;
         try {
           await api('POST', `/api/race/events/${id}/ban`, { rider_id: rid, reason: ban ? 'banned by the organiser' : 'removed by the organiser', ban });
           toast(ban ? t('race.entrants.banned', { who }) : t('race.entrants.removed', { who }));

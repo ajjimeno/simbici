@@ -2,6 +2,7 @@
 // The phone page itself is simbici/web/companion/ (served by its own LAN listener).
 import qrcode from './vendor/qrcode.js';
 import { t, fmt, errorText, onLanguageChange } from './i18n.js';
+import { ask } from './ask.js';
 
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const ago = (ts) => {
@@ -59,9 +60,9 @@ export function initCompanionSettings({ toast }) {
     on('#cp-toggle', () => act(() => api('PUT', '', { enabled: !s.enabled })));
     on('#cp-pair', () => act(() => api('POST', '/pairing')));
     on('#cp-cancel', () => act(() => api('DELETE', '/pairing')));
-    box.querySelectorAll('[data-revoke]').forEach(b => b.onclick = () => {
+    box.querySelectorAll('[data-revoke]').forEach(b => b.onclick = async () => {
       const d = s.devices.find(x => x.id === b.dataset.revoke);
-      const ok = confirm(t('companion.settings.remove_confirm', { name: d ? d.name : t('companion.settings.this_phone') }));
+      const ok = await ask(t('companion.settings.remove_confirm', { name: d ? d.name : t('companion.settings.this_phone') }));
       if (ok) act(() => api('DELETE', `/devices/${b.dataset.revoke}`));
     });
   }

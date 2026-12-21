@@ -27,6 +27,7 @@ def run_node(tmp_path, script: str):
     """Runs an ES module script with race.js importable as ./race.mjs, in English; returns its
     JSON output."""
     shutil.copy(WEB / "race.js", tmp_path / "race.mjs")
+    shutil.copy(WEB / "ask.js", tmp_path / "ask.js")
     shutil.copy(WEB / "i18n.js", tmp_path / "i18n.js")
     shutil.copy(WEB / "storage-rename.js", tmp_path / "storage-rename.js")   # i18n.js imports it
     en = (WEB / "locales" / "en.json").read_text(encoding="utf-8")

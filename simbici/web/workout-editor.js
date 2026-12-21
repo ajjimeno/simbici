@@ -3,6 +3,7 @@
 // seconds. Values the rider doesn't touch go back to the server exactly as they came, so
 // load → save keeps everything the .zwo parser understands. The server validates again.
 import { t, fmt, errorText, onLanguageChange } from './i18n.js';
+import { ask } from './ask.js';
 
 // seg: the segment label the server's .zwo parser gives that block (data, kept in English like
 // the server's); what the rider reads is t('editor.type.<type>').
@@ -173,8 +174,8 @@ export function initWorkoutEditor({ app, toast, drawWorkout, zoneColor, esc, cat
     }
   }
 
-  function close(force = false) {
-    if (!force && snapshot() !== saved && !confirm(t('editor.discard'))) return;
+  async function close(force = false) {
+    if (!force && snapshot() !== saved && !await ask(t('editor.discard'))) return;
     dlg.classList.add('hidden'); dlg.innerHTML = ''; m = null;
   }
 

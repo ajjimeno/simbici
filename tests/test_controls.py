@@ -2,6 +2,9 @@
 fake BLE client), button -> action mapping, and the WebSocket path to the UI."""
 import asyncio
 import json
+import shutil
+import subprocess
+import time
 
 import pytest
 
@@ -288,7 +291,7 @@ def test_button_presses_reach_the_ride_and_the_ui(env, monkeypatch):  # noqa: F8
             await ws.send_json({"cmd": "button", "button": "a"})                 # start riding
             await ws.send_json({"cmd": "button", "button": "shift_up_right"})
             await ws.send_json({"cmd": "button", "button": "shift_up_right"})
-            await ws.send_json({"cmd": "button", "button": "z"})                 # camera: for the UI
+            await ws.send_json({"cmd": "button", "button": "right"})             # camera: for the UI
             controls, state = [], None
             deadline = asyncio.get_running_loop().time() + 10
             while asyncio.get_running_loop().time() < deadline and (len(controls) < 4 or not state):
@@ -304,6 +307,96 @@ def test_button_presses_reach_the_ride_and_the_ui(env, monkeypatch):  # noqa: F8
         finally:
             await c.close()
     asyncio.run(go())
+
+
+def test_buttons_work_the_page_while_a_menu_or_dialog_is_open(env, monkeypatch):  # noqa: F811
+    """Outside a ride every button goes to the page used last; in a ride only while that page
+    has something open, and the shifters shift all the same."""
+    monkeypatch.setattr("simbici.session.TICK_S", 0.02)
+
+    async def go():
+        c = await client(sim=True)
+        core = c.app[server.CORE]
+        try:
+            body = await (await upload(c, "/api/routes", ROOT / "simbici" / "samples" / "mt-buffalo.gpx")).json()
+            old, ws = await c.ws_connect("/ws"), await c.ws_connect("/ws")
+
+            async def shows(sock, **kw):
+                await sock.send_json({"cmd": "nav", "page": True, **kw})
+                await asyncio.sleep(0.05)
+
+            async def next_of(sock, *kinds):
+                while True:
+                    m = json.loads((await sock.receive(timeout=5)).data)
+                    if m["type"] in kinds:
+                        return m
+
+            assert (await core.press("a"))["type"] == "control"        # no page said anything: as before
+            await shows(old, open=True)
+            await shows(ws, open=True)
+            assert await core.press("a") == {"type": "nav", "button": "a", "action": "pause"}
+            assert (await next_of(ws, "nav"))["button"] == "a"
+            assert (await core.press("shift_up_right"))["type"] == "nav"       # no ride: tabs
+
+            await ws.send_json({"cmd": "start_route", "route_id": body["id"]})
+            await next_of(ws, "session")
+            await shows(ws, riding=True, open=False)
+            await shows(old, open=True)                                # a second screen left on the menu
+            assert (await core.press("a"))["message"] == "Riding"
+            gear = core.session.gear
+            assert (await core.press("z"))["action"] == "menu"
+            await shows(ws, riding=True, open=True)                    # its controls are open
+            assert (await core.press("a"))["type"] == "nav" and core.session.state == "riding"
+            assert (await core.press("shift_up_right"))["message"] == f"Gear {gear + 1}"
+            await ws.send_json({"cmd": "nav", "page": False})          # out of sight: the ride's again
+            await asyncio.sleep(0.05)
+            assert (await core.press("a"))["message"] == "Paused"
+            await old.close()
+            await asyncio.sleep(0.05)
+            assert not core.nav_pages
+            await ws.send_json({"cmd": "end"})
+            await ws.close()
+        finally:
+            await c.close()
+    asyncio.run(go())
+
+
+def test_the_handlebar_does_not_start_a_race_before_the_gun(env):  # noqa: F811
+    class Race:
+        def __init__(self, at):
+            self.at = at
+
+        def my_start_local(self):
+            return self.at
+
+    class Session:
+        race_event_id, state, route, started = "ev", "ready", None, 0
+
+        async def start(self):
+            self.started += 1
+            self.state = "riding"
+
+    async def go():
+        c = await client(sim=True)
+        core = c.app[server.CORE]
+        try:
+            core.session, core.race_ctl = Session(), Race(time.time() + 60)
+            await core.press("a")
+            assert core.session.started == 0
+            core.race_ctl = Race(time.time() - 1)
+            await core.press("a")
+            assert core.session.started == 1
+        finally:
+            core.session = core.race_ctl = None
+            await c.close()
+    asyncio.run(go())
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_handlebar_js_under_node():
+    r = subprocess.run(["node", str(ROOT / "tests/js/handlebar.test.mjs")], capture_output=True, text=True,
+                       timeout=60, encoding="utf-8")
+    assert r.returncode == 0, r.stdout + r.stderr
 
 
 def test_controller_remembered_in_settings(env, monkeypatch):  # noqa: F811

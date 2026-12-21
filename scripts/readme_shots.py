@@ -247,13 +247,13 @@ class Shooter:
         await self.b.until("window.simbici.app.racing && window.simbici.app.last && window.simbici.app.last.state === 'ready'", 60, "waiting room")
 
     async def end_race(self) -> None:
-        await self.b.js("window.confirm = () => true; document.querySelector('#btn-end').click();")
+        await self.b.js("window.simbici.askOptions.yes = true; document.querySelector('#btn-end').click();")
         await self.b.until("!document.querySelector('#summary').classList.contains('hidden') && document.querySelector('#sum-close')", 60, "race summary")
         await self.b.js("document.querySelector('#sum-close').click();")
 
     async def end_ride(self) -> None:
         # (End ride asks: save, discard or keep riding)
-        await self.b.js("window.confirm = () => true; document.querySelector('#btn-end').click();"
+        await self.b.js("window.simbici.askOptions.yes = true; document.querySelector('#btn-end').click();"
                         " document.querySelector('#end-save')?.click();")
         await self.b.until("!document.querySelector('#summary').classList.contains('hidden') && document.querySelector('#sum-close')", 60, "summary")
         await self.b.js("document.querySelector('#sum-close').click();")

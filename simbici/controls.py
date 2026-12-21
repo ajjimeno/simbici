@@ -5,7 +5,8 @@ Button names come from simbici.ble.protocol (e.g. "shift_up_right", "a",
 
     "controller_buttons": {"y": "skip", "z": "erg"}
 
-Use "none" to turn a button off.
+Use "none" to turn a button off. Outside a ride, and while a dialog or the ride screen's
+controls are open, the buttons work the page instead (simbici/web/handlebar.js).
 """
 from __future__ import annotations
 
@@ -26,9 +27,12 @@ ACTIONS = {
     "easier_or_turn": "Workout / ERG: easier; riding a route: turn around (press twice)",
     "camera": "Change camera",
     "street": "Street-level photos on/off",
+    "menu": "The ride screen's controls: the d-pad moves, A presses, B or Z closes",
     "none": "Nothing",
 }
-UI_ACTIONS = {"camera", "street"}
+UI_ACTIONS = {"camera", "street", "menu"}
+# While the page has the buttons (a menu or a dialog is open) the shifters of a ride still shift.
+GEAR_ACTIONS = {"gear_up", "gear_down"}
 
 # Right hand = harder, left hand = easier, like Zwift's own default.
 DEFAULT_MAP = {
@@ -36,7 +40,7 @@ DEFAULT_MAP = {
     "side_right": "gear_up", "plus": "gear_up",
     "shift_up_left": "gear_down", "shift_down_left": "gear_down", "paddle_left": "gear_down",
     "side_left": "gear_down", "minus": "gear_down",
-    "a": "pause", "b": "erg", "y": "street", "z": "camera",
+    "a": "pause", "b": "erg", "y": "street", "z": "menu",
     "up": "harder", "down": "easier_or_turn", "left": "skip", "right": "camera",
 }
 

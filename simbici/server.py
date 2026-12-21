@@ -39,7 +39,7 @@ from .race.client import RaceController, RaceError, make_client, needed_route_ha
 from .race.events import EVENT_ID, STATUSES
 from .race.hub import RaceHub
 from .race.profiles import PROFILE_ID, RiderProfile, load_store, profile_from_settings
-from .controls import UI_ACTIONS, ButtonMapper
+from .controls import GEAR_ACTIONS, UI_ACTIONS, ButtonMapper
 from .route import (ROUTE_HASH, Route, RouteError, RouteStore, build_route, out_and_back, ride_plan, route_fingerprint, shareable,
                     remove_copies, same_road, save_copy)
 from . import upload as uploads
@@ -88,6 +88,7 @@ class App:
         self.buttons = ButtonMapper(self.settings.controller_buttons)
         self.session: Optional[RideSession] = None
         self.sockets: set[web.WebSocketResponse] = set()
+        self.nav_pages: dict[web.WebSocketResponse, dict] = {}   # visible pages, the last one used last
         # one ride start / end / race join or leave at a time (two tabs could otherwise race
         # each other and leave a ride running with nothing pointing at it)
         self.lifecycle = asyncio.Lock()
@@ -126,13 +127,39 @@ class App:
     def on_button(self, button: str) -> None:
         asyncio.get_running_loop().create_task(self.press(button))
 
+    def waits_for_the_gun(self) -> bool:
+        """In a race, before our own start: nothing starts the ride early."""
+        s = self.session
+        if s is None or not s.race_event_id or s.state != "ready":
+            return False
+        start = self.race_ctl.my_start_local() if self.race_ctl else None
+        return start is None or time.time() < start
+
+    def nav_page(self) -> Optional[web.WebSocketResponse]:
+        """The page the handlebar buttons work now, or None when they are the ride's. In a ride
+        that is the ride's page while it has a dialog or its controls open (a second screen
+        left on the menu gets nothing); otherwise the page used last."""
+        s = self.session
+        on = s is not None and s.state != "finished"
+        for ws, page in reversed(list(self.nav_pages.items())):
+            if not on or page["riding"]:
+                return ws if page["open"] else None
+        return None
+
     async def press(self, button: str) -> dict:
         """A handlebar button was pressed: run its action and tell the UI."""
         self.buttons.overrides = self.settings.controller_buttons
         action = self.buttons.action_for(button)
+        page = self.nav_page()
+        s = self.session
+        if page is not None and not (action in GEAR_ACTIONS and s is not None and s.state != "finished"):
+            out = {"type": "nav", "button": button, "action": action}
+            log.info("button %s -> the page", button)
+            await self._send(page, json.dumps(out))
+            return out
         msg = ""
         route_before = self.session.route if self.session is not None else None
-        if action and action not in UI_ACTIONS:
+        if action and action not in UI_ACTIONS and not (action == "pause" and self.waits_for_the_gun()):
             try:
                 msg = await self.buttons.apply(self.session, action)
             except Exception:
@@ -1370,6 +1397,9 @@ class App:
                     continue
                 try:
                     cmd = json.loads(msg.data)
+                    if isinstance(cmd, dict) and cmd.get("cmd") == "nav":
+                        self._page_shows(ws, commands.clean(cmd))
+                        continue
                     reply = await self.command(cmd)
                     self.update_keep_awake()     # at once, not on the next tick
                 except Exception as e:
@@ -1379,7 +1409,13 @@ class App:
                     await ws.send_str(json.dumps(reply))
         finally:
             self.sockets.discard(ws)
+            self.nav_pages.pop(ws, None)
         return ws
+
+    def _page_shows(self, ws, c: dict) -> None:
+        self.nav_pages.pop(ws, None)
+        if c["page"]:
+            self.nav_pages[ws] = {"riding": c["riding"], "open": c["open"]}
 
     async def command(self, raw) -> Optional[dict]:
         """One websocket command: checked first (commands.py), so a bad one changes nothing."""
@@ -1436,8 +1472,7 @@ class App:
                     "laps": plan.laps, "lap_m": plan.lap_m, "finish_at": plan.finish_at,
                     "end_at_top": plan.end_at_top, "climbs": self.session.climbs}
         if op == "resume" and s:
-            start = self.race_ctl.my_start_local() if s.race_event_id and self.race_ctl else None
-            if not (s.race_event_id and s.state == "ready" and (start is None or time.time() < start)):
+            if not self.waits_for_the_gun():
                 await s.start()        # (a race ride starts itself at our start time)
         elif op == "pause" and s:
             s.pause()

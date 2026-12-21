@@ -27,6 +27,8 @@ sample GPX and workout through the HTTP API, then in Chrome:
   * ride assist: stops pedalling on the simulator and sees the ride auto-pause (the clock
     stops) and resume, drops the simulated HR strap and sees the HUD name it and clear it,
     finds the dropout and the auto-pause in the summary; checks the workout audio cues
+  * handlebar: picks a route, rides, uses the ride screen's controls, ends and saves the ride and
+    answers a question with controller buttons only
   * competitions: creates a road race with ~30 bots on a sample route (in-process race
     server), joins a private ride with its invite code, signs up from the Events tab, rides
     it from the waiting room through the gun, checks the leaderboard and the competitors in
@@ -410,7 +412,7 @@ async def smoke(chrome: str, workdir: Path, shots: Path | None, quality: str = "
         await asyncio.sleep(4)
         if shots:
             await b.shot(shots / "smoke-ride.png")
-        await b.js("window.confirm = () => true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")
+        await b.js("window.simbici.askOptions.yes = true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")
         await b.until("!document.querySelector('#summary').classList.contains('hidden') && document.querySelector('#sum-detail')", 60, "summary")
         await b.until("window.__wake.held === 0 && window.__wake.requests >= 1", 10, "the wake lock released after the ride")
         print("  screen wake lock held during the ride, released after it")
@@ -440,7 +442,7 @@ async def smoke(chrome: str, workdir: Path, shots: Path | None, quality: str = "
         await asyncio.sleep(3)
         if shots:
             await b.shot(shots / "smoke-ghost.png")
-        await b.js("window.confirm = () => true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")
+        await b.js("window.simbici.askOptions.yes = true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")
         await b.until("!document.querySelector('#summary').classList.contains('hidden') && document.querySelector('#sum-close')", 60, "ghost ride summary")
         await b.js("document.querySelector('#sum-close').click();")
         await b.until("window.simbici.world.ghost.visible === false && !document.querySelector('#menu').classList.contains('hidden')", 10, "back to the menu")
@@ -452,6 +454,7 @@ async def smoke(chrome: str, workdir: Path, shots: Path | None, quality: str = "
         await motivation_step(b, shots)
         await pacer_step(b, shots)
         await test_ride_step(b)
+        await handlebar_step(b, shots)
         await ride_assist_step(b, shots)
         await track_step(b, shots)
         await race_step(b, ids, shots)
@@ -617,7 +620,7 @@ async def workout_editor_step(b: Browser, shots: Path | None) -> None:
     await b.until(f"window.simbici.app.last.state === 'riding' && window.simbici.app.last.workout && window.simbici.app.last.workout.id === '{wid}'"
                   " && window.simbici.app.last.workout.target_w > 0 && /W/.test(document.querySelector('#wk-target').textContent)",
                   30, "the editor workout driving the ride")
-    await b.js("window.confirm = () => true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")
+    await b.js("window.simbici.askOptions.yes = true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")
     await b.until("!document.querySelector('#summary').classList.contains('hidden') && document.querySelector('#sum-close')", 60, "editor workout summary")
     await b.js("document.querySelector('#sum-close').click();")
     await b.until("!document.querySelector('#menu').classList.contains('hidden')", 10, "back to the menu")
@@ -663,7 +666,7 @@ async def training_step(b: Browser, shots: Path | None) -> None:
           await b.js("return document.querySelector('#today-workout h3').textContent;"))
     await b.js("document.querySelector('nav [data-tab=progress]').click();")
     await b.until("document.querySelector('#tr-plan [data-plan=quit]')", 10, "plan controls")
-    await b.js("window.confirm = () => true; document.querySelector('#tr-plan [data-plan=quit]').click();")
+    await b.js("window.simbici.askOptions.yes = true; document.querySelector('#tr-plan [data-plan=quit]').click();")
     await b.until("document.querySelector('#tr-plan [data-tpl]')", 10, "plan quit")
     await b.js(toggle % "false")
     await b.until("document.querySelector('nav [data-tab=progress]').classList.contains('hidden')"
@@ -685,7 +688,7 @@ async def test_ride_step(b: Browser) -> None:
         await b.until("window.simbici.app.last.state === 'riding' && window.simbici.app.last.elapsed > 3", 30, "riding")
         hidden = await b.js("return document.querySelector('#no-rec').classList.contains('hidden');")
         assert hidden != test, f"'Not saved' badge {'missing' if test else 'shown'} on a {'test' if test else 'normal'} ride"
-        await b.js("window.confirm = () => true; document.querySelector('#btn-end').click();")
+        await b.js("window.simbici.askOptions.yes = true; document.querySelector('#btn-end').click();")
         await b.until("!document.querySelector('#end-dialog').classList.contains('hidden')", 10, "end dialog")
         has_discard = await b.js("return !!document.querySelector('#end-discard');")
         assert has_discard != test, "Discard is offered on normal rides only"
@@ -757,7 +760,7 @@ async def pacer_step(b: Browser, shots: Path | None) -> None:
         await asyncio.sleep(2)
         await b.shot(shots / "pacer-side.png")
         await b.js("window.simbici.world.cameraMode = 0;")
-    await b.js("window.confirm = () => true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")
+    await b.js("window.simbici.askOptions.yes = true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")
     await b.until("!document.querySelector('#summary').classList.contains('hidden') && document.querySelector('#summary .pacer-res')",
                   60, "pacers in the ride summary")
     if shots:
@@ -797,7 +800,7 @@ async def track_step(b: Browser, shots: Path | None) -> None:
         (shots / "track-banking.png").write_bytes(base64.b64decode(await b.js(grab)))
         await b.shot(shots / "track-hud.png")
     print("  track: flying 200 wind-up,", await b.js("return document.querySelector('#tk-phase').textContent;"))
-    await b.js("window.confirm = () => true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")
+    await b.js("window.simbici.askOptions.yes = true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")
     await b.until("!document.querySelector('#summary').classList.contains('hidden') && document.querySelector('#summary .tk-result')", 60, "track summary")
     await b.js("document.querySelector('#sum-close').click();")
     await b.until("!document.querySelector('#menu').classList.contains('hidden') && window.simbici.world.override", 15, "back to the Track tab")
@@ -824,7 +827,7 @@ async def track_step(b: Browser, shots: Path | None) -> None:
         (shots / "track-derny.png").write_bytes(base64.b64decode(await b.js(grab)))
         await b.shot(shots / "track-derny-hud.png")
     print(f"  derny: {d['mode']}, pace {d['target_kmh']} km/h for {d['power']['target_w']} W, gap {d['gap_m']} m")
-    await b.js("window.confirm = () => true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")
+    await b.js("window.simbici.askOptions.yes = true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")
     await b.until("!document.querySelector('#summary').classList.contains('hidden') && document.querySelector('#summary .tk-result')", 60, "derny summary")
     await b.js("document.querySelector('#sum-close').click();")
     await b.until("!document.querySelector('#menu').classList.contains('hidden') && window.simbici.world.override", 15, "back to the Track tab")
@@ -853,7 +856,7 @@ async def track_step(b: Browser, shots: Path | None) -> None:
         await b.shot(shots / "track-race.png")
     print(f"  track race: scratch, {len(race['standings'])} riders, lap {race['lap']}/{race['laps']}, bots {', '.join(labels)}")
     await b.until("window.simbici.app.last.state === 'finished' || !document.querySelector('#summary').classList.contains('hidden')", 240, "the finish")
-    await b.js("if (document.querySelector('#summary').classList.contains('hidden')) { window.confirm = () => true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click(); }")
+    await b.js("if (document.querySelector('#summary').classList.contains('hidden')) { window.simbici.askOptions.yes = true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click(); }")
     await b.until("!document.querySelector('#summary').classList.contains('hidden') && document.querySelector('#summary .tk-result table.iv')", 60, "the race's result")
     rows = await b.js("return document.querySelector('#summary .tk-result table.iv').querySelectorAll('tr').length;")
     assert rows == 6, rows
@@ -872,6 +875,102 @@ async def sim_cmd(b: Browser, cmd: dict) -> None:
       await new Promise(r => w.onopen = r);
       w.send(JSON.stringify({json.dumps(cmd)}));
       await new Promise(r => setTimeout(r, 300)); w.close();""")
+
+
+async def handlebar_step(b: Browser, shots: Path | None) -> None:
+    """Everything from the handlebar buttons: pick a route, ride, use the ride's controls, end
+    and save the ride, and answer a question, without a mouse or a key."""
+    async def press(*buttons: str) -> None:
+        for x in buttons:
+            await sim_cmd(b, {"cmd": "button", "button": x})
+            await asyncio.sleep(0.25)
+
+    async def at() -> dict:
+        return await b.js("return window.simbici.handlebar.state();")
+
+    async def to(sig: str, button: str, most: int = 20) -> None:
+        for _ in range(most):
+            if (await at())["at"] == sig:
+                return
+            await press(button)
+        raise AssertionError(f"{button} never reached {sig}: {await at()}")
+
+    await b.js("window.simbici.askOptions.yes = false; document.querySelector('[data-tab=routes]').click();")
+    await press("shift_up_right")
+    await b.until("document.querySelector('[data-tab=workouts]').classList.contains('active')", 5, "the next tab by the shifter")
+    await press("shift_up_left")
+    await b.until("document.querySelector('[data-tab=routes]').classList.contains('active')", 5, "the tab before")
+    await press("down", "right")
+    assert (await at())["on"], await at()
+    picked = await b.js("return document.querySelector('.card.selected')?.dataset.id;")
+    for _ in range(4):                       # another card than the one selected
+        await press("down")
+        if "DIV|id=" in str((await at())["at"]) and str(picked) not in (await at())["at"]:
+            break
+    if shots:
+        await b.shot(shots / "handlebar-menu.png")
+    await press("a")
+    want = (await at())["at"].split("id=")[1].split("|")[0]
+    await b.until(f"window.simbici.app.route?.id === '{want}' && !document.querySelector('#btn-ride').disabled", 60, "the route picked with A")
+    await press("y")
+    assert (await at())["at"] == "#btn-ride", await at()
+    await press("a")
+    await b.until("!document.querySelector('#hud').classList.contains('hidden') && window.simbici.app.last?.state === 'ready'", 90, "the ride screen, by A on Ride")
+    await press("a")
+    await b.until("window.simbici.app.last?.state === 'riding'", 20, "riding, by A")
+
+    await press("z")
+    assert (await at())["menu"] and (await at())["at"] == "#btn-go", await at()
+    gear = await b.js("return window.simbici.app.last.gear;")
+    await press("shift_up_right")
+    await b.until(f"window.simbici.app.last.gear === {gear + 1}", 10, "a shift with the controls open")
+    await to("#btn-sound", "right")
+    if shots:
+        await b.shot(shots / "handlebar-ride.png")
+    off = await b.js("return document.querySelector('#btn-sound').classList.contains('off');")
+    await press("a")
+    await b.until(f"document.querySelector('#btn-sound').classList.contains('off') === {str(not off).lower()}", 5, "sound toggled from the handlebar")
+    await press("a", "b")
+    assert not (await at())["menu"], await at()
+    await press("a")
+    await b.until("window.simbici.app.last?.state === 'paused'", 10, "A pauses again once the controls are closed")
+    await press("z")
+    await to("#btn-end", "right")
+    await press("a")
+    await b.until("!document.querySelector('#end-dialog').classList.contains('hidden')", 5, "the end dialog")
+    await press("a")                         # shows or presses the dialog's own choice: Save
+    if not await b.js("return document.querySelector('#end-dialog').classList.contains('hidden');"):
+        await to("#end-save", "right")
+        await press("a")
+    await b.until("!document.querySelector('#summary').classList.contains('hidden')", 40, "the summary")
+    await press("down")                      # the highlight shows itself on the way out, "Back to menu"
+    await press("up")
+    await to("#sum-del", "right")
+    await press("a")
+    await b.until("!!document.querySelector('#ask-dialog')", 5, "the delete question")
+    if shots:
+        await b.shot(shots / "handlebar-ask.png")
+    await press("up")
+    assert "cancel" in (await at())["at"], await at()          # Cancel first, never Delete
+    await press("a")
+    await b.until("!document.querySelector('#ask-dialog')", 5, "the question answered")
+    await press("b")
+    await b.until("document.querySelector('#summary').classList.contains('hidden') && !document.querySelector('#menu').classList.contains('hidden')", 10, "B closes the summary")
+
+    # a list: A opens it, down changes it, B puts it back
+    await press("y", "up")                   # the footer has two rows
+    await to("#repeat", "left")
+    was = await b.js("return document.querySelector('#repeat').value;")
+    await press("a", "down")
+    assert (await at())["edit"] and await b.js("return document.querySelector('#repeat').value;") != was
+    await press("b")
+    assert await b.js("return document.querySelector('#repeat').value;") == was
+    for tab in ("workouts", "devices", "settings", "activities", "group", "events", "track", "routes"):
+        await b.js(f"document.querySelector('[data-tab={tab}]').click();")
+        await asyncio.sleep(0.5)
+        lost = await b.js("return window.simbici.handlebar.unreachable();")
+        assert not lost, f"the d-pad can't reach these on {tab}: {lost}"
+    print("  handlebar only: picked a route, rode, shifted, toggled the sound, paused, saved and closed the summary")
 
 
 async def ride_assist_step(b: Browser, shots: Path | None) -> None:
@@ -899,7 +998,7 @@ async def ride_assist_step(b: Browser, shots: Path | None) -> None:
     await b.until("!window.simbici.app.last.auto_pause.paused && window.simbici.app.last.distance > 2"
                   " && document.querySelector('#ra-pause').classList.contains('hidden')", 40, "auto-resume when pedalling")
     print("  warning cleared, resumed when pedalling")
-    await b.js("window.confirm = () => true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")
+    await b.js("window.simbici.askOptions.yes = true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")
     await b.until("!document.querySelector('#summary').classList.contains('hidden') && document.querySelector('#summary .ra-sum')"
                   " && /Heart rate/.test(document.querySelector('#summary .ra-drops').textContent)"
                   " && /auto-paused 1/.test(document.querySelector('#summary .ra-sum').textContent)", 60, "dropout and auto-pause in the summary")
@@ -999,7 +1098,7 @@ async def race_step(b: Browser, route_ids: list, shots: Path | None) -> None:
     await b.until("window.simbici.world.follow === null", 10, "back to me")
     print("  followed", bot, "and came back")
     # abandon: DNF, the ride is saved with its race block
-    await b.js("window.confirm = () => true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")
+    await b.js("window.simbici.askOptions.yes = true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")
     await b.until("!document.querySelector('#summary').classList.contains('hidden') && /Race complete/.test(document.querySelector('#summary').textContent)",
                   60, "race summary")
     if shots:
@@ -1076,7 +1175,7 @@ async def builder_step(b: Browser, shots: Path | None) -> None:
     await asyncio.sleep(2)
     if shots:
         await b.shot(shots / "builder-ride.png")
-    await b.js("window.confirm = () => true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")
+    await b.js("window.simbici.askOptions.yes = true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")
     await b.until("!document.querySelector('#summary').classList.contains('hidden') && document.querySelector('#sum-close')", 60, "built route summary")
     await b.js("document.querySelector('#sum-close').click();")
     await b.until("!document.querySelector('#menu').classList.contains('hidden')", 10, "back to the menu")
@@ -1210,7 +1309,7 @@ async def companion_step(b: Browser, shots: Path | None) -> None:
                           "the phone back to waiting")
         await b.js("document.querySelector('#sum-close').click();")
         # remove the phone: it is signed out at once
-        await b.js("document.querySelector('[data-tab=settings]').click(); window.confirm = () => true;")
+        await b.js("document.querySelector('[data-tab=settings]').click(); window.simbici.askOptions.yes = true;")
         await b.until("document.querySelector('[data-revoke]')", 10, "the paired phone in the list")
         await b.js("document.querySelector('[data-revoke]').click();")
         await phone.until("!document.querySelector('#pair').classList.contains('hidden')", 15, "the removed phone back on the pairing screen")
@@ -1281,7 +1380,7 @@ async def i18n_step(b: Browser, shots: Path | None) -> None:
     assert not await b.js(no_keys), "translation keys shown on the HUD"
     if shots:
         await b.shot(shots / "i18n-es-hud.png")
-    await b.js("window.confirm = () => true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")
+    await b.js("window.simbici.askOptions.yes = true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")
     await b.until("!document.querySelector('#summary').classList.contains('hidden') && document.querySelector('#sum-close')", 60, "Spanish summary")
     await asyncio.sleep(0.5)
     assert not await b.js(no_keys), "translation keys shown in the summary"
@@ -1366,7 +1465,7 @@ async def hud_text_step(b: Browser, shots: Path | None) -> None:
                 await b.shot(shots / f"hud-xlarge-{w}x{h}.png")
     finally:
         await b.cmd("Emulation.setDeviceMetricsOverride", width=1600, height=900, deviceScaleFactor=1, mobile=False)
-    await b.js("window.confirm = () => true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")
+    await b.js("window.simbici.askOptions.yes = true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")
     await b.until("!document.querySelector('#summary').classList.contains('hidden')", 60, "the ride summary")
     await b.js("document.querySelector('#sum-close').click();")
     await b.until("!document.querySelector('#menu').classList.contains('hidden')", 10, "back to the menu")
