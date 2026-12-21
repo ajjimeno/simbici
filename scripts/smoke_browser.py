@@ -402,7 +402,7 @@ async def smoke(chrome: str, workdir: Path, shots: Path | None, quality: str = "
           w.send(JSON.stringify({ cmd: 'button', button: 'shift_up_right' }));
           await new Promise(r => setTimeout(r, 300)); w.close();""")
         await b.until("document.querySelector('#gear').textContent.includes('13')", 30, "controller shift on the HUD")
-        await b.until("/Z\\d/.test(document.querySelector('#m-wkg').textContent) && document.querySelector('#m-wkg .zsw')", 10, "power zone on the HUD")
+        await b.until("/Z\\d/.test(document.querySelector('#m-wkg').textContent) && document.querySelector('#m-wkg .zpill')", 10, "power zone on the HUD")
         await b.until("!document.querySelector('#m-wbal-box').classList.contains('hidden') && /^\\d+$/.test(document.querySelector('#m-wbal').textContent)"
                       " && !document.querySelector('#m-load-box').classList.contains('hidden') && /NP/.test(document.querySelector('#m-load-sub').textContent)",
                       10, "W′bal and TSS on the HUD")

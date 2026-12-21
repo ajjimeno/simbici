@@ -2,7 +2,10 @@
 may drive the trainer over /ws, read settings by DNS rebinding or post cross-site; PIN
 guesses under --lan are limited even when sent all at once; settings.json is private."""
 import asyncio
+import base64
+import hashlib
 import os
+import re
 import stat
 import sys
 
@@ -274,6 +277,42 @@ def test_new_home_is_private(tmp_path, monkeypatch):
     config.Settings().save()
     assert stat.S_IMODE(os.stat(tmp_path / "fresh").st_mode) == 0o700
     assert stat.S_IMODE(os.stat(tmp_path / "fresh" / "settings.json").st_mode) == 0o600
+
+
+# ------------------------------------------------- the page's own scripts only --
+
+def _csp(resp):
+    return {d.split()[0]: d.split()[1:] for d in resp.headers["Content-Security-Policy"].split("; ")}
+
+
+def test_the_page_runs_only_its_own_scripts(env):
+    async def go():
+        c = await client()
+        try:
+            r = await c.get("/")
+            page, csp = await r.text(), _csp(r)
+            assert not any("google" in x for v in csp.values() for x in v)
+            # the import map is the one inline script, let in by its hash
+            inline = page.split('<script type="importmap">')[1].split("</script>")[0]
+            digest = base64.b64encode(hashlib.sha256(inline.encode()).digest()).decode()
+            assert csp["script-src"] == ["'self'", f"'sha256-{digest}'"]
+            assert f"ws://127.0.0.1:{c.port}" in csp["connect-src"]
+            assert (await c.get("/static/index.html")).headers["Content-Security-Policy"] == r.headers["Content-Security-Policy"]
+            assert csp["object-src"] == csp["base-uri"] == ["'none'"]
+            # a rider's own Street View key lets Google's scripts in
+            assert (await c.put("/api/settings", json={"google_maps_key": "k"})).status == 200
+            assert "https://*.googleapis.com" in _csp(await c.get("/"))["script-src"]
+        finally:
+            await c.close()
+    run(go())
+
+
+def test_no_inline_event_handlers_in_the_ui():
+    """The page's policy blocks inline handler attributes: they would silently do nothing."""
+    for p in server.WEB.rglob("*"):
+        if p.suffix in (".js", ".html") and "vendor" not in p.parts:
+            found = re.search(r"""<[a-z][^<>]*\son[a-z]+=["']""", p.read_text(encoding="utf-8"))
+            assert not found, (p.name, found and found[0][-80:])
 
 
 # ------------------------------------------- who the public services' limits count --
