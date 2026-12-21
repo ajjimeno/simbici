@@ -974,7 +974,9 @@ async def handlebar_step(b: Browser, shots: Path | None) -> None:
     # A twice in a hurry on "remove" removes one row: the next one moved under the ring
     await b.js("document.querySelector('#btn-pacers').click();")
     await b.until("!document.querySelector('#pacer-dialog').classList.contains('hidden')", 10, "the pacer dialog")
-    await b.js("for (let i = 0; i < 2; i++) { document.querySelector('#pacer-dialog [data-act=new]')?.click(); await new Promise(r => setTimeout(r, 400)); }")
+    for n in (1, 2):
+        await b.until("document.querySelector('#pacer-dialog [data-act=new]') && (document.querySelectorAll('#pacer-dialog [data-act=del]').length >= "
+                      f"{n} || (document.querySelector('#pacer-dialog [data-act=new]').click(), false))", 20, f"{n} pacers in the dialog")
     rows = await b.js("return document.querySelectorAll('#pacer-dialog [data-act=del]').length;")
     assert rows >= 2, rows
     await press("down", "up")                # from Done, at the bottom, to the rows

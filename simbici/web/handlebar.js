@@ -156,7 +156,11 @@ export function initHandlebar({ app, send, online, t, openModal, closers }) {
     hint.textContent = S.edit ? t('handlebar.hint_edit') : root().id === 'hud' ? t('handlebar.hint_ride') : t('handlebar.hint');
     hint.className = root().id === 'hud' ? 'ride' : '';
   }
-  function setMenu(on) { S.menu = on; S.el = null; S.sig = ''; show(on); report(); }
+  function setMenu(on) {
+    S.menu = on; S.el = null; S.sig = ''; show(on);
+    if (on) { const r = root(); highlight(first(r, items(r)), false); }      // at once: A may come right after
+    report();
+  }
 
   // keeps the ring on its control while pages scroll, panels redraw and dialogs come and go
   function follow() {
