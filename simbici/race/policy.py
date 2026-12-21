@@ -486,7 +486,11 @@ class Moderation(_Book):
             nets = []
             for a in addrs:
                 try:
-                    nets.append(ipaddress.ip_network(str(a), strict=False))
+                    n = ipaddress.ip_network(str(a), strict=False)
+                    v4 = getattr(n.network_address, "ipv4_mapped", None)
+                    if v4 and n.prefixlen >= 96:        # requests come as plain IPv4 (netguard.client_address)
+                        n = ipaddress.ip_network((int(v4), n.prefixlen - 96))
+                    nets.append(n)
                 except ValueError:
                     pass
             self._nets = (list(addrs), nets)

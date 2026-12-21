@@ -75,7 +75,7 @@ from typing import Any, Awaitable, Callable, Optional, Union
 from ..group import clean_route
 from ..i18n import language_middleware
 from ..route import ROUTE_HASH, Route, RouteBlobs, RouteStore, out_and_back, route_fingerprint
-from .. import names
+from .. import names, netguard
 from . import protocol as P
 from .auth import AuthUnavailable, Identity, RiderKeyAuth, bearer
 from .events import ROUTE_ID, STATUSES, Entrant, Event, EventError, EventStore, check_token
@@ -1453,11 +1453,11 @@ class RaceHub:
 
     # ---- HTTP --------------------------------------------------------------------------
     def _ip(self, request) -> str:
-        if self.trust_proxy:
-            fwd = request.headers.get("X-Forwarded-For", "")
-            if fwd:
-                return fwd.split(",")[-1].strip()
-        return request.remote or "?"
+        return netguard.client_address(request, self.trust_proxy)
+
+    def _net(self, request) -> str:
+        """The same for the limits: an IPv6 rider counts as their /64 network."""
+        return netguard.limit_key(self._ip(request))
 
     def _strike(self, ip: str) -> None:
         """A failed or refused request from this address (see _slowdown)."""
@@ -1488,8 +1488,8 @@ class RaceHub:
 
         @web.middleware
         async def guard(request, handler):
-            ip = self._ip(request)
-            if self.moderation.address_banned(ip):
+            ip = self._net(request)
+            if self.moderation.address_banned(self._ip(request)):
                 return err(403, "this address is banned from this race server")
             n = self._strikes_of(ip)
             if n >= BLOCK_AFTER:
@@ -1540,7 +1540,7 @@ class RaceHub:
             return web.json_response(self.me(await self.identify(request)))
 
         async def riders(request):
-            ip = self._ip(request)
+            ip = self._net(request)
             if not self._allow(self._riders_made, ip, 20, 86400.0):
                 raise RaceError(429, "too many riders made from this address today", "race_too_many_riders_ip")
             return web.json_response(self.register_rider(), status=201)
@@ -1551,7 +1551,7 @@ class RaceHub:
                                                       request.query.get("limit", 200)))
 
         async def invite(request):
-            ip = self._ip(request)
+            ip = self._net(request)
             if not self._allow(self._invites, ip, 30):
                 raise RaceError(429, "too many invite codes tried from this address: try again later", "race_too_many_invites")
             try:
@@ -1561,7 +1561,7 @@ class RaceHub:
                 raise
 
         async def create(request):
-            ip = self._ip(request)
+            ip = self._net(request)
             if not self._allow(self._creates, ip, self.CREATES_PER_HOUR, record=False):
                 raise RaceError(429, "too many events created from this address: try again later", "race_too_many_events")
             ident = await self.identify(request)
@@ -1609,7 +1609,7 @@ class RaceHub:
                                                       names.first(request.headers, P.ADMIN_HEADER, "")))
 
         async def signup(request):
-            ip, eid = self._ip(request), request.match_info["eid"]
+            ip, eid = self._net(request), request.match_info["eid"]
             if not (self._allow(self._signups, ip, self.SIGNUPS_PER_HOUR, record=False)
                     and self._allow(self._signups, f"{ip}|{eid}", self.SIGNUPS_PER_EVENT, record=False)):
                 raise RaceError(429, "too many sign-ups from this address: try again later", "race_too_many_signups")
@@ -1683,7 +1683,7 @@ class RaceHub:
     async def _ws(self, request):
         """One rider or spectator: hello, then the event's messages out and states in."""
         from aiohttp import WSMsgType, web
-        ip = self._ip(request)
+        ip = self._net(request)
         if self._per_ip.get(ip, 0) >= self.SOCKETS_PER_ADDRESS:
             raise web.HTTPTooManyRequests(text="too many connections from this address")
         ws = web.WebSocketResponse(heartbeat=30, max_msg_size=WS_MAX_MSG)
