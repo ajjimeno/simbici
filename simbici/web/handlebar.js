@@ -11,6 +11,7 @@
 // several times a second (the race's, the pacers') would lose that, and Space would press the
 // focused button as well as pause the ride.
 
+const SEEN_MS = 700;        // A does nothing this soon after the ring moved by itself
 const IDLE_MS = 20000;      // the ride's controls let go of the buttons after this long untouched
 
 // The control to go to from `cur` in a direction. `rects`: [{ x, y, w, h, group }]; the ones in
@@ -58,19 +59,21 @@ export function initHandlebar({ app, send, t, openModal, closers }) {
   hint.id = 'hb-hint'; hint.className = 'hidden';
   document.body.append(ring, hint);
 
-  const S = { el: null, sig: '', rect: null, root: null, menu: false, edit: null, on: false, at: 0 };
+  const S = { el: null, sig: '', rect: null, root: null, menu: false, edit: null, on: false, at: 0, movedAt: -1e9 };
 
   const riding = () => app.riding && !app.spectating;
   // the ride's own buttons (pause, ERG, camera...) are the server's unless something is open
   const wants = () => !riding() || S.menu || !!openModal();
 
-  let told = '';
-  function report(force = false) {
+  // Tells the server what this page shows. `used`: somebody touched this screen, so the buttons
+  // are its from now on (a page that only reconnects or redraws does not take them).
+  let told = '', soon = 0, usedAt = -1e9;
+  function report(used = false) {
     if (S.menu && !riding()) S.menu = false;       // the ride ended
-    if (document.hidden) { if (told !== 'hidden') { told = 'hidden'; send({ cmd: 'nav', page: false }); } return; }
-    const msg = { cmd: 'nav', page: true, riding: riding(), open: wants() }, key = JSON.stringify(msg);
-    if (force || key !== told) { told = key; send(msg); }
+    const msg = { cmd: 'nav', page: !document.hidden, riding: riding(), open: !document.hidden && wants() }, key = JSON.stringify(msg);
+    if (used || key !== told) { told = key; send(used ? { ...msg, used } : msg); }
   }
+  const reportSoon = () => { soon ||= setTimeout(() => { soon = 0; report(); }, 100); };
 
   function root() {
     const m = openModal(); if (m) return m;
@@ -98,6 +101,7 @@ export function initHandlebar({ app, send, t, openModal, closers }) {
     if (!S.sig) return null;
     const same = list.filter(el => signature(el) === S.sig);
     if (same.length) return (S.el = nearest(same));
+    S.movedAt = performance.now();        // it is gone: the ring moves on by itself
     return (S.el = S.rect && list.length ? nearest(list) : null);
   }
   function nearest(list) {
@@ -134,7 +138,7 @@ export function initHandlebar({ app, send, t, openModal, closers }) {
   }
   function show(on) {
     S.on = on;
-    if (!on) { S.edit = null; ring.classList.add('hidden'); hint.classList.add('hidden'); return; }
+    if (!on) { if (S.edit) endEdit(false); ring.classList.add('hidden'); hint.classList.add('hidden'); return; }
     S.at = performance.now();
     follow();
     hint.textContent = S.edit ? t('handlebar.hint_edit') : root().id === 'hud' ? t('handlebar.hint_ride') : t('handlebar.hint');
@@ -157,7 +161,7 @@ export function initHandlebar({ app, send, t, openModal, closers }) {
       if (!S.on) return;
       if (riding() && !S.menu && !openModal()) { show(false); return; }    // the ride began: its buttons are back
       const r = root();
-      if (r !== S.root) { S.el = null; S.sig = ''; S.edit = null; S.root = r; }
+      if (r !== S.root) { if (S.edit) endEdit(false); S.el = null; S.sig = ''; S.root = r; }
       const list = items(r), el = current(list);
       if (el) { S.sig = signature(el); draw(); } else highlight(first(r, list), false);
       follow();
@@ -215,6 +219,7 @@ export function initHandlebar({ app, send, t, openModal, closers }) {
     if (s) s.scrollBy({ top: sign * s.clientHeight * 0.6 });
   }
 
+  const WORKS_PAGE = new Set(['up', 'down', 'left', 'right', 'a', 'b', 'y', 'z']);   // whatever they are mapped to
   const SHIFT = { shift_up_right: 1, shift_down_right: 1, paddle_right: 1, side_right: 1, plus: 1,
     shift_up_left: -1, shift_down_left: -1, paddle_left: -1, side_left: -1, minus: -1 };
 
@@ -222,7 +227,7 @@ export function initHandlebar({ app, send, t, openModal, closers }) {
   // was used only shows where the highlight is, unless it says where to go by itself.
   function onButton(button, action) {
     const r = root(), hidden = !S.on;
-    if (r !== S.root) { S.el = null; S.sig = ''; S.edit = null; S.root = r; }
+    if (r !== S.root) { if (S.edit) endEdit(false); S.el = null; S.sig = ''; S.root = r; }
     S.on = true;
     const list = items(r);
     if (!current(list)) { S.rect = null; S.el = null; S.sig = ''; }
@@ -233,14 +238,16 @@ export function initHandlebar({ app, send, t, openModal, closers }) {
       if (button === 'up' || button === 'right') change(S.edit.el, S.edit.el.tagName === 'SELECT' && button === 'up' ? -1 : 1);
       else if (button === 'down' || button === 'left') change(S.edit.el, S.edit.el.tagName === 'SELECT' && button === 'down' ? 1 : -1);
       else if (button === 'a' || button === 'b') endEdit(button === 'a');
-    } else if (action === 'menu') {
+    } else if (button === 'z' || (action === 'menu' && !WORKS_PAGE.has(button))) {
       if (riding() && !openModal()) { setMenu(false); return; }
     } else if (SHIFT[button]) {
       if (r.id === 'menu') tab(SHIFT[button]); else scroll(r, SHIFT[button]);
     } else if (button === 'b') back(r);
     else if (button === 'y') highlight(mainButton(r, list) || at);
     else if (!at || hidden) highlight(at);
-    else if (button === 'a') press(at);
+    else if (button === 'a') {
+      if (performance.now() - S.movedAt < SEEN_MS) highlight(at); else press(at);
+    }
     else if (['up', 'down', 'left', 'right'].includes(button)) {
       const i = pick(rectOf(at), list.map(rectOf), button);
       if (i >= 0) highlight(list[i]); else if (button === 'up' || button === 'down') scroll(r, button === 'down' ? 1 : -1);
@@ -251,15 +258,19 @@ export function initHandlebar({ app, send, t, openModal, closers }) {
 
   // the mouse, a finger or the keyboard: the ring gets out of the way
   for (const ev of ['pointerdown', 'keydown']) {
-    window.addEventListener(ev, (e) => { if (e.isTrusted && S.on) { if (S.menu) setMenu(false); else show(false); } }, true);
+    window.addEventListener(ev, (e) => {
+      if (!e.isTrusted) return;
+      if (S.on) { if (S.menu) setMenu(false); else show(false); }
+      if (performance.now() - usedAt > 2000) { usedAt = performance.now(); report(true); }
+    }, true);
   }
-  document.addEventListener('visibilitychange', () => report(true));
+  document.addEventListener('visibilitychange', () => { if (document.hidden && S.menu) setMenu(false); report(!document.hidden); });
   window.addEventListener('focus', () => report(true));
-  new MutationObserver(() => report()).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  new MutationObserver(reportSoon).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
 
   return {
     onButton,
-    openMenu: () => { if (riding() && !openModal()) setMenu(true); },
+    openMenu: () => { if (riding() && !openModal() && !document.hidden) setMenu(true); },
     // controls the d-pad can't get to from the first one (the browser smoke test: none, on any screen)
     unreachable: () => {
       const r = root(), list = items(r), rects = list.map(rectOf), seen = new Set(), todo = [list.indexOf(first(r, list))];
@@ -271,7 +282,7 @@ export function initHandlebar({ app, send, t, openModal, closers }) {
       }
       return list.filter((_, i) => !seen.has(i)).map(signature);
     },
-    connected: () => { told = ''; report(true); },
+    connected: (again) => { told = ''; report(!again); },
     state: () => ({ on: S.on, menu: S.menu, edit: !!S.edit, at: S.el && S.sig, root: root().id }),
   };
 }

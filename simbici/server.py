@@ -39,7 +39,7 @@ from .race.client import RaceController, RaceError, make_client, needed_route_ha
 from .race.events import EVENT_ID, STATUSES
 from .race.hub import RaceHub
 from .race.profiles import PROFILE_ID, RiderProfile, load_store, profile_from_settings
-from .controls import GEAR_ACTIONS, UI_ACTIONS, ButtonMapper
+from .controls import GEAR_ACTIONS, PAGE_BUTTONS, UI_ACTIONS, ButtonMapper
 from .route import (ROUTE_HASH, Route, RouteError, RouteStore, build_route, out_and_back, ride_plan, route_fingerprint, shareable,
                     remove_copies, same_road, save_copy)
 from . import upload as uploads
@@ -88,7 +88,7 @@ class App:
         self.buttons = ButtonMapper(self.settings.controller_buttons)
         self.session: Optional[RideSession] = None
         self.sockets: set[web.WebSocketResponse] = set()
-        self.nav_pages: dict[web.WebSocketResponse, dict] = {}   # visible pages, the last one used last
+        self.nav_pages: dict[web.WebSocketResponse, dict] = {}   # what each page shows, the one used last at the end
         # one ride start / end / race join or leave at a time (two tabs could otherwise race
         # each other and leave a ride running with nothing pointing at it)
         self.lifecycle = asyncio.Lock()
@@ -135,16 +135,24 @@ class App:
         start = self.race_ctl.my_start_local() if self.race_ctl else None
         return start is None or time.time() < start
 
+    def _riding_page(self) -> tuple[Optional[web.WebSocketResponse], bool]:
+        """The page showing the ride (the one used last, if several; a visible one first), and
+        whether it is out of sight."""
+        riding = [(ws, p) for ws, p in reversed(list(self.nav_pages.items())) if p["riding"]]
+        ws = next((w for w, p in riding if p["page"]), None)
+        return ws, ws is None and bool(riding)
+
     def nav_page(self) -> Optional[web.WebSocketResponse]:
         """The page the handlebar buttons work now, or None when they are the ride's. In a ride
         that is the ride's page while it has a dialog or its controls open (a second screen
-        left on the menu gets nothing); otherwise the page used last."""
+        left on the menu gets nothing); with no ride, or no page showing it (reloaded
+        mid-ride), the page used last."""
         s = self.session
-        on = s is not None and s.state != "finished"
-        for ws, page in reversed(list(self.nav_pages.items())):
-            if not on or page["riding"]:
-                return ws if page["open"] else None
-        return None
+        if s is not None and s.state != "finished":
+            ws, hidden = self._riding_page()
+            if ws is not None or hidden:
+                return ws if ws is not None and self.nav_pages[ws]["open"] else None
+        return next((ws for ws, p in reversed(list(self.nav_pages.items())) if p["page"] and p["open"]), None)
 
     async def press(self, button: str) -> dict:
         """A handlebar button was pressed: run its action and tell the UI."""
@@ -152,7 +160,8 @@ class App:
         action = self.buttons.action_for(button)
         page = self.nav_page()
         s = self.session
-        if page is not None and not (action in GEAR_ACTIONS and s is not None and s.state != "finished"):
+        shifts = action in GEAR_ACTIONS and button not in PAGE_BUTTONS and s is not None and s.state != "finished"
+        if page is not None and not shifts:
             out = {"type": "nav", "button": button, "action": action}
             log.info("button %s -> the page", button)
             await self._send(page, json.dumps(out))
@@ -166,6 +175,9 @@ class App:
                 log.exception("controller action %s failed", action)
         log.info("button %s -> %s %s", button, action, msg)
         out = {"type": "control", "button": button, "action": action, "message": msg}
+        if action == "menu" and (here := self._riding_page()[0]) is not None:
+            await self._send(here, json.dumps(out))       # one screen opens its controls, not all
+            return out
         s = self.session
         if s is not None and s.route is not route_before:     # turned around: the new road
             out["turned"] = {"turnaround_m": s.route.data["turnaround_m"], "climbs": s.climbs}
@@ -1413,9 +1425,16 @@ class App:
         return ws
 
     def _page_shows(self, ws, c: dict) -> None:
-        self.nav_pages.pop(ws, None)
-        if c["page"]:
-            self.nav_pages[ws] = {"riding": c["riding"], "open": c["open"]}
+        """What a page shows. Pages are kept in the order they were used; one that connects
+        without being used (again, after a lost connection) goes behind the others."""
+        shows = {"page": c["page"], "riding": c["riding"], "open": c["open"]}
+        if c["used"]:
+            self.nav_pages.pop(ws, None)
+            self.nav_pages[ws] = shows
+        elif ws in self.nav_pages:
+            self.nav_pages[ws] = shows
+        else:
+            self.nav_pages = {ws: shows, **self.nav_pages}
 
     async def command(self, raw) -> Optional[dict]:
         """One websocket command: checked first (commands.py), so a bad one changes nothing."""

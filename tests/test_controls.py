@@ -332,8 +332,9 @@ def test_buttons_work_the_page_while_a_menu_or_dialog_is_open(env, monkeypatch):
                         return m
 
             assert (await core.press("a"))["type"] == "control"        # no page said anything: as before
-            await shows(old, open=True)
-            await shows(ws, open=True)
+            await shows(old, open=True, used=True)
+            await shows(ws, open=True, used=True)
+            await shows(old, open=True)                                # it redrew: nobody touched it
             assert await core.press("a") == {"type": "nav", "button": "a", "action": "pause"}
             assert (await next_of(ws, "nav"))["button"] == "a"
             assert (await core.press("shift_up_right"))["type"] == "nav"       # no ride: tabs
@@ -348,12 +349,22 @@ def test_buttons_work_the_page_while_a_menu_or_dialog_is_open(env, monkeypatch):
             await shows(ws, riding=True, open=True)                    # its controls are open
             assert (await core.press("a"))["type"] == "nav" and core.session.state == "riding"
             assert (await core.press("shift_up_right"))["message"] == f"Gear {gear + 1}"
-            await ws.send_json({"cmd": "nav", "page": False})          # out of sight: the ride's again
+            core.settings.controller_buttons = {"a": "gear_up", "b": "menu"}
+            assert (await core.press("a"))["type"] == (await core.press("b"))["type"] == "nav"     # A still answers a dialog
+            core.settings.controller_buttons = {}
+            await ws.send_json({"cmd": "nav", "page": False, "riding": True})   # out of sight: the ride's again
             await asyncio.sleep(0.05)
             assert (await core.press("a"))["message"] == "Paused"
-            await old.close()
+            await shows(ws, riding=False, open=True)                   # reloaded mid-ride: it shows the menu
+            assert (await core.press("a"))["type"] == "nav"
+            assert (await core.press("shift_up_right"))["type"] == "control"
+            again = await c.ws_connect("/ws")
+            await shows(again, open=True)                              # back after a lost connection: not used
+            assert core.nav_page() is not None and list(core.nav_pages)[0] is not core.nav_page()
+            for sock in (old, again):
+                await sock.close()
             await asyncio.sleep(0.05)
-            assert not core.nav_pages
+            assert len(core.nav_pages) == 1
             await ws.send_json({"cmd": "end"})
             await ws.close()
         finally:

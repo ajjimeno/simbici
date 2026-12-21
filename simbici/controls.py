@@ -31,8 +31,10 @@ ACTIONS = {
     "none": "Nothing",
 }
 UI_ACTIONS = {"camera", "street", "menu"}
-# While the page has the buttons (a menu or a dialog is open) the shifters of a ride still shift.
 GEAR_ACTIONS = {"gear_up", "gear_down"}
+# These work the page while it has a menu or a dialog open, whatever they are mapped to; the
+# shifters of a ride still shift then.
+PAGE_BUTTONS = {"up", "down", "left", "right", "a", "b", "y", "z"}
 
 # Right hand = harder, left hand = easier, like Zwift's own default.
 DEFAULT_MAP = {

@@ -3,7 +3,7 @@ import { World, groupKit, setImageryKind } from './world.js';
 import { StreetView } from './street.js';
 import { RideSound } from './sound.js';
 import { initRace } from './race.js';
-import { ask, askOptions } from './ask.js';
+import { ask, askOptions, dismissAsk } from './ask.js';
 import { initHandlebar } from './handlebar.js';
 import { initPacers } from './pacer.js';
 import { initTrack } from './track.js';
@@ -92,9 +92,10 @@ const outbox = [];   // commands sent while (re)connecting are delivered once th
 function connectWs() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   ws.onopen = () => {
+    const again = connectWs.opened; connectWs.opened = true;
     connectWs.lost = false;
     while (outbox.length && ws.readyState === 1) ws.send(outbox.shift());
-    handlebar?.connected();
+    handlebar?.connected(again);
   };
   ws.onmessage = (e) => onMessage(JSON.parse(e.data));
   ws.onclose = () => {
@@ -1842,6 +1843,8 @@ function showSummary(m) {
   syncWakeLock();
   sound.update(0, 0, false);
   $('#hud').classList.add('hidden');
+  for (const id of ['#end-dialog', '#pacer-dialog']) $(id).classList.add('hidden');   // the ride ended while one was open
+  dismissAsk();
   $('#summary').classList.remove('hidden');
   $('#summary').innerHTML = `<div class="box wide"><h2>${s.race ? t('summary.race_complete') : t('summary.ride_complete')}</h2><div>${esc(s.route_name)}${lapsDone(s)}${s.workout ? ` · ${esc(s.workout)}` : ''}</div>
     ${race.summaryBlock(s)}

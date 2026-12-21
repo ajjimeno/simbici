@@ -4,13 +4,13 @@ import { t } from './i18n.js';
 
 export const askOptions = { yes: false };    // the browser smoke test answers yes to everything
 
-let open = null;    // the question on screen: { promise, done }
+let open = null;    // the question on screen: { text, promise, done }
 
-// Resolves true (go on) or false (Cancel, Esc, a click outside). One question at a time: asking
-// again while one is up gives the same answer to both.
+// Resolves true (go on) or false (Cancel, Esc, a click outside). One question at a time: the
+// same one asked again shares its answer, another one waits for its turn.
 export function ask(text) {
   if (askOptions.yes) return Promise.resolve(true);
-  if (open) return open.promise;
+  if (open) return open.text === text ? open.promise : open.promise.then(() => ask(text));
   const el = document.createElement('div');
   el.id = 'ask-dialog';
   el.className = 'modal hidden';
@@ -20,7 +20,7 @@ export function ask(text) {
   el.querySelector('#ask-text').textContent = text;
   let done;
   const promise = new Promise((resolve) => { done = (yes) => { open = null; el.remove(); resolve(yes); }; });
-  open = { promise, done };
+  open = { text, promise, done };
   el.querySelector('[data-act=cancel]').onclick = () => done(false);
   el.querySelector('#ask-yes').onclick = () => done(true);
   el.onclick = (e) => { if (e.target === el) done(false); };
@@ -28,3 +28,6 @@ export function ask(text) {
   el.classList.remove('hidden');     // (the shared dialog code moves the focus in: to Cancel)
   return promise;
 }
+
+// The question no longer makes sense (the ride it was about ended): it is answered no.
+export const dismissAsk = () => open?.done(false);

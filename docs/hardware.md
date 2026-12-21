@@ -125,7 +125,7 @@ What still needs a keyboard, mouse or touch screen: typing text (names, codes, p
 choosing a file to import, and drawing a route on the map. A browser may also keep the ride
 sounds off until the page has had one click or key press.
 
-With simbici open on several screens, the buttons work the one you used last, and during a ride
+With simbici open on several screens, the buttons work the one you last touched, and during a ride
 the one showing the ride.
 
 ### Remapping and testing
