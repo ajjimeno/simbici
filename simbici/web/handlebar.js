@@ -28,6 +28,8 @@ export function pick(cur, rects, dir) {
     const step = back ? mid([a, b]) - mid([c, d]) : mid([c, d]) - mid([a, b]);
     if (step < 2) return;                                         // not that way (or cur itself)
     const [e, f] = side(cur), [g, h] = side(r);
+    // up and down pass a card's own buttons (its delete!): those are to its right
+    if (!across && c >= a && d <= b && g >= e && h <= f) return;
     const off = Math.max(0, g - f, e - h);                        // how far out of line
     if (across && off > 0) return;                                // left / right stay on the row
     const gap = Math.max(0, back ? a - d : c - b);

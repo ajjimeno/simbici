@@ -903,11 +903,14 @@ async def handlebar_step(b: Browser, shots: Path | None) -> None:
     await press("down", "right")
     assert (await at())["on"], await at()
     picked = str(await b.js("return document.querySelector('.card.selected')?.dataset.id;"))
+    way = "down"
     for _ in range(20):                      # to a route card that is not the one selected
         sig = str((await at())["at"])
         if sig.startswith("DIV|id=") and picked not in sig:
             break
-        await press("left" if sig.startswith("BUTTON") and "|" in sig and not sig.startswith("BUTTON|tab") else "down")
+        if sig.startswith("#"):              # below the last card: back up
+            way = "up"
+        await press("left" if sig.startswith("BUTTON||") else way)      # off a card's delete button
     else:
         raise AssertionError(f"the d-pad never reached another route: {await at()}")
     if shots:
@@ -983,7 +986,8 @@ async def handlebar_step(b: Browser, shots: Path | None) -> None:
     await b.js("""const w = new WebSocket(`ws://${location.host}/ws`); await new Promise(r => w.onopen = r);
       for (const _ of [1, 2]) w.send(JSON.stringify({ cmd: 'button', button: 'a' }));
       await new Promise(r => setTimeout(r, 600)); w.close();""")
-    assert await b.js("return document.querySelectorAll('#pacer-dialog [data-act=del]').length;") == rows - 1
+    left = await b.js("return document.querySelectorAll('#pacer-dialog [data-act=del]').length;")
+    assert left == rows - 1, f"A twice on remove: {rows} pacers, now {left}"
     await press("b")
     for tab in ("workouts", "devices", "settings", "activities", "group", "events", "track", "routes"):
         await b.js(f"document.querySelector('[data-tab={tab}]').click();")

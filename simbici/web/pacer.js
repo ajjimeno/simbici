@@ -214,8 +214,10 @@ export function initPacers({ world, send, toast, app }) {
   }
 
   let draft = [];   // the rows being edited
+  let drawing = false;   // the rows on screen are not the draft's yet: a press would hit another one
   async function renderDialog() {
-    const opt = await options();
+    drawing = true;
+    const opt = await options().finally(() => { drawing = false; });
     const rows = draft.map((p, i) => rowHtml(p, i, opt)).join('');
     dlg.innerHTML = `<div class="box wide pacer-box"><h2>${duringRide ? t('pacer.dialog.title_add') : t('pacer.dialog.title')}</h2>
       <p class="hint">${t('pacer.dialog.intro')}
@@ -282,7 +284,7 @@ export function initPacers({ world, send, toast, app }) {
   });
   dlg.addEventListener('click', async (e) => {
     if (e.target === dlg) { if (!duringRide) { readRows(); store(); } closeDialog(); return; }
-    const b = e.target.closest('button'); if (!b) return;
+    const b = e.target.closest('button'); if (!b || drawing) return;
     readRows();
     const act = b.dataset.act;
     if (act === 'new' && draft.length < MAX) { draft.push(newRow(draft.length)); await renderDialog(); }

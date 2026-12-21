@@ -30,6 +30,7 @@ assert.equal(go(7, 'up'), 5);
 // the delete button inside a card is reached from the card, and leads back to it
 const card = [at(0, 0, 300, 100, 'l'), at(270, 5, 20, 20, 'l'), at(320, 0, 300, 100, 'l')];
 assert.equal(pick(card[0], card, 'right'), 1);
+assert.equal(pick(card[0], card, 'up'), -1);          // never by going up
 assert.equal(pick(card[1], card, 'left'), 0);
 assert.equal(pick(card[1], card, 'right'), 2);
 
