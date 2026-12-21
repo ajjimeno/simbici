@@ -428,7 +428,8 @@ def test_stick_unplugged_and_replugged():
         fake.plug()
         await until(lambda: len(fake.channels) == 2, what="channels reopened")
         assert fake.started == 2
-        assert all(d.state == "connecting" for d in dm.devices.values())
+        # (set just after the channels open: a slow machine could look in between)
+        await until(lambda: all(d.state == "connecting" for d in dm.devices.values()), what="devices connecting")
         fake.broadcast(120, 77, page(0x04, 0, 0, 0, 0, 0, 0, 125))
         assert hr.state == "connected" and dm.readings()["hr"] == 125
         await dm.close()
