@@ -721,6 +721,8 @@ To start as one rider without being asked, run `simbici serve --rider alex`. The
 `python -m simbici.riders` still works and asks in the terminal.
 
 - **Me** (`default` on the command line; your name once you set one) is your original data.
+  If you used simbici before it had riders, you are that rider: your data stays where it is, and
+  nothing asks who is riding until you add somebody.
 - Named riders have separate settings, account connections, upload queues, rides, training
   history, goals and achievements under `riders/rider-NAME`. Connect each account separately.
   New riders inherit the default trainer, power meter, cadence sensor and controllers.

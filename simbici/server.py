@@ -63,6 +63,7 @@ LIFECYCLE_OPS = frozenset({"start_route", "start_track", "end", "resume"})
 RIDER_HEADER = "X-Simbici-Rider"      # which local rider a page was opened as
 WS_OTHER_RIDER = 4009                 # ... and its websocket's end when that is no longer who rides
 UPLOADS_WAIT_S = 45.0                 # how long a change of rider waits for a ride's upload
+STOP_WAIT_S = 2.0                     # how long stopping waits for requests being answered
 SEND_TIMEOUT_S = 3.0      # a page that takes longer to take an update is disconnected
 
 
@@ -2045,5 +2046,7 @@ def serve(host: str = "127.0.0.1", port: int = 8765, sim: bool = False, open_bro
             webbrowser.open(url)
         except Exception:
             pass
-    web.run_app(app, host=host, port=port, print=None)
+    # rides and settings are saved by on_stop; what else is still being answered (a scenery
+    # download can take minutes) is not waited for beyond this
+    web.run_app(app, host=host, port=port, print=None, shutdown_timeout=STOP_WAIT_S)
     return app[CORE].switch_to

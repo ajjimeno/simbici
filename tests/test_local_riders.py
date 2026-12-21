@@ -350,3 +350,25 @@ def test_switching_restarts_simbici_as_the_other_rider(tmp_path):
             p.terminate()
         p.wait(20)
         log.close()
+
+
+def test_somebody_who_used_simbici_before_there_were_riders_notices_nothing(tmp_path, monkeypatch):
+    """Their data folder is the default rider's, where it is: not moved, not rewritten, not asked."""
+    monkeypatch.setenv("SIMBICI_HOME", str(tmp_path))
+    (tmp_path / "activities").mkdir()
+    (tmp_path / "activities" / "20260101-080000.json").write_text('{"summary": {}}', encoding="utf-8")
+    (tmp_path / "settings.json").write_text('{"ftp_w": 287, "rider_weight_kg": 71.5}', encoding="utf-8")
+    before = {p.relative_to(tmp_path): p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+
+    async def go():
+        app = server.make_app(sim=True)
+        app[server.CORE].can_switch = True
+        async with TestClient(TestServer(app)) as c:
+            d = await (await c.get("/api/riders")).json()
+            assert not d["ask"] and d["current"] == "default" and [(r["id"], r["name"]) for r in d["riders"]] == [("default", "")]
+            assert (await (await c.get("/api/settings")).json())["ftp_w"] == 287
+    with riders.selected("default"):
+        asyncio.run(go())
+    riders.create("Alex")            # and their files stay the same when somebody else joins
+    after = {p.relative_to(tmp_path): p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
+    assert before.items() <= after.items() and not (tmp_path / "riders" / "rider-alex" / "activities").exists()
