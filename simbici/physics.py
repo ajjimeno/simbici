@@ -7,6 +7,13 @@ from dataclasses import dataclass
 G = 9.80665
 
 
+def horizontal_speed(v: float, grade_pct: float) -> float:
+    """How fast a rider at road speed v (m/s, along the slope) moves along a route. Routes
+    measure distance on the map (horizontal), like their grades (rise over run), so 1 km
+    of a 25 % climb is 1031 m of road: v * cos(atan(grade))."""
+    return v / math.sqrt(1.0 + (grade_pct / 100.0) ** 2)
+
+
 @dataclass
 class BikeModel:
     mass_kg: float = 84.0          # rider + bike

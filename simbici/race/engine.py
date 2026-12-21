@@ -52,7 +52,7 @@ import random
 from typing import Optional, Sequence
 
 from ..group import draft_saving
-from ..physics import BikeModel
+from ..physics import BikeModel, horizontal_speed
 from ..route import Route
 from ..segments import find_climbs
 from .bots import CDA, CRR, BotBrain, BotContext
@@ -381,7 +381,7 @@ class RaceEngine:
         bike = BikeModel(mass_kg=r.e.weight_kg + r.e.bike_weight_kg, cda=cda, crr=PC_CRR, efficiency=1.0)
         v0 = pc.v
         pc.v = min(MAX_SPEED_KMH / 3.6, bike.step(v0, max(power, r.power), grade, since, ele)) if since > 0 else v0
-        model = (v0 + pc.v) / 2 * since
+        model = horizontal_speed((v0 + pc.v) / 2, grade) * since   # map metres, as reported
         ratio = self.speed_power_ratio
         if self.speed_power_clamp:
             pc.budget = min(pc.budget + model * ratio, pc.model_sum() * ratio + PC_SLACK_M + model * ratio)
@@ -509,7 +509,7 @@ class RaceEngine:
             m = r.model
             m.cda = CDA * (1.0 - r.draft)
             v1 = m.step(r.v, p, grade, h, ele)
-            d1 = r.dist + (r.v + v1) / 2.0 * h
+            d1 = r.dist + horizontal_speed((r.v + v1) / 2.0, grade) * h
             e0, e1 = max(0.0, t0 - r.start), t1 - r.start
             r.power, r.v = p, v1
             r.energy += p * h
@@ -526,7 +526,7 @@ class RaceEngine:
                     r.state, r.time_s = "dnf", round(r.heard_t - r.start, 2)
                     r.v = r.power = r.draft = 0.0
                 else:
-                    r.dist = min(self.distance - 0.1, r.rep_d + r.rep_v * since)
+                    r.dist = min(self.distance - 0.1, r.rep_d + horizontal_speed(r.rep_v, self._at(r.rep_d)[0]) * since)
             elif r.state == "waiting" and t1 > self._join_by(r):
                 r.state = "dns"
         self._maybe_close()

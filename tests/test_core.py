@@ -111,6 +111,15 @@ def test_physics_standing_start_is_exact_not_a_kick():
             v = bike.step(v, 300, 8, dt)
         assert v == pytest.approx(bike.steady_speed(300, 8), rel=1e-3)
 
+
+def test_road_speed_runs_along_the_slope_and_the_route_along_the_map():
+    """Routes measure distance on the map, so a 25 % climb ridden at v gains map distance at
+    v*cos(atan(0.25)): 1 km of map is 1031 m of road."""
+    from simbici.physics import horizontal_speed
+    assert horizontal_speed(5.0, 0) == 5.0
+    assert horizontal_speed(5.0, 25) == pytest.approx(5.0 * 0.970143, abs=1e-5)
+    assert horizontal_speed(5.0, -25) == horizontal_speed(5.0, 25)
+
 # ---------------------------------------------------------------- route ---
 
 GPX = """<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Test hill</name><trkseg>

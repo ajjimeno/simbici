@@ -42,7 +42,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional, Sequence
 
 from .group import draft_saving
-from .physics import BikeModel
+from .physics import BikeModel, horizontal_speed
 from .race.bots import CDA as BOT_CDA, CRR as BOT_CRR, BotBrain, BotContext
 
 MAX_PACERS = 3
@@ -255,7 +255,7 @@ def solve_finish(route, bike: BikeModel, start_d: float, end_d: float, seconds: 
         out = []
         for _, n, g, ele, k in segs:
             bike.crr = base_crr * k
-            out.append(n / max(0.5, _steady(bike, p0 * weight(g), g, ele)))
+            out.append(n / max(0.5, horizontal_speed(_steady(bike, p0 * weight(g), g, ele), g)))
         bike.crr = base_crr
         return out
 
@@ -439,7 +439,9 @@ class Pacer:
         if self.spec.mode == "wait" and lead_m > 0 and lead_s >= self.spec.wait_s:
             self.speed = min(self.speed, rider_v)
         before = self.distance
-        self.distance += self.speed * dt
+        # road speed runs along the slope, the route along the map; a replayed activity's
+        # speed already comes from map distances
+        self.distance += (self.speed if k == "activity" else horizontal_speed(self.speed, pos.grade)) * dt
         el = ctx["elapsed"]
         if end_d is not None and self.distance >= end_d:
             f = (end_d - before) / max(1e-9, self.distance - before)

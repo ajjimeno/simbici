@@ -22,7 +22,7 @@ import random
 from dataclasses import dataclass
 from typing import Optional, Sequence
 
-from ..physics import G, BikeModel
+from ..physics import G, BikeModel, horizontal_speed
 from .events import Category, Entrant, Event
 from .profiles import RiderProfile, category_for
 
@@ -206,7 +206,8 @@ class BotBrain:
     def _expected_s(self, ctx: BotContext) -> float:
         """How long the race takes at FTP (s), from the course's grade histogram."""
         course = ctx.course or [(0.0, ctx.distance + ctx.to_finish_m)]
-        return sum(metres / max(0.3, self.model.steady_speed(self._ftp, g, ctx.altitude))
+        m = self.model
+        return sum(metres / max(0.3, horizontal_speed(m.steady_speed(self._ftp, g, ctx.altitude), g))
                    for g, metres in course)
 
     # ---- moves decided outside (track races, simbici/track/bunch.py) -------------
