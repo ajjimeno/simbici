@@ -201,12 +201,12 @@ class BotBrain:
              + 0.5 * m.air_density(ctx.altitude) * m.cda * (1.0 - ctx.draft) * v * abs(v))
         if accel_to is not None:
             f += (self.mass + m.wheel_inertia_kg) * (accel_to - ctx.speed) / 4.0
-        return max(0.0, f * max(v, 1.0) / m.efficiency)
+        return max(0.0, f * max(v, 0.3) / m.efficiency)
 
     def _expected_s(self, ctx: BotContext) -> float:
         """How long the race takes at FTP (s), from the course's grade histogram."""
         course = ctx.course or [(0.0, ctx.distance + ctx.to_finish_m)]
-        return sum(metres / max(1.0, self.model.steady_speed(self._ftp, g, ctx.altitude))
+        return sum(metres / max(0.3, self.model.steady_speed(self._ftp, g, ctx.altitude))
                    for g, metres in course)
 
     # ---- moves decided outside (track races, simbici/track/bunch.py) -------------

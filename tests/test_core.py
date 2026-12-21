@@ -85,6 +85,32 @@ def test_physics_coasts_downhill_and_stops_uphill():
     assert v == 0.0
 
 
+
+def test_physics_climbs_a_very_steep_road_at_modest_watts():
+    """150 W up 20-25 % is a slow crawl, not a standstill: the speed the integrator settles
+    at is the steady speed, from rolling and from a standing start."""
+    bike = BikeModel(mass_kg=84)
+    for grade, watts in ((20, 150), (25, 150), (25, 200), (30, 200)):
+        want = bike.steady_speed(watts, grade)
+        for v in (0.0, 10 / 3.6):
+            for _ in range(600):
+                v = bike.step(v, watts, grade, 0.25)
+            assert 1.5 < v * 3.6 and abs(v - want) < 0.01, (grade, watts, v * 3.6)
+
+
+def test_physics_standing_start_is_exact_not_a_kick():
+    """From a standstill the pedals add energy at P: a 45 kg rider at 1500 W is at
+    sqrt(2*P*eff*t/m) = 1.77 m/s after 50 ms (a force P/v with a low floor gave 5 m/s)."""
+    bike = BikeModel(mass_kg=45)
+    v = bike.step(0.0, 1500, 0, 0.05)
+    assert v == pytest.approx(1.773, abs=0.01)
+    # and it settles at the steady speed whatever the tick length
+    for dt in (0.1, 1.0):
+        v = 5.0
+        for _ in range(int(300 / dt)):
+            v = bike.step(v, 300, 8, dt)
+        assert v == pytest.approx(bike.steady_speed(300, 8), rel=1e-3)
+
 # ---------------------------------------------------------------- route ---
 
 GPX = """<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><name>Test hill</name><trkseg>
