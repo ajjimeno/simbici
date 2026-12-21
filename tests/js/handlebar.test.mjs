@@ -2,7 +2,7 @@
 // tests/test_controls.py.
 import assert from 'node:assert/strict';
 
-const { pick, signature } = await import(new URL('../../simbici/web/handlebar.js', import.meta.url));
+const { pick, signature, unique } = await import(new URL('../../simbici/web/handlebar.js', import.meta.url));
 
 // a page like the Routes tab: tabs on top, three rows of two cards, a footer over the bottom
 const at = (x, y, w, h, group) => ({ x, y, w, h, group });
@@ -38,4 +38,8 @@ const el = (o) => ({ id: '', tagName: 'BUTTON', dataset: {}, textContent: '', pa
 assert.equal(signature(el({ id: 'x' })), '#x');
 assert.equal(signature(el({ dataset: { act: 'plus' }, textContent: '5' })), signature(el({ dataset: { act: 'plus' }, textContent: '6' })));
 assert.notEqual(signature(el({ dataset: { act: 'plus' } })), signature(el({ dataset: { act: 'minus' } })));
+// the same button in the next row of a list without ids is not "the same" control
+assert.equal(unique(el({ dataset: { act: 'del', i: '0' } })), false);
+assert.equal(unique(el({ dataset: { id: 'p1' } })), true);
+assert.equal(unique(el({ id: 'x' })), true);
 console.log('ok');

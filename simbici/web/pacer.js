@@ -254,6 +254,7 @@ export function initPacers({ world, send, toast, app }) {
     if (ride && live.length >= MAX) { toast(t('pacer.toast.at_most', { count: MAX })); return; }
     draft = ride ? [newRow(live.length)] : saved.list.map(p => ({ ...p }));
     await renderDialog();
+    if (ride && !app.riding) return;       // the ride ended meanwhile
     dlg.classList.remove('hidden');
   }
   function closeDialog() { dlg.classList.add('hidden'); dlg.innerHTML = ''; }

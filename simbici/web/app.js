@@ -1993,7 +1993,7 @@ const builder = initBuilder({ toast, loadRoutes, selectRoute, app });   // Build
 const companion = initCompanionSettings({ toast });   // Rider tab → Phone companion (pairing, phones)
 const backups = initBackupSettings({ toast });        // Rider tab → Backup & restore
 // handy for debugging from the console; simbici.mockRace() watches a fake race on the selected route
-handlebar = initHandlebar({ app, send, t, openModal, closers: CLOSERS });
+handlebar = initHandlebar({ app, send, online: () => ws?.readyState === 1, t, openModal, closers: CLOSERS });
 handlebar.connected();
 window.simbici = { world, app, askOptions, handlebar, sound, track, wakeLock, rideAssist, milestones, showClimbMilestone, race, pacers, builder, workoutEditor, motivation, companion, backups, mockRace: (o) => race.mockRace(o) };
 // A new language: everything drawn from JS draws again (static HTML is done by i18n.js).

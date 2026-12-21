@@ -47,11 +47,16 @@ export function signature(el) {
   return `${el.tagName}|${d}|${d ? '' : (el.textContent || '').trim().slice(0, 40)}|${at}`;
 }
 
+// Whether the signature names this very control. Rows told apart only by their place do not:
+// after "remove" the next row stands there, looking the same.
+export const unique = (el) => !!(el.id || el.dataset.id || el.dataset.rid || el.dataset.addr
+  || el.parentElement?.closest('[data-id], [data-rid]'));
+
 const CONTROLS = 'button, a[href], select, summary, input[type=checkbox], input[type=radio], input[type=number], '
   + 'input[type=range], .card, tr[data-id], [data-tpl], #street';
 const GROUPS = 'header, footer, .controls, #left-col, .tab, .box, #ride-devs';
 
-export function initHandlebar({ app, send, t, openModal, closers }) {
+export function initHandlebar({ app, send, online, t, openModal, closers }) {
   const $ = (s) => document.querySelector(s);
   const ring = document.createElement('div');
   ring.id = 'hb-ring'; ring.className = 'hidden'; ring.setAttribute('aria-hidden', 'true');
@@ -71,6 +76,7 @@ export function initHandlebar({ app, send, t, openModal, closers }) {
   function report(used = false) {
     if (S.menu && !riding()) S.menu = false;       // the ride ended
     const msg = { cmd: 'nav', page: !document.hidden, riding: riding(), open: !document.hidden && wants() }, key = JSON.stringify(msg);
+    if (!online()) return;                         // connected() tells it all, and nothing stale
     if (used || key !== told) { told = key; send(used ? { ...msg, used } : msg); }
   }
   const reportSoon = () => { soon ||= setTimeout(() => { soon = 0; report(); }, 100); };
@@ -100,7 +106,11 @@ export function initHandlebar({ app, send, t, openModal, closers }) {
     if (S.el && S.el.isConnected && list.includes(S.el)) return S.el;
     if (!S.sig) return null;
     const same = list.filter(el => signature(el) === S.sig);
-    if (same.length) return (S.el = nearest(same));
+    if (same.length) {
+      const el = nearest(same);
+      if (!unique(el)) S.movedAt = performance.now();      // maybe another row's: seen first, then pressed
+      return (S.el = el);
+    }
     S.movedAt = performance.now();        // it is gone: the ring moves on by itself
     return (S.el = S.rect && list.length ? nearest(list) : null);
   }
@@ -266,7 +276,9 @@ export function initHandlebar({ app, send, t, openModal, closers }) {
   }
   document.addEventListener('visibilitychange', () => { if (document.hidden && S.menu) setMenu(false); report(!document.hidden); });
   window.addEventListener('focus', () => report(true));
-  new MutationObserver(reportSoon).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
+  new MutationObserver((recs) => {      // a dialog at once, the rest when it suits
+    if (recs.some(r => r.type === 'attributes' && r.target.classList.contains('modal'))) report(); else reportSoon();
+  }).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
 
   return {
     onButton,

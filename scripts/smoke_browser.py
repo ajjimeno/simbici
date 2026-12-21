@@ -965,6 +965,23 @@ async def handlebar_step(b: Browser, shots: Path | None) -> None:
     assert (await at())["edit"] and await b.js("return document.querySelector('#repeat').value;") != was
     await press("b")
     assert await b.js("return document.querySelector('#repeat').value;") == was
+    # A twice in a hurry on "remove" removes one row: the next one moved under the ring
+    await b.js("document.querySelector('#btn-pacers').click();")
+    await b.until("!document.querySelector('#pacer-dialog').classList.contains('hidden')", 10, "the pacer dialog")
+    await b.js("for (let i = 0; i < 2; i++) { document.querySelector('#pacer-dialog [data-act=new]')?.click(); await new Promise(r => setTimeout(r, 400)); }")
+    rows = await b.js("return document.querySelectorAll('#pacer-dialog [data-act=del]').length;")
+    assert rows >= 2, rows
+    await press("down", "up")                # from Done, at the bottom, to the rows
+    for _ in range(12):
+        if "act=del" in str((await at())["at"]):
+            break
+        await press("right")
+    assert "act=del" in str((await at())["at"]), await at()
+    await b.js("""const w = new WebSocket(`ws://${location.host}/ws`); await new Promise(r => w.onopen = r);
+      for (const _ of [1, 2]) w.send(JSON.stringify({ cmd: 'button', button: 'a' }));
+      await new Promise(r => setTimeout(r, 600)); w.close();""")
+    assert await b.js("return document.querySelectorAll('#pacer-dialog [data-act=del]').length;") == rows - 1
+    await press("b")
     for tab in ("workouts", "devices", "settings", "activities", "group", "events", "track", "routes"):
         await b.js(f"document.querySelector('[data-tab={tab}]').click();")
         await asyncio.sleep(0.5)
