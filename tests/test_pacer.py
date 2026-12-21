@@ -407,3 +407,21 @@ def test_pacer_js_parses_and_formats_gaps(tmp_path):
     r = subprocess.run([node, str(tmp_path / "t.mjs")], capture_output=True, text=True, timeout=60, encoding="utf-8")
     assert r.returncode == 0, r.stderr
     assert json.loads(r.stdout) == ["+12 s", "−40 m", "+1:15", "+3 m", "−1.5 km"]
+
+
+def test_wait_for_me_measures_the_lead_in_time_on_a_steep_climb():
+    """20 s ahead is 20 s of your riding: up 25 % you cover 0.97 m of map per metre of road."""
+    r, v = straight(25.0, 8000), 1.2
+    g = P.build([P.clean_spec({"kind": "watts", "value": 400, "mode": "wait", "wait_s": 20})], route=r,
+                settings=Settings(), end_d=r.length)
+    p, el, d = g.pacers[0], 0.0, 0.0
+    along = v / (1 + 0.25 ** 2) ** 0.5
+    for _ in range(int(900 / DT)):
+        el += DT
+        d += along * DT
+        g.tick(DT, d, v, el)
+    assert p.waiting
+    # the pacer sits where its eased watts match your speed: between half the lead and all of it
+    lead = p.distance - along * DT - d        # as it was when it chose its watts
+    ease = 2 * (1 - lead / along / 20.0)
+    assert p.power == pytest.approx(400 * ease, rel=0.001)

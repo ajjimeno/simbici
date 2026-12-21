@@ -174,3 +174,13 @@ def test_bot_ids_are_valid_for_categories_with_a_plus():
     for e in field:
         assert PROFILE_ID.match(e.id), e.id
         assert clean_field_entry({"id": e.id, "category": e.category, "name": e.name}) is not None
+
+
+def test_last_kilometre_effort_counts_the_time_up_a_steep_finish():
+    """The reserve is spread over the time left: map metres at the speed along the map."""
+    b = brain(ftp=300)
+    b._tt_target = 200.0
+    here = dict(fmt="tt", elapsed=500, speed=5.0, grade=25.0)
+    extra = b._tt(ctx(to_finish_m=900.0, **here)) - b._tt(ctx(to_finish_m=1500.0, **here))
+    left_s = 900.0 * (1 + 0.25 ** 2) ** 0.5 / 5.0          # 928 m of road at 5 m/s
+    assert extra == pytest.approx(b.w / left_s, rel=1e-6)
