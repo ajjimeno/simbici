@@ -611,3 +611,11 @@ def test_disabled_account_is_refused_on_hello_and_at_the_gun(tmp_path, monkeypat
             await acc.close()
             await auth.close()
     asyncio.run(go())
+
+
+def test_a_ban_on_an_ipv4_mapped_address_covers_the_ipv4_one(hub, monkeypatch):
+    m = hub.moderation
+    monkeypatch.setattr(m, "_active", lambda kind: ["::ffff:203.0.113.9", "::ffff:198.51.100.0/120", "2001:db8::/32"])
+    assert m.address_banned("203.0.113.9") and not m.address_banned("203.0.113.10")
+    assert m.address_banned("198.51.100.77") and not m.address_banned("198.51.101.1")
+    assert m.address_banned("2001:db8:1::5")
