@@ -1723,6 +1723,7 @@ def make_app(sim: bool = False, starter: bool = False) -> web.Application:
     app[CORE] = core
     r = app.router
     r.add_get("/", core.index)
+    r.add_get("/static/index.html", core.index)      # not the bare file: the page comes with its policy
     r.add_get("/favicon.ico", core.favicon)
     r.add_get("/api/models", core.list_models)
     r.add_get("/models/{name}", core.model)

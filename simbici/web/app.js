@@ -886,8 +886,8 @@ $('#settings-form').onsubmit = async (e) => {
   await refreshAccount();
   const imageryChanged = before[0] !== app.settings.imagery_provider || before[1] !== app.settings.cesium_ion_token;
   // Google's scripts are let into the page only when it is served with a key set (server.py page_csp)
-  const googleKeyAdded = !before[2] && app.settings.google_maps_key;
-  if (q !== quality || imageryChanged || googleKeyAdded) setTimeout(() => location.reload(), 400);
+  const googleChanged = !before[2] !== !app.settings.google_maps_key;
+  if (q !== quality || imageryChanged || googleChanged) setTimeout(() => location.reload(), 400);
 };
 
 // ----------------------------------------------------------- activities --

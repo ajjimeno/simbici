@@ -296,6 +296,7 @@ def test_the_page_runs_only_its_own_scripts(env):
             digest = base64.b64encode(hashlib.sha256(inline.encode()).digest()).decode()
             assert csp["script-src"] == ["'self'", f"'sha256-{digest}'"]
             assert f"ws://127.0.0.1:{c.port}" in csp["connect-src"]
+            assert (await c.get("/static/index.html")).headers["Content-Security-Policy"] == r.headers["Content-Security-Policy"]
             assert csp["object-src"] == csp["base-uri"] == ["'none'"]
             # a rider's own Street View key lets Google's scripts in
             assert (await c.put("/api/settings", json={"google_maps_key": "k"})).status == 200
