@@ -11,7 +11,8 @@ import sys
 
 import aiohttp
 import pytest
-from aiohttp.test_utils import TestClient, TestServer
+from aiohttp.test_utils import TestClient, TestServer, make_mocked_request
+from multidict import CIMultiDict
 
 import simbici.server as server
 from simbici import config, netguard
@@ -312,3 +313,34 @@ def test_no_inline_event_handlers_in_the_ui():
         if p.suffix in (".js", ".html") and "vendor" not in p.parts:
             found = re.search(r"""<[a-z][^<>]*\son[a-z]+=["']""", p.read_text(encoding="utf-8"))
             assert not found, (p.name, found and found[0][-80:])
+
+
+# ------------------------------------------- who the public services' limits count --
+
+def _req(*forwarded, remote="127.0.0.1"):
+    return make_mocked_request("GET", "/", headers=CIMultiDict([("X-Forwarded-For", x) for x in forwarded]),
+                               transport=_Peer(remote))
+
+
+class _Peer:
+    def __init__(self, ip):
+        self.ip = ip
+
+    def get_extra_info(self, name, default=None):
+        return (self.ip, 1) if name == "peername" else default
+
+
+def test_the_client_address_is_the_one_the_proxy_added():
+    who = netguard.client_address
+    assert who(_req("6.6.6.6, 203.0.113.9"), True) == "203.0.113.9"
+    assert who(_req("6.6.6.6", "203.0.113.9"), True) == "203.0.113.9"      # HAProxy: a line of its own
+    assert who(_req("203.0.113.9"), False) == "127.0.0.1"                  # no trusted proxy: not believed
+    assert who(_req(), True) == who(_req(""), True) == "127.0.0.1"
+    assert who(_req(remote="::ffff:203.0.113.9"), False) == "203.0.113.9"
+
+
+def test_limits_count_an_ipv6_network_not_its_addresses():
+    key = netguard.limit_key
+    assert key("2001:db8:1:2::1") == key("2001:db8:1:2:ffff:1:2:3") == "2001:db8:1:2::/64"
+    assert key("2001:db8:1:3::1") != key("2001:db8:1:2::1")
+    assert key("203.0.113.9") == "203.0.113.9" and key("?") == "?"
