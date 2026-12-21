@@ -264,7 +264,7 @@ class BotBrain:
         elif ctx.grade < -2:
             p *= 0.9
         if ctx.to_finish_m < 1000:                     # empty the tank before the line
-            left_s = ctx.to_finish_m / max(ctx.speed, 3.0)
+            left_s = ctx.to_finish_m / max(horizontal_speed(ctx.speed, ctx.grade), 3.0)
             p = min(1.5 * ftp, p + self.w / max(left_s, 5.0))
         return p
 

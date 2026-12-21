@@ -404,7 +404,7 @@ class Pacer:
         # wait for me: ease off from half the allowed lead, stop pushing at the full lead
         ease = 1.0
         lead_m = self.distance - rider_d
-        lead_s = lead_m / max(rider_v, 1.0)
+        lead_s = lead_m / max(horizontal_speed(rider_v, route.at(rider_d).grade), 1.0)   # map metres / map speed
         if self.spec.mode == "wait" and lead_m > 0:
             half = self.spec.wait_s / 2
             ease = max(0.0, min(1.0, (self.spec.wait_s - lead_s) / half))

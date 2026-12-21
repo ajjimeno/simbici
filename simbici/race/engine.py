@@ -362,6 +362,7 @@ class RaceEngine:
                 fin = e0 + (e1 - e0) * (self.distance - r.rep_d) / (d1 - r.rep_d)
             else:         # their simbici stops at the line: from the speed they were doing
                 v = (r.rep_v + r.v) / 2 if r.rep_v > 0 and r.v > 0 else max(r.rep_v, r.v)
+                v = horizontal_speed(v, self._at(r.rep_d)[0])      # map metres a second, like the course
                 fin = e1 if v <= 0.5 else min(e1, max(e0, e0 + (self.distance - r.rep_d) / v))
             events.append((fin, -(d1 - self.distance), r.idx, "finish", r, None))
         r.rep_d, r.rep_e, r.rep_v, r.heard_t = min(d1, self.distance), e1, r.v, self.t
