@@ -131,6 +131,9 @@ def selected(name):
         config.rider_home = folder
         config.shared_routes = base / "routes" if name != "guest" else None
         config.guest = name == "guest"
+        # tiles are kept by kind, not by where they came from: only the same sources can share
+        mine = config.Settings.load() if (folder / "settings.json").exists() else config.Settings()
+        config.shared_cache = (base / "cache" if name != "guest" and mine.tile_sources == default.tile_sources else None)
         config.rider_name = name
         try:
             if not (folder / "settings.json").exists():
@@ -143,7 +146,7 @@ def selected(name):
                     settings.save()
             yield
         finally:
-            config.rider_home = config.shared_routes = None
+            config.rider_home = config.shared_routes = config.shared_cache = None
             config.guest = False
             config.rider_name = ""
 

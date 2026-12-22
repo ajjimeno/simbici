@@ -24,6 +24,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Optional
 
+from .config import write_private
+
 log = logging.getLogger("simbici.mapillary")
 
 API = "https://graph.mapillary.com/map_features"
@@ -186,7 +188,7 @@ def fetch(route: dict, token: str, cache_dir: Path, radius_m: float) -> Optional
         return None
     objs = detections(raw)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps({"version": VERSION, "objects": objs}, separators=(",", ":")), encoding="utf-8")
+    write_private(p, json.dumps({"version": VERSION, "objects": objs}, separators=(",", ":")))      # whole or not at all: riders share it
     log.info("Mapillary street furniture for %s: %d objects from %d boxes", route.get("name", rid), len(objs), len(cells))
     return objs
 

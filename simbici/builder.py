@@ -89,7 +89,7 @@ class Builder:
     def __init__(self, core):
         self.core = core
         s = core.settings
-        self.router = Router(config.cache_dir(), lambda: (s.routing_url, s.routing_profile))
+        self.router = Router(config.own_cache_dir(), lambda: (s.routing_url, s.routing_profile))
         self.fetcher = Fetcher()
         self._climb_locks: dict[str, asyncio.Lock] = {}
 

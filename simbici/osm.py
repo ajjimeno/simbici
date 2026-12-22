@@ -18,6 +18,8 @@ import urllib.request
 from pathlib import Path
 from typing import Callable, Optional
 
+from .config import write_private
+
 log = logging.getLogger("simbici.osm")
 
 OVERPASS = [
@@ -1066,7 +1068,7 @@ def fetch(route: dict, cache_dir: Path, dem: Optional[Callable] = None,
         return None
     p = cache_path(cache_dir, rid)
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+    write_private(p, json.dumps(data, separators=(",", ":")))      # whole or not at all: riders share it
     log.info("scenery for %s: %d buildings, %d rails, %d bridges", route.get("name", rid),
              len(data["buildings"]), len(data["rails"]), len(data["bridges"]))
     return data

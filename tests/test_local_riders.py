@@ -372,3 +372,21 @@ def test_somebody_who_used_simbici_before_there_were_riders_notices_nothing(tmp_
     riders.create("Alex")            # and their files stay the same when somebody else joins
     after = {p.relative_to(tmp_path): p.read_bytes() for p in tmp_path.rglob("*") if p.is_file()}
     assert before.items() <= after.items() and not (tmp_path / "riders" / "rider-alex" / "activities").exists()
+
+
+def test_riders_share_the_map_data_but_a_guest_leaves_none(tmp_path, monkeypatch):
+    monkeypatch.setenv("SIMBICI_HOME", str(tmp_path))
+    shared = config.cache_dir()
+    assert shared == tmp_path / "cache"
+    for name in ("alex", "kim"):
+        with riders.selected(name):
+            assert config.cache_dir() == shared
+            assert config.workouts_dir().parent == config.home() != tmp_path
+            assert config.own_cache_dir().parent == config.home()         # road routing: where they clicked
+            s = config.Settings.load()
+            s.tile_sources["imagery"]["url"] = "https://tiles.example.org/{z}/{x}/{y}"
+            s.save()
+        with riders.selected(name):                                       # other pictures: not mixed
+            assert config.cache_dir().parent == config.home()
+    with riders.selected("guest"):
+        assert config.cache_dir().parent == config.home() != tmp_path

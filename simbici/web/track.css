@@ -15,7 +15,7 @@
 /* on the HUD: things a track bike has not got (ERG: only on a free ride) */
 #hud.track #btn-down, #hud.track #gear, #hud.track #btn-up,
 #hud.track:not(.tk-free) #btn-erg, #hud.track:not(.tk-free) #erg-box,
-#hud.track #btn-pacer-hud, #hud.track #btn-street, #hud.track #street, #hud.track .metric.grade,
+#hud.track #btn-pacer-hud, #hud.track #btn-street, #hud.track #btn-side, #hud.track #street, #hud.track .metric.grade,
 #hud.track #climb-panel, #hud.track #minimap, #hud.track .bottom, #hud.track #m-ghost-box,
 #hud.track #erg-hint, #hud.track #pacer-panel { display: none !important; }
 /* no map tiles on the track: no tile credits over it either (menu and HUD) */
