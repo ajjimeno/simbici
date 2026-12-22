@@ -1,0 +1,9 @@
+/* "Who's riding?" (riders.js) */
+#btn-rider { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; max-width: 200px; }
+#btn-rider.hidden { display: none; }
+#btn-rider span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rd-shirt { width: 26px; height: 23px; flex: none; }
+.rd-cards { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin: 14px 0 20px; }
+.rd-cards .card { text-align: center; padding: 18px 12px; }
+.rd-cards .card h3 { padding-right: 0; margin-top: 10px; overflow-wrap: anywhere; }
+.rd-cards .rd-shirt { width: 84px; height: 74px; }

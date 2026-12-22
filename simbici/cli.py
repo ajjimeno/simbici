@@ -32,6 +32,7 @@ from pathlib import Path
 
 from . import __version__, config, names
 from .controls import UI_ACTIONS, ButtonMapper
+from .riders import rider_id
 
 
 def _fmt_gap(gap: float) -> str:
@@ -46,8 +47,8 @@ def _fmt_time(s: float) -> str:
 
 
 def cmd_serve(a) -> None:
-    from .server import serve
-    serve("0.0.0.0" if a.lan else a.host, a.port, sim=a.sim, open_browser=not a.no_browser)
+    from .riders import run
+    run(a.rider, "0.0.0.0" if a.lan else a.host, a.port, sim=a.sim, open_browser=not a.no_browser)
 
 
 def cmd_relay(a) -> None:
@@ -472,6 +473,8 @@ def main(argv=None) -> None:
     sp.add_argument("--port", type=int, default=8765)
     sp.add_argument("--sim", action="store_true", help="simulated trainer and HR strap")
     sp.add_argument("--no-browser", action="store_true")
+    sp.add_argument("--rider", type=rider_id, metavar="NAME",
+                    help="start as this local rider (made if new); default: ask on the page when there are several")
     sp.set_defaults(func=cmd_serve)
 
     sp = sub.add_parser("relay", help="run a relay for group rides over the internet (on a server)")

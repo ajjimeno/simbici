@@ -32,7 +32,7 @@ from . import group as groups
 from . import keep_awake
 from . import netguard
 from . import mapillary, osm, road_ends, wallphotos
-from . import sample_routes
+from . import riders, sample_routes
 from . import training_api
 from . import motivation_api
 from . import pacer as pacers
@@ -60,6 +60,10 @@ WEB = Path(__file__).parent / "web"
 MAX_UPLOAD = 25 * 1024 * 1024
 # websocket commands that start or end a ride: run one at a time (App.lifecycle)
 LIFECYCLE_OPS = frozenset({"start_route", "start_track", "end", "resume"})
+RIDER_HEADER = "X-Simbici-Rider"      # which local rider a page was opened as
+WS_OTHER_RIDER = 4009                 # ... and its websocket's end when that is no longer who rides
+UPLOADS_WAIT_S = 45.0                 # how long a change of rider waits for a ride's upload
+STOP_WAIT_S = 2.0                     # how long stopping waits for requests being answered
 SEND_TIMEOUT_S = 3.0      # a page that takes longer to take an update is disconnected
 
 
@@ -115,6 +119,12 @@ class App:
         self._race_rides: dict[str, tuple] = {}           # event id -> (activity id, race block, rider id)
         self._race_waits: set[asyncio.Task] = set()       # fetching results of races we left
         self.awake = keep_awake.KeepAwake()               # the computer doesn't sleep mid-ride
+        # local riders (riders.py): whether somebody said who is riding, and who comes next
+        self.rider_picked = False
+        self.can_switch = False           # started by riders.run, which starts it again
+        self.switch_to: Optional[str] = None
+        self._switching: Optional[asyncio.Task] = None
+        self._auto_uploads: set[asyncio.Task] = set()
 
     # ------------------------------------------------------------ helpers --
     def _configure_devices(self) -> None:
@@ -403,12 +413,81 @@ class App:
     # ------------------------------------------------------------- routes --
     async def index(self, request):
         page = (WEB / "index.html").read_text(encoding="utf-8")
+        page = page.replace("<head>", f'<head>\n<meta name="simbici-rider" content="{current_rider()}">', 1)
         return web.Response(text=page, content_type="text/html", headers={
             "Content-Security-Policy": page_csp(page, request.host, bool(self.settings.google_maps_key)),
             "X-Content-Type-Options": "nosniff", "Referrer-Policy": "strict-origin-when-cross-origin"})
 
     async def favicon(self, request):
         return web.FileResponse(WEB / "favicon.svg")
+
+    # -------------------------------------------------------- local riders --
+    async def list_riders(self, request):
+        """Who can ride on this computer, who does now, and whether to ask."""
+        found = await asyncio.to_thread(riders.listing)
+        current = current_rider()
+        return web.json_response({"riders": found, "current": current, "can_switch": self.can_switch,
+                                  "switching": self.switch_to is not None,
+                                  "ask": self.can_switch and not self.rider_picked and len(found) > 1})
+
+    async def pick_rider(self, request):
+        """{"id"} of a rider (or "guest"), or {"name"} of a new one: ride as them. Another rider
+        than the current one restarts the server; the page waits for it and loads again."""
+        d = await request.json()
+        d = d if isinstance(d, dict) else {}
+        current = current_rider()
+        rid = str(d.get("id") or "")
+        if rid and rid == current:
+            self.rider_picked = True
+            return web.json_response({"id": rid, "switching": False})
+        if not self.can_switch:
+            return api_error("rider_switch_unavailable", "this simbici can't change rider: restart it with simbici serve", 409)
+        async with self.lifecycle:           # not while a ride starts or ends
+            if self.switch_to is not None:
+                return web.json_response({"id": self.switch_to, "switching": True})
+            if busy := await self._busy():
+                return busy
+            if rid:
+                if rid != "guest" and rid not in ("default", *await asyncio.to_thread(riders.names)):
+                    return api_error("rider_unknown", "that rider is not on this computer", 404)
+            else:
+                try:
+                    rid = await asyncio.to_thread(riders.create, d.get("name"))
+                except ValueError as e:
+                    return api_error(str(e), "choose another name", 400)
+                if busy := await self._busy():
+                    return busy
+            self.switch_to = rid
+        log.info("changing rider: %s -> %s", current, rid)
+        self._switching = asyncio.create_task(self._stop_when_uploaded())
+        return web.json_response({"id": rid, "switching": True})
+
+    async def _busy(self):
+        """Why the rider can't change now (an answer to send), or None. A ride that has just
+        reached its finish is saved first."""
+        s = self.session
+        if s is not None and s.state == "finished":
+            await s.stop()                   # (waits for the save; again if it failed)
+        if s is not None and s.state != "finished":
+            return api_error("rider_switch_riding", "finish your ride before changing rider", 409)
+        if getattr(self, "backup", None) is not None and self.backup.restoring:
+            return api_error("rider_switch_restoring", "a restore is running: try again in a moment", 409)
+        return None
+
+    async def _stop_when_uploaded(self) -> None:
+        await asyncio.sleep(0.3)             # the answer goes out first
+        if self._auto_uploads:               # the last ride is on its way to Strava...
+            await asyncio.wait(list(self._auto_uploads), timeout=UPLOADS_WAIT_S)
+        asyncio.get_running_loop().call_soon(self._stop_server)
+
+    def _upload_later(self, aid: str) -> None:
+        task = asyncio.get_running_loop().create_task(self.auto_upload(aid))
+        self._auto_uploads.add(task)
+        task.add_done_callback(self._auto_uploads.discard)
+
+    @staticmethod
+    def _stop_server() -> None:
+        raise web.GracefulExit()
 
     # ------------------------------------------------- optional rider model --
     async def list_models(self, request):
@@ -1049,7 +1128,7 @@ class App:
                 self.session = None
                 out = {"type": "finished", "activity_id": aid, "summary": s.summary(), "intervals": s.intervals()}
                 if aid and (self.settings.auto_upload_strava or self.settings.auto_upload_intervals):
-                    asyncio.get_running_loop().create_task(self.auto_upload(aid))
+                    self._upload_later(aid)
         if ctl is not None and ctl.joined:
             eid = ctl.joined["event_id"]
             await ctl.leave()
@@ -1177,6 +1256,8 @@ class App:
 
     async def race_join(self, request):
         async with self.lifecycle:
+            if self.switch_to is not None:
+                raise RaceError(503, "changing rider: one moment", "rider_switching")
             return await self._race_join(request)
 
     async def _race_join(self, request):
@@ -1404,6 +1485,9 @@ class App:
     async def ws(self, request):
         ws = web.WebSocketResponse(heartbeat=45)  # tolerate a busy browser on slow PCs
         await ws.prepare(request)
+        if request.query.get("rider", current_rider()) != current_rider():
+            await ws.close(code=WS_OTHER_RIDER, message=b"another rider")   # before it sends what it kept
+            return ws
         self.sockets.add(ws)
         self._dev_dirty = True
         log.debug("websocket connected (%d open)", len(self.sockets))
@@ -1456,6 +1540,8 @@ class App:
         op = c.get("cmd")
         s = self.session
         log.debug("ws command %s (session %s)", op, s.state if s else None)
+        if op in ("start_track", "start_route") and self.switch_to is not None:
+            return {"type": "error", "message": "Changing rider: one moment"}
         if op == "start_track":         # a ride on the velodrome (simbici/track/)
             return await track_api.start(self, c)
         if op == "track" and s:
@@ -1507,7 +1593,7 @@ class App:
                 return save_failed(s)
             self.session = None
             if aid and (self.settings.auto_upload_strava or self.settings.auto_upload_intervals):
-                asyncio.get_running_loop().create_task(self.auto_upload(aid))
+                self._upload_later(aid)
             return {"type": "finished", "activity_id": aid, "summary": s.summary(), "intervals": s.intervals(),
                     "not_saved": not s.record}
         elif op == "end":
@@ -1616,6 +1702,15 @@ def _auth_token(settings: config.Settings) -> str:
 
 
 def ensure_pin(settings: config.Settings) -> str:
+    """The PIN of ``serve --lan``, made the first time. It belongs to the computer: it is kept
+    with the default rider and every local rider uses it, so a tablet stays signed in."""
+    if config.rider_home is not None:
+        default = config.Settings.load(config.default_home())
+        if not (default.network_pin and default.network_secret):
+            default.network_pin = default.network_pin or settings.network_pin or f"{secrets.randbelow(10 ** 6):06d}"
+            default.network_secret = default.network_secret or settings.network_secret or secrets.token_hex(16)
+            default.save(config.default_home())
+        settings.network_pin, settings.network_secret = default.network_pin, default.network_secret
     if not settings.network_pin:
         settings.network_pin = f"{secrets.randbelow(10 ** 6):06d}"
     if not settings.network_secret:
@@ -1718,6 +1813,22 @@ def lan_addresses() -> list[str]:
     return [a for a in out if not a.startswith("127.")]
 
 
+def current_rider() -> str:
+    return config.rider_name or "default"
+
+
+@web.middleware
+async def right_rider(request, handler):
+    """Changes come from a page of the rider who is riding (riders.py): a screen left open by
+    another one is told to load again. Nothing changes while the rider does."""
+    if request.method not in netguard.SAFE_METHODS and request.path != "/api/riders":
+        if request.headers.get(RIDER_HEADER, current_rider()) != current_rider():
+            return api_error("rider_changed", "another rider is riding now: load the page again", 409)
+        if request.app[CORE].switch_to is not None:
+            return api_error("rider_switching", "changing rider: one moment", 503)
+    return await handler(request)
+
+
 @web.middleware
 async def race_errors(request, handler):
     """A race server's answer (or our own race checks) as {"error"} with its status."""
@@ -1773,12 +1884,14 @@ def page_csp(page: str, host: str, google: bool) -> str:
 
 def make_app(sim: bool = False, starter: bool = False) -> web.Application:
     core = App(sim=sim)
-    app = web.Application(client_max_size=MAX_UPLOAD, middlewares=[local_guard, network_auth, no_stale_assets, race_errors])
+    app = web.Application(client_max_size=MAX_UPLOAD, middlewares=[local_guard, network_auth, right_rider, no_stale_assets, race_errors])
     app[CORE] = core
     r = app.router
     r.add_get("/", core.index)
     r.add_get("/static/index.html", core.index)      # not the bare file: the page comes with its policy
     r.add_get("/favicon.ico", core.favicon)
+    r.add_get("/api/riders", core.list_riders)
+    r.add_post("/api/riders", core.pick_rider)
     r.add_get("/api/models", core.list_models)
     r.add_get("/models/{name}", core.model)
     r.add_get("/api/routes", core.list_routes)
@@ -1890,12 +2003,14 @@ def make_app(sim: bool = False, starter: bool = False) -> web.Application:
         await asyncio.gather(core.progress_worker, core.upload_worker, return_exceptions=True)
         app[TICKER].cancel()
         core.awake.stop()        # first: whatever fails below, the computer may sleep again
+        # open pages would hold the server up for a minute (aiohttp waits for them to finish)
+        await asyncio.gather(*(core._drop(ws) for ws in list(core.sockets)))
         if PROBE in app:
             app[PROBE].cancel()
         if core.link:
             await core.link.close()
-        if core.session and core.session.state != "finished":
-            await core.session.stop()
+        if core.session:
+            await core.session.stop()        # (one that just reached its finish: waits for its save)
         for task in list(core._race_waits):
             task.cancel()
         if core.race_ctl is not None:
@@ -1909,8 +2024,12 @@ def make_app(sim: bool = False, starter: bool = False) -> web.Application:
     return app
 
 
-def serve(host: str = "127.0.0.1", port: int = 8765, sim: bool = False, open_browser: bool = True) -> None:
+def serve(host: str = "127.0.0.1", port: int = 8765, sim: bool = False, open_browser: bool = True,
+          picked: bool = False) -> Optional[str]:
+    """Run until stopped. Returns the local rider to start again as, when the page switched
+    (riders.run). ``picked``: the rider was chosen already, so the page doesn't ask."""
     app = make_app(sim, starter=True)
+    app[CORE].rider_picked, app[CORE].can_switch = picked, True
     url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '127.0.0.1', 'localhost') else host}:{port}/"
     print(f"simbici running at {url}  (Ctrl+C to quit)")
     if host not in ("127.0.0.1", "localhost", "::1"):
@@ -1927,4 +2046,7 @@ def serve(host: str = "127.0.0.1", port: int = 8765, sim: bool = False, open_bro
             webbrowser.open(url)
         except Exception:
             pass
-    web.run_app(app, host=host, port=port, print=None)
+    # rides and settings are saved by on_stop; what else is still being answered (a scenery
+    # download can take minutes) is not waited for beyond this
+    web.run_app(app, host=host, port=port, print=None, shutdown_timeout=STOP_WAIT_S)
+    return app[CORE].switch_to

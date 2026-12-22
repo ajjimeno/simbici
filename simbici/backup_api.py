@@ -60,6 +60,9 @@ class BackupApi:
         s = self.core.session
         return s is not None and s.state != "finished"
 
+    def changing_rider(self) -> bool:
+        return getattr(self.core, "switch_to", None) is not None
+
     # ------------------------------------------------------------ backup --
     async def status(self, request):
         st = self.core.settings
@@ -159,6 +162,8 @@ class BackupApi:
                 return _err("Upload the backup again", 404)
             if self.riding():
                 return _err("Finish your ride first", 409)
+            if self.changing_rider():
+                return _err("Changing rider: one moment", 503)
             self.restoring = True
             try:
                 rep = await asyncio.to_thread(backup.restore, p["path"], mode, conflicts, None, p["man"])
