@@ -30,6 +30,13 @@ phone companion doesn't connect. Installing simbici itself is in the README,
   dropouts than a built-in adapter on the far side of the room.
 - **Zwift Ride V2 or Zwift Click v2 connects but no button works.** Zwift locks them to its own
   app (see [Handlebar controllers](../README.md#handlebar-controllers-zwift-ride--play--click)).
+- **The handlebar buttons do nothing in the menu.** They work the simbici page you last touched, and
+  only while it can be seen: click it once. The name of each button you press shows in the
+  **Devices** tab. **Z** opens the ride screen's controls; if it changes the camera, remove `"z"`
+  from `controller_buttons` in `settings.json`.
+- **My rides or settings are gone.** Look at the name at the top of the menu: somebody else may be
+  riding. Press it and pick yourself (see
+  [Several riders on one computer](../README.md#several-riders-on-one-computer)).
 
 ## ANT+ setup per system
 
