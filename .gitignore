@@ -8,3 +8,4 @@ dist/
 
 # local secrets (API tokens): never committed
 .env
+.hypothesis/

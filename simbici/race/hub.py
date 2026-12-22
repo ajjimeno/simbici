@@ -427,29 +427,40 @@ class RaceHub:
     async def _recheck_riders(self, eid: str) -> list:
         """At the gun, on an accounts server: ask the accounts service again (not its cache)
         about every connected rider's sign-in. A disabled (or signed out) account, or one
-        that is banned now, is withdrawn (DNF) and dropped. Returns the riders refused; when
-        the service can't be asked they race on (logged)."""
+        that is banned now, is withdrawn (DNF) and dropped. A rider who connected again while
+        the service answered races on (the new hello was checked afresh); one who left is
+        still withdrawn. The check stops if the race ends (cancelled, finished, server
+        closed) meanwhile.
+        Returns the riders refused; when the service can't be asked they race on (logged)."""
         refused = []
         for s in [x for x in self._subs.get(eid, ()) if x.rider_id and x.credential]:
             try:
                 ident = await self.identify({"auth": s.credential}, fresh=True)
                 ok = ident is not None and ident.id == s.rider_id
             except RaceError as e:
-                if e.status == 503:
-                    log.warning("race %s: rider %s not checked again at the start (%s)", eid, s.rider_id, e.message)
-                    continue
-                ok = False
+                ok = None if e.status == 503 else False
+            L = self._live.get(eid)
+            if L is None or L.engine is None or L.finished_at is not None:
+                break               # cancelled, finished or the server closed meanwhile: nothing to refuse
+            if ok is None:
+                log.warning("race %s: rider %s not checked again at the start (accounts service unavailable)",
+                            eid, s.rider_id)
+                continue
             if ok:
                 continue
+            subs = self._subs.get(eid, ())
+            if any(x is not s and x.rider_id == s.rider_id for x in subs):
+                continue            # connected again meanwhile: that hello was checked afresh
             refused.append(s.rider_id)
             log.info("race %s: rider %s withdrawn at the start: the account is no longer active", eid, s.rider_id)
             try:
                 self._withdraw(self._event(eid, hidden_ok=True), s.rider_id)
             except RaceError:
                 pass
-            self._deliver(eid, s, {"type": "error", "message": "your account can't race on this server"})
-            self._drop(eid, s)
-            s.notify("on_refused")
+            if s in subs:           # still connected (not dropped or removed meanwhile): tell them
+                self._deliver(eid, s, {"type": "error", "message": "your account can't race on this server"})
+                self._drop(eid, s)
+                s.notify("on_refused")
         return refused
 
     def _tick(self, L: _Live, now: float) -> None:

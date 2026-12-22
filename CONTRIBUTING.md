@@ -22,8 +22,12 @@ contact the maintainers first.
 
 ## Before you send a pull request
 
-- Run the tests: `python -m pytest -q` and `python scripts/smoke_browser.py`. GitHub Actions is
-  off, so local runs are what counts.
+- Run the tests: `python -m pytest -q` and `python scripts/smoke_browser.py`. GitHub Actions
+  runs the tests on every pull request; the browser smoke test runs only locally.
+- Changed the race server (`simbici/race/`)? `tests/test_race_model.py` plays random stories
+  (sign-ups, reconnections, bans, restarts, time passing) against it and checks its rules after
+  every step. For a longer hunt before you send it: `SIMBICI_RACE_STORIES=3000 python -m pytest
+  -q tests/test_race_model.py` (a few minutes).
 - Run `python scripts/i18n_check.py` after touching anything a person reads (pytest runs it too,
   in `tests/test_i18n.py`): every new text needs a key in every language. See
   [Translations](#translations).
