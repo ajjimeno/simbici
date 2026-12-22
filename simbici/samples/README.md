@@ -40,6 +40,14 @@ High Plains Rd beyond Falls Creek is closed in winter (roughly June to October).
 | --- | --- | --- | --- | --- |
 | `mt-macedon.gpx` | Macedon (Childers Rd) → Memorial Cross (Mt Macedon Rd, Cameron Dr) | 9.1 km | 535 m | 482 → 1,000 m |
 
+And a flat one, `beach-road-st-kilda-mordialloc.gpx`: Melbourne's bay road, from St Kilda (Jacka
+Blvd) along Marine Parade, Ormond Esplanade, St Kilda St and the Esplanade, then Beach Rd through
+Brighton, Sandringham, Black Rock, Beaumaris and Mentone to Mordialloc, beside Port Phillip Bay
+all the way. 22.6 km and 45 m of climbing, from 5 m to 29 m, never steeper than about 2%: a
+recovery or zone 2 ride. Choose *Out and back* (Repeat) for 45 km, about an hour and a half at an
+easy pace. Routed with the OSRM road profile, which keeps to the road (the bike profile takes the
+Bay Trail path beside it and cuts inland at Beaumaris).
+
 ## Desierto de las Palmas (Castellón, Spain)
 
 Both sides of the CV-147, which crosses the Desert de les Palmes natural park between
@@ -83,6 +91,15 @@ Onda, east to Vila-real and back into Castelló. 60.2 km and 440 m of climbing, 
 316 m between l'Alcora and Ribesalbes, never steeper than about 5%: a zone 2 ride. Routed with
 the OSRM bike profile: the Carretera Castelló – l'Alcora, the Carretera Ribesalbes – l'Alcora,
 the CV-191 down to Onda and the Carretera d'Onda to Vila-real, through the towns' streets.
+
+`castellon-benicassim-via-verde.gpx` is the flat one, by the sea: from the Grau (Passeig de Bona
+Vista) north along the Avinguda de Ferrandis Salvador past the Pinar, Gurugú and Benicàssim
+beaches, through Benicàssim's beach streets, then the Vía Verde del Mar (Via Verda Benicàssim –
+Orpesa), the old railway along the cliffs and coves. 16.2 km and 33 m of climbing, from 2 m to
+21 m, never steeper than about 3%. Choose *Out and back* (Repeat) for 32 km. It turns before
+the old railway tunnel near the Orpesa viewpoint: the terrain model measures the hill above the
+tunnel (77 m), not the track through it, which would put a false 13% climb in the profile.
+Routed with the OSRM bike profile.
 
 ## Col de la Faucille (Pays de Gex, Ain, France)
 
@@ -152,8 +169,8 @@ Two flatter rides for steady endurance:
 | `calaveras-road.gpx` | Calaveras Rd from Calaveras Blvd (Milpitas) past the Calaveras Reservoir to Sunol (Paloma Rd) | 26.3 km | 321 m | 63 → 342 m, finishing at 83 m |
 
 Calaveras Rd starts with "the Wall" out of Milpitas (about 11% at its steepest), then rolls
-beside the reservoir and down Calaveras Creek to Sunol; tick *Ride back down* for a 53 km
-out-and-back.
+beside the reservoir and down Calaveras Creek to Sunol; choose *Out and back* (Repeat) for a
+53 km ride.
 
 And a loop over the Berkeley Hills, `berkeley-hills-loop.gpx`: from College Ave in Rockridge
 (Oakland) up Claremont Ave and Tunnel Rd to Skyline Blvd, north along Grizzly Peak Blvd, down

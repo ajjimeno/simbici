@@ -195,12 +195,14 @@ your virtual gear; the *easier / harder* buttons change its effort. How it rides
    file from Strava, Komoot, RideWithGPS, Garmin Connect, or any route planner.
    [`simbici/samples/`](simbici/samples) has Victorian climbs (Falls Creek, from Mount Beauty
    and the Back of Falls, Mt Hotham from Harrietville and from Omeo, Mt Buffalo, Mt Donna
-   Buang, Mt Baw Baw, Mt Buller, Lake Mountain, Mt Macedon), both sides of the Desierto de las
-   Palmas and the Vilafamés and Onda loops (Castellón), five California Alps passes around
+   Buang, Mt Baw Baw, Mt Buller, Lake Mountain, Mt Macedon), Melbourne's Beach Road, both sides
+   of the Desierto de las Palmas, the Vilafamés and Onda loops and the seaside Vía Verde del Mar
+   (Castellón), five California Alps passes around
    Markleeville (Monitor ×2, Ebbetts ×2, Carson), nine San Francisco Bay Area climbs (Mt
    Diablo ×2, Mt Hamilton, Mt Tamalpais, Old La Honda, Kings Mountain, Tunitas Creek,
    Montebello, Mt Umunhum) and flatter endurance rides (Half Moon Bay – Pescadero, Calaveras
-   Rd, the Berkeley Hills loop):
+   Rd, the Berkeley Hills loop). For an easy, flat ride: Beach Road or the Vía Verde del Mar,
+   with *Out and back*:
    `simbici route add simbici/samples/*.gpx` adds them from the command line.
 4. Optionally pick a **workout**, then press **Ride**. Start pedalling and the ride starts by itself.
 
