@@ -102,7 +102,7 @@ per hour. Each request is limited to 8 MiB and 43,200 samples.
 2. In Rider settings, enable *Sync achievements, goals and training history* and confirm.
    Only enable this in a data folder whose entire history belongs to you. The first
    progress sync binds that folder to the service URL and rider ID. Signing out does
-   not release the binding. Use separate SIMBICI_HOME folders on shared computers.
+   not release the binding. On a shared computer, add a [local rider for each person](../README.md#several-riders-on-one-computer).
    This guard applies to progress sync. Anyone with access to that folder can still
    open local files and manually upload individual rides.
 3. Open *Achievements & training* from your private account dashboard. Use *Sync now*

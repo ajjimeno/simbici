@@ -39,7 +39,8 @@ It's a small, portable **Python core with a CLI** (Bluetooth, physics, routes, r
 - [Install & first ride](#install--first-ride):
   [Windows](#windows-10--11) · [macOS](#macos-intel-or-apple-silicon) · [Linux](#linux) ·
   [Try it without hardware](#try-it-without-hardware) · [First ride](#first-ride) ·
-  [Ride keys](#ride-keys) · [While you ride](#while-you-ride)
+  [Ride keys](#ride-keys) · [While you ride](#while-you-ride) ·
+  [Several riders on one computer](#several-riders-on-one-computer)
 - [Hardware](#hardware):
   [Requirements](#hardware-requirements) · [Trainers and sensors](#trainers-and-sensors) ·
   [ANT+](#ant) · [Zwift hardware and virtual gears](#zwift-hardware-and-virtual-gears) ·
@@ -80,7 +81,11 @@ It's a small, portable **Python core with a CLI** (Bluetooth, physics, routes, r
   RideWithGPS link, or pick one of 43 famous climbs. See [Route builder](#route-builder-links-and-famous-climbs).
 - **Smart trainer control (FTMS)**: the real gradient, a difficulty slider and 24 virtual gears,
   or ERG that eases off when your cadence drops. See [Trainers and sensors](#trainers-and-sensors).
-- **Heart rate, power meters, ANT+ and handlebar controllers.** See [Hardware](#hardware).
+- **Heart rate, power meters and ANT+.** See [Hardware](#hardware).
+- **The whole app from the handlebar**: menus, the ride screen and saving the ride with a Zwift Ride
+  or Zwift Play, no keyboard needed. See [Handlebar controllers](#handlebar-controllers-zwift-ride--play--click).
+- **Several riders on one computer**: *Who's riding?* asks at the start and switches any time. See
+  [Several riders](#several-riders-on-one-computer).
 - **Workouts**: 27 built-in sessions, a workout editor, and `.zwo`, `.erg`, `.mrc` and FIT
   imports. See [Workouts](#workouts).
 - **Track mode**: a 250 m velodrome, a fixed gear, timed events, derny pacing and bunch races. See
@@ -211,6 +216,9 @@ nothing is lost if the computer crashes.
 
 ### Ride keys
 
+A Zwift Ride or Zwift Play does all of these except `L` from the handlebar: see
+[Handlebar controllers](#handlebar-controllers-zwift-ride--play--click).
+
 | Key | Action |
 | --- | --- |
 | `Space` | start / pause |
@@ -244,6 +252,34 @@ nothing is lost if the computer crashes.
 
 All of them are set in the **Rider** tab; the details are in
 [docs/riding.md](docs/riding.md#while-you-ride).
+
+### Several riders on one computer
+
+Press the button with your jersey, at the top of the menu, to open **Who's riding?**: pick a
+rider, or type a name and press **Add**. simbici restarts as that rider in a few seconds and
+connects your devices. Finish your ride first. Once there are two riders, simbici asks who is
+riding each time it starts. The handlebar buttons work here too (typing a new name needs a keyboard).
+
+To start as one rider without being asked, run `simbici serve --rider alex`. The older
+`python -m simbici.riders` still works and asks in the terminal.
+
+- **Me** (`default` on the command line; your name once you set one) is your original data.
+  If you used simbici before it had riders, you are that rider: your data stays where it is, and
+  nothing asks who is riding until you add somebody. The other commands (`simbici activities`,
+  `simbici ride`...) are for this rider.
+- Named riders have separate settings, account connections, upload queues, rides, training
+  history, goals and achievements under `riders/rider-NAME`. Connect each account separately.
+  New riders inherit the default trainer, power meter, cadence sensor and controllers.
+  Pair personal heart rate monitors separately.
+- Named riders and the default rider share imported routes. Deleting a route affects everyone.
+  Back up and restore the shared library from the default rider.
+  Downloaded terrain and imagery are kept per rider, so a route is downloaded again the first time
+  each rider rides it.
+- **Guest** uses a separate temporary library and cannot connect an online account or Strava or restore a backup. Its folder
+  is removed on normal shutdown. Files exported separately remain.
+
+This picker helps prevent accidental mix-ups. Anyone with access to the same computer login
+can select another rider or read their files. Use separate operating system logins for privacy.
 
 ## Hardware
 
@@ -709,32 +745,6 @@ that forgives one missed week a month, and 52 achievements, some of which unlock
 *Your look*. Untick *Goals & achievements* in the Rider tab to turn it off. See
 [docs/training.md](docs/training.md#goals--achievements).
 
-
-### Several riders on one computer
-
-Press the button with your jersey, at the top of the menu, to open **Who's riding?**: pick a
-rider, or type a name and press **Add**. simbici restarts as that rider in a few seconds and
-connects your devices. Finish your ride first. Once there are two riders, simbici asks who is
-riding each time it starts. The handlebar buttons work here too (typing a new name needs a keyboard).
-
-To start as one rider without being asked, run `simbici serve --rider alex`. The older
-`python -m simbici.riders` still works and asks in the terminal.
-
-- **Me** (`default` on the command line; your name once you set one) is your original data.
-  If you used simbici before it had riders, you are that rider: your data stays where it is, and
-  nothing asks who is riding until you add somebody.
-- Named riders have separate settings, account connections, upload queues, rides, training
-  history, goals and achievements under `riders/rider-NAME`. Connect each account separately.
-  New riders inherit the default trainer, power meter, cadence sensor and controllers.
-  Pair personal heart rate monitors separately.
-- Named riders and the default rider share imported routes. Deleting a route affects everyone.
-  Back up and restore the shared library from the default rider.
-- **Guest** uses a separate temporary library and cannot connect an online account or Strava or restore a backup. Its folder
-  is removed on normal shutdown. Files exported separately remain.
-
-This picker helps prevent accidental mix-ups. Anyone with access to the same computer login
-can select another rider or read their files. Use separate operating system logins for privacy.
-
 ## Your data
 
 **Ride history**: power, target, HR, cadence, speed and elevation every second. Per-interval
@@ -785,7 +795,8 @@ Everything lives in `~/.simbici` (`%USERPROFILE%\.simbici` on Windows). Set the
 | Path | What |
 | --- | --- |
 | `settings.json` | rider, trainer, devices, street-view and map-tile settings, API keys (readable by you only) |
-| `routes/` | imported routes |
+| `routes/` | imported routes, shared by every local rider |
+| `riders/rider-NAME/` | [another rider on this computer](#several-riders-on-one-computer): the same files as here, except the routes |
 | `workouts/` | your workouts: imported or made in the editor (`.zwo` plus the parsed `.json`) |
 | `activities/` | each ride as `.json` (every second + intervals) and `.tcx` |
 | `cache/tiles/` | elevation and imagery cache: a route ridden once works offline |
@@ -810,6 +821,8 @@ other web sites out is in [docs/security.md](docs/security.md).
 ```text
 simbici                          start the app (same as `simbici serve`)
 simbici serve [--sim] [--port N] [--host 0.0.0.0] [--no-browser]
+simbici serve --lan              let a tablet or phone on your network open it (asks for a PIN)
+simbici serve --rider NAME       start as this local rider, without being asked who is riding
 simbici scan                     list nearby trainers / power meters / HR straps / controllers
 simbici pair trainer ADDRESS     remember a device (roles: trainer, hr, power, controls, controls2)
 simbici controller [ADDRESS]     test a Zwift Ride / Play / Click: print every button message
