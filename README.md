@@ -676,7 +676,7 @@ Every step, the two-step login, the security page and your account data are in
 
 Training works offline. Optional [progress sync](docs/accounts.md#sync-training-progress) shares
 ride summaries, goals, awards and FTP history with your private account.
-Use the [local rider launcher](#local-rider-launcher) or a separate SIMBICI_HOME per rider. You can erase online progress from your account dashboard.
+Add a [local rider for each person](#several-riders-on-one-computer) or a separate SIMBICI_HOME per rider. You can erase online progress from your account dashboard.
 How FTP is estimated, how plans adapt and every achievement's rule
 are in [docs/training.md](docs/training.md).
 
@@ -710,22 +710,26 @@ that forgives one missed week a month, and 52 achievements, some of which unlock
 [docs/training.md](docs/training.md#goals--achievements).
 
 
-### Local rider launcher
+### Several riders on one computer
 
-On a shared computer, run `python -m simbici.riders` in the installed Python environment.
-Choose an existing rider or type a new name (1–32 letters or digits, with optional hyphens
-and underscores). Names ignore case. To skip the prompt, run `python -m simbici.riders alex`.
-Add `--sim` for simulated devices. Stop the server with Ctrl+C and close its tabs before
-starting another rider.
+Press the button with your jersey, at the top of the menu, to open **Who's riding?**: pick a
+rider, or type a name and press **Add**. simbici restarts as that rider in a few seconds and
+connects your devices. Finish your ride first. Once there are two riders, simbici asks who is
+riding each time it starts. The handlebar buttons work here too (typing a new name needs a keyboard).
 
-- `default` opens your original data, just like `simbici serve`.
+To start as one rider without being asked, run `simbici serve --rider alex`. The older
+`python -m simbici.riders` still works and asks in the terminal.
+
+- **Me** (`default` on the command line; your name once you set one) is your original data.
+  If you used simbici before it had riders, you are that rider: your data stays where it is, and
+  nothing asks who is riding until you add somebody.
 - Named riders have separate settings, account connections, upload queues, rides, training
   history, goals and achievements under `riders/rider-NAME`. Connect each account separately.
   New riders inherit the default trainer, power meter, cadence sensor and controllers.
   Pair personal heart rate monitors separately.
 - Named riders and the default rider share imported routes. Deleting a route affects everyone.
   Back up and restore the shared library from the default rider.
-- `guest` uses a separate temporary library and cannot connect an online account or Strava or restore a backup. Its folder
+- **Guest** uses a separate temporary library and cannot connect an online account or Strava or restore a backup. Its folder
   is removed on normal shutdown. Files exported separately remain.
 
 This picker helps prevent accidental mix-ups. Anyone with access to the same computer login

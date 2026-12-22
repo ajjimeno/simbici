@@ -11,4 +11,6 @@ description = "Fake credentials used by the tests"
 regexTarget = "secret"
 regexes = [
   '''^ik-secret-0123456789$''',
+  # the example Sec-WebSocket-Key of RFC 6455 ("the sample nonce"), in tests/test_local_riders.py
+  '''^dGhlIHNhbXBsZSBub25jZQ==$''',
 ]

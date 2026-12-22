@@ -131,7 +131,7 @@ export function initHandlebar({ app, send, online, t, openModal, closers }) {
         || list.find(el => tab?.contains(el)) || list[0];
     }
     // a dialog: where it put the focus, else its way out (never Delete by accident)
-    return list.find(el => el === document.activeElement) || list.find(el => el.matches(closers)) || list[0];
+    return list.find(el => el === document.activeElement) || list.find(el => el.matches('.card.selected')) || list.find(el => el.matches(closers)) || list[0];
   }
 
   function highlight(el, scroll = true) {
