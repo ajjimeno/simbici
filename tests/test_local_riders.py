@@ -382,5 +382,11 @@ def test_riders_share_the_map_data_but_a_guest_leaves_none(tmp_path, monkeypatch
         with riders.selected(name):
             assert config.cache_dir() == shared
             assert config.workouts_dir().parent == config.home() != tmp_path
+            assert config.own_cache_dir().parent == config.home()         # road routing: where they clicked
+            s = config.Settings.load()
+            s.tile_sources["imagery"]["url"] = "https://tiles.example.org/{z}/{x}/{y}"
+            s.save()
+        with riders.selected(name):                                       # other pictures: not mixed
+            assert config.cache_dir().parent == config.home()
     with riders.selected("guest"):
         assert config.cache_dir().parent == config.home() != tmp_path

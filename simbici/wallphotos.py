@@ -35,6 +35,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Optional
 
+from .config import write_private
 from . import mapillary
 
 log = logging.getLogger("simbici.wallphotos")
@@ -364,7 +365,7 @@ def compute(route: dict, scenery: dict, token: str, cache_dir: Path) -> dict:
             colours[str(blds[i]["id"])] = c
     p = cache_path(cache_dir, route["id"])
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps({"version": VERSION, "colours": colours}, separators=(",", ":")), encoding="utf-8")
+    write_private(p, json.dumps({"version": VERSION, "colours": colours}, separators=(",", ":")))      # whole or not at all: riders share it
     log.info("wall colours for %s: %d buildings from %d photos", route.get("name", route["id"]), len(colours), len(photos))
     return colours
 

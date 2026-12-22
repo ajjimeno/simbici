@@ -11,6 +11,7 @@ import io
 import json
 import logging
 import math
+import os
 import threading
 import time
 import urllib.request
@@ -163,9 +164,12 @@ class TileCache:
             if not data:
                 return None
             p.parent.mkdir(parents=True, exist_ok=True)
-            tmp = p.with_suffix(".part")
+            tmp = p.with_suffix(f".{os.getpid()}.part")      # (another simbici may fetch the same tile)
             tmp.write_bytes(data)
-            tmp.replace(p)
+            try:
+                tmp.replace(p)
+            except OSError:              # Windows: the other one has it open, so it is there
+                tmp.unlink(missing_ok=True)
             return data
 
 

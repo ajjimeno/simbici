@@ -29,6 +29,8 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Callable, Optional
 
+from .config import write_private
+
 log = logging.getLogger("simbici.overture")
 
 STAC = "https://stac.overturemaps.org/catalog.json"
@@ -378,7 +380,7 @@ def heights(rid: str, points, radius_m: float, keep, cache_dir: Path) -> Optiona
         _failed[rid] = time.time()
         return None
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(json.dumps(data, separators=(",", ":")), encoding="utf-8")
+    write_private(p, json.dumps(data, separators=(",", ":")))      # whole or not at all: riders share it
     log.info("Overture heights for route %s: %d tiles, %d OpenStreetMap buildings, %d others, %.1f s",
              rid, data["tiles"], len(data["osm"]), len(data["polys"]), time.time() - t0)
     return data

@@ -273,7 +273,8 @@ To start as one rider without being asked, run `simbici serve --rider alex`. The
   Pair personal heart rate monitors separately.
 - Named riders and the default rider share imported routes. Deleting a route affects everyone.
   Back up and restore the shared library from the default rider.
-  Downloaded terrain and imagery are shared too: a route one rider rode is ready for the others.
+  Downloaded terrain and imagery are shared too: a route one rider rode is ready for the
+  others. (Riders with other `tile_sources` than yours in `settings.json` keep their own.)
 - **Guest** uses a separate temporary library and cannot connect an online account or Strava or restore a backup. Its folder
   is removed on normal shutdown. Files exported separately remain.
 

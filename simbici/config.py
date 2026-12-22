@@ -80,6 +80,7 @@ def _same(a: Path, b: Path) -> bool:
 rider_home: Path | None = None
 rider_name = ""     # "" for the default rider
 shared_routes: Path | None = None
+shared_cache: Path | None = None     # the default rider's map data, when this rider uses the same sources
 guest = False
 
 
@@ -155,9 +156,17 @@ def workouts_dir() -> Path:
 
 
 def cache_dir() -> Path:
-    """Downloaded map data (terrain, imagery, buildings, road routing): the same for everybody,
-    so local riders share it like the routes. A guest's goes with the guest."""
-    p = (shared_routes.parent if shared_routes is not None else home()) / "cache"
+    """Downloaded public map data (terrain, imagery, buildings of the shared routes): local
+    riders share it (riders.selected). A guest's goes with the guest."""
+    p = shared_cache or home() / "cache"
+    p.mkdir(exist_ok=True)
+    return p
+
+
+def own_cache_dir() -> Path:
+    """Like cache_dir, for what says where this rider has been looking (road routing answers
+    hold the points clicked in the route builder): never shared."""
+    p = home() / "cache"
     p.mkdir(exist_ok=True)
     return p
 

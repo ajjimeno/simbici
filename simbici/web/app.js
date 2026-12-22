@@ -1775,6 +1775,7 @@ function toggleSound() {
 }
 $('#btn-sound').onclick = toggleSound;
 function swapSide() {
+  if ($('#hud').classList.contains('track')) return;     // the velodrome has its own lanes
   world.lane = -world.lane;
   toast(t(world.lane > 0 ? 'hud.side_left' : 'hud.side_right'), 1200);
 }
