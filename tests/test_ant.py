@@ -339,6 +339,8 @@ def test_fec_control_pages_sent():
         await until(lambda: fake.sent, what="user config")
         assert A.decode_fec_control(fake.sent[0][1])["user_kg"] == pytest.approx(80.0)
 
+        # (a request while the last one is still being sent is dropped: the trainer asks again)
+        await until(lambda: tr._setup_task.done(), what="the send to finish")
         fake.sent.clear()                             # the trainer asks for user configuration
         tr._config_at = -1e9
         fake.broadcast(17, 1234, page(0x19, 2, 90, 0, 0, 250, 0x40, 0x30))
