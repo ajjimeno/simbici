@@ -2088,7 +2088,9 @@
       "decoupling": "deriva Pw:FC {pct}%"
     },
     "not_saved": "Sin guardar",
-    "not_saved_title": "Salida de prueba: no se guardará"
+    "not_saved_title": "Salida de prueba: no se guardará",
+    "side_left": "Ruedas por la izquierda",
+    "side_right": "Ruedas por la derecha"
   },
   "ride_devices": {
     "button": "Dispositivos",
@@ -2138,7 +2140,9 @@
       "end": "Terminar",
       "keep": "Seguir rodando",
       "discard_confirm": "¿Descartar esta salida? No se podrá recuperar."
-    }
+    },
+    "side": "Lado",
+    "side_title": "Rodar por el otro lado de la carretera"
   },
   "summary": {
     "race_complete": "Carrera terminada",

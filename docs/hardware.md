@@ -122,7 +122,7 @@ On a list or a number, **A** opens it (the ring turns white and dashed), the d-p
 the keyboard, the first press of the d-pad or **A** only shows where the ring is.
 
 What still needs a keyboard, mouse or touch screen: typing text (names, codes, passwords),
-choosing a file to import, drawing a route on the map, and swapping the road side (`L`). A browser may also keep the ride
+choosing a file to import, and drawing a route on the map. A browser may also keep the ride
 sounds off until the page has had one click or key press.
 
 With simbici open on several screens, the buttons work the one you last touched, and during a ride

@@ -1774,6 +1774,11 @@ function toggleSound() {
   toast(on ? t('hud.sound_on') : t('hud.sound_off'), 1200);
 }
 $('#btn-sound').onclick = toggleSound;
+function swapSide() {
+  world.lane = -world.lane;
+  toast(t(world.lane > 0 ? 'hud.side_left' : 'hud.side_right'), 1200);
+}
+$('#btn-side').onclick = swapSide;
 function toggleErg() {
   const s = app.last; if (!s) return;
   const ergOn = s.workout ? s.workout.erg : s.mode === 'erg';
@@ -1834,7 +1839,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === '[') send({ cmd: 'intensity', delta: -0.05 });
   else if (k === ']') send({ cmd: 'intensity', delta: 0.05 });
   else if (k === 's') send({ cmd: 'skip' });
-  else if (k === 'l') world.lane = -world.lane;
+  else if (k === 'l') swapSide();
   else if (k === 'v') toggleStreet();
   else if (k === 'f') $('#street').classList.toggle('big');
   else if (k === 'm') toggleSound();

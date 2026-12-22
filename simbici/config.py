@@ -155,7 +155,9 @@ def workouts_dir() -> Path:
 
 
 def cache_dir() -> Path:
-    p = home() / "cache"
+    """Downloaded map data (terrain, imagery, buildings, road routing): the same for everybody,
+    so local riders share it like the routes. A guest's goes with the guest."""
+    p = (shared_routes.parent if shared_routes is not None else home()) / "cache"
     p.mkdir(exist_ok=True)
     return p
 

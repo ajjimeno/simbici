@@ -2088,7 +2088,9 @@
       "decoupling": "Pw:HR drift {pct}%"
     },
     "not_saved": "Not saved",
-    "not_saved_title": "Test ride: it won't be saved"
+    "not_saved_title": "Test ride: it won't be saved",
+    "side_left": "Riding on the left",
+    "side_right": "Riding on the right"
   },
   "ride_devices": {
     "button": "Devices",
@@ -2138,7 +2140,9 @@
       "end": "End",
       "keep": "Keep riding",
       "discard_confirm": "Discard this ride? It can't be recovered."
-    }
+    },
+    "side": "Side",
+    "side_title": "Ride on the other side of the road"
   },
   "summary": {
     "race_complete": "Race complete",

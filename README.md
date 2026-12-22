@@ -216,7 +216,7 @@ nothing is lost if the computer crashes.
 
 ### Ride keys
 
-A Zwift Ride or Zwift Play does all of these except `L` from the handlebar: see
+A Zwift Ride or Zwift Play does all of these from the handlebar: see
 [Handlebar controllers](#handlebar-controllers-zwift-ride--play--click).
 
 | Key | Action |
@@ -273,8 +273,7 @@ To start as one rider without being asked, run `simbici serve --rider alex`. The
   Pair personal heart rate monitors separately.
 - Named riders and the default rider share imported routes. Deleting a route affects everyone.
   Back up and restore the shared library from the default rider.
-  Downloaded terrain and imagery are kept per rider, so a route is downloaded again the first time
-  each rider rides it.
+  Downloaded terrain and imagery are shared too: a route one rider rode is ready for the others.
 - **Guest** uses a separate temporary library and cannot connect an online account or Strava or restore a backup. Its folder
   is removed on normal shutdown. Files exported separately remain.
 
@@ -796,7 +795,7 @@ Everything lives in `~/.simbici` (`%USERPROFILE%\.simbici` on Windows). Set the
 | --- | --- |
 | `settings.json` | rider, trainer, devices, street-view and map-tile settings, API keys (readable by you only) |
 | `routes/` | imported routes, shared by every local rider |
-| `riders/rider-NAME/` | [another rider on this computer](#several-riders-on-one-computer): the same files as here, except the routes |
+| `riders/rider-NAME/` | [another rider on this computer](#several-riders-on-one-computer): the same files as here, except the routes and `cache/` |
 | `workouts/` | your workouts: imported or made in the editor (`.zwo` plus the parsed `.json`) |
 | `activities/` | each ride as `.json` (every second + intervals) and `.tcx` |
 | `cache/tiles/` | elevation and imagery cache: a route ridden once works offline |
