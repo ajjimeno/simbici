@@ -37,7 +37,7 @@ STAC = "https://stac.overturemaps.org/catalog.json"
 # used when the release catalogue can't be read
 FALLBACK_URL = "https://tiles.overturemaps.org/2026-11-18.0/buildings.pmtiles"
 USER_AGENT = "simbici/0.1 (source-available indoor cycling; building heights)"
-VERSION = 1                 # of the cached file
+VERSION = 2                 # of the cached file (2: footprints without a height kept too)
 ZOOM = 14                   # the archive's most detailed tiles (~2.4 km at the equator)
 MAX_TILES = 80              # a very long route: the rest go without
 RETRY_FAILED_S = 600
@@ -248,8 +248,10 @@ _OSM_WAY = re.compile(r'"record_id"\s*:\s*"w([0-9]+)@')
 
 
 def buildings_in_tile(data: bytes, z: int, x: int, y: int) -> list[dict]:
-    """Buildings with a height or a floor count: {"osm": way id or None, "h", "f", "ring"}.
-    The ring ([lat, lon] pairs) is given only for buildings not from OpenStreetMap."""
+    """Buildings from other sources than OpenStreetMap (national cadastres, footprints traced
+    from imagery by Microsoft and Google), with their height or floor count when known, and
+    OpenStreetMap's with one: {"osm": way id or None, "h", "f", "ring"}. The ring ([lat, lon]
+    pairs) is given only for buildings not from OpenStreetMap."""
     out = []
     for f, layer in _fields(data):
         if f != 3:
@@ -284,10 +286,13 @@ def buildings_in_tile(data: bytes, z: int, x: int, y: int) -> list[dict]:
             h, fl = tags.get("height"), tags.get("num_floors")
             h = float(h) if isinstance(h, (int, float)) and 1.5 <= h <= 600 else None
             fl = int(fl) if isinstance(fl, (int, float)) and 1 <= fl <= 200 else None
-            if (h is None and fl is None) or tags.get("is_underground") is True or gtype != 3:
+            if tags.get("is_underground") is True or gtype != 3:
                 continue
             b = {"h": round(h, 1) if h else None, "f": fl, "osm": None}
-            m = _OSM_WAY.search(str(tags.get("sources", ""))) if tags.get("@geometry_source") == "OpenStreetMap" else None
+            from_osm = tags.get("@geometry_source") == "OpenStreetMap"
+            if from_osm and h is None and fl is None:
+                continue                  # OpenStreetMap's own, nothing to add
+            m = _OSM_WAY.search(str(tags.get("sources", ""))) if from_osm else None
             if m:
                 b["osm"] = int(m.group(1))
             else:
@@ -299,6 +304,8 @@ def buildings_in_tile(data: bytes, z: int, x: int, y: int) -> list[dict]:
                 if len(ring) < 3:
                     continue
                 b["ring"] = ring
+                if from_osm:
+                    b["o"] = 1            # OpenStreetMap's (way not said): its height only, never a new building
             out.append(b)
     return out
 
@@ -328,7 +335,8 @@ def tiles_for(points: list[tuple[float, float]], radius_m: float) -> list[tuple[
 # ------------------------------------------------------------- download --
 def download(points: list[tuple[float, float]], radius_m: float, keep: Callable[[float, float], bool],
              url: Optional[str] = None, fetch: Optional[Callable] = None) -> dict:
-    """Heights for the buildings near the points: {"osm": {way id: [h, floors]}, "polys": [[h, floors, ring]]}.
+    """Heights for the buildings near the points: {"osm": {way id: [h, floors]}, "polys": [[h,
+    floors, ring, from OpenStreetMap]]} (h and floors None when not known).
     keep(lat, lon) says whether a non-OpenStreetMap building is near enough to matter."""
     arc = Archive(url or latest_url(), fetch)
     tiles = tiles_for(points, radius_m)[:MAX_TILES]
@@ -350,7 +358,7 @@ def download(points: list[tuple[float, float]], radius_m: float, keep: Callable[
                 la = sum(p[0] for p in ring) / len(ring)
                 lo = sum(p[1] for p in ring) / len(ring)
                 if keep(la, lo):
-                    polys.append([b["h"], b["f"], ring])
+                    polys.append([b["h"], b["f"], ring, 1 if b.get("o") else 0])
     return {"version": VERSION, "source": arc.url, "tiles": len(tiles), "osm": osm_ids, "polys": polys}
 
 

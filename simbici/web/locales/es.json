@@ -137,7 +137,7 @@
       "auto_upload_strava": "Subir todas las salidas a Strava",
       "auto_upload_intervals": "Subir todas las salidas a intervals.icu",
       "scenery_from_osm": "Edificios, quitamiedos, puentes y anchos de carretera (OpenStreetMap)",
-      "building_heights_overture": "Completar las alturas de edificios que faltan con Overture Maps",
+      "building_heights_overture": "Edificios y alturas que faltan en OpenStreetMap, de Overture Maps",
       "water_from_overture": "Mar, lagos, ríos y playas (Overture Maps)",
       "furniture_from_mapillary": "Añadir farolas, postes y señales vistos en fotos de Mapillary (necesita el token de Mapillary)",
       "walls_from_mapillary": "Colorear las fachadas como se ven en las fotos de Mapillary (necesita el token de Mapillary)",
