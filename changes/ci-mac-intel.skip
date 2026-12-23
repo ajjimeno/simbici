@@ -1,0 +1,1 @@
+CI only: both macOS test jobs run on Intel Macs, which GitHub has capacity for
