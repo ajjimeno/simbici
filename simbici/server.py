@@ -538,7 +538,7 @@ class App:
         async with lock:      # one download per route, however many pages ask
             data = await asyncio.to_thread(osm.fetch, route, config.cache_dir(), DemSampler(self.tiles))
             if data and self.settings.building_heights_overture:
-                data = await asyncio.to_thread(osm.with_heights, route, data, config.cache_dir())
+                data = await asyncio.to_thread(osm.with_heights, route, data, config.cache_dir(), DemSampler(self.tiles))
             if data and self.settings.furniture_from_mapillary and self.settings.mapillary_token:
                 data = await asyncio.to_thread(mapillary.with_furniture, route, data,
                                                self.settings.mapillary_token, config.cache_dir())

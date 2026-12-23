@@ -120,7 +120,7 @@ def test_parts_replace_their_outline_and_towers():
         way(30, square(400, 20, 20), building="church"),                        # on its own
     ]}
     s = osm.build(route(), raw, lambda la, lo: [30.0 + i * 0.01 for i in range(len(la))])
-    ids = {b["id"]: b for b in s["buildings"]}
+    ids = {b["id"]: b for b in s["buildings"] if "id" in b}
     assert 10 not in ids and ids[11]["pt"] == 1 and ids[12]["k"] == "tower" and ids[12]["r"] == "pyramidal"
     assert ids[11]["g"] == ids[12]["g"]                       # parts stand on their building's ground
     assert ids[20]["tw"] == "no" and "tw" not in ids[30]
@@ -224,14 +224,16 @@ def test_pmtiles_ids_and_reading():
                   "sources": '[{"record_id":"w77@3","dataset":"OpenStreetMap"}]'}, [at(0, 0), at(0, 5), at(5, 5), at(0, 0)]),
                 ({"num_floors": 4, "@geometry_source": "Instituto Geográfico Nacional (España)"},
                  [at(50, 20), at(50, 40), at(70, 40), at(70, 20), at(50, 20)]),
-                ({"@geometry_source": "OpenStreetMap", "sources": "[]"}, [at(0, 0), at(0, 5), at(5, 5), at(0, 0)])],
+                ({"@geometry_source": "OpenStreetMap", "sources": "[]"}, [at(0, 0), at(0, 5), at(5, 5), at(0, 0)]),
+                ({"@geometry_source": "Microsoft ML Buildings"}, [at(80, 0), at(80, 9), at(88, 9), at(88, 0), at(80, 0)])],
                overture.ZOOM, x, y)
     blob = _pmtiles({(overture.ZOOM, x, y): mvt})
     arc = overture.Archive("mem://a", lambda url, o, n: blob[o:o + n])
     got = overture.buildings_in_tile(arc.tile(overture.ZOOM, x, y), overture.ZOOM, x, y)
-    assert len(got) == 2                                   # the one without a height is left out
+    assert len(got) == 3                     # OpenStreetMap's own without a height is left out
     assert got[0]["osm"] == 77 and got[0]["h"] == 21.5 and "ring" not in got[0]
     assert got[1]["osm"] is None and got[1]["f"] == 4 and abs(got[1]["ring"][0][0] - at(50)[0]) < 1e-5
+    assert got[2]["h"] is None and got[2]["f"] is None and len(got[2]["ring"]) >= 4   # a traced footprint
     assert arc.tile(overture.ZOOM, x + 5, y) is None
 
 
@@ -247,6 +249,14 @@ def test_heights_filled_from_overture(tmp_path, monkeypatch):
          [at(198, 18), at(198, 34), at(214, 34), at(214, 18), at(198, 18)]),
         ({"height": 50.0, "@geometry_source": "OpenStreetMap", "sources": '[{"record_id":"w103@1"}]'},
          [at(300, 20), at(300, 30), at(310, 30), at(300, 20)]),
+        # not in OpenStreetMap: a house traced from imagery (added), one with its floors (added),
+        # one too far from the road, one overlapping a mapped building, one around a mapped one
+        ({"@geometry_source": "Microsoft ML Buildings"}, [at(150, 30), at(150, 42), at(160, 42), at(160, 30), at(150, 30)]),
+        ({"num_floors": 3, "@geometry_source": "Instituto Geográfico Nacional (España)"},
+         [at(250, -40), at(250, -25), at(262, -25), at(262, -40), at(250, -40)]),
+        ({"@geometry_source": "Microsoft ML Buildings"}, [at(150, 400), at(150, 410), at(160, 410), at(160, 400), at(150, 400)]),
+        ({"@geometry_source": "Microsoft ML Buildings"}, [at(405, 25), at(405, 40), at(415, 40), at(415, 25), at(405, 25)]),
+        ({"@geometry_source": "Microsoft ML Buildings"}, [at(395, 15), at(395, 35), at(415, 35), at(415, 15), at(395, 15)]),
     ], overture.ZOOM, x, y)
     blob = _pmtiles(tiles)
     calls = []
@@ -263,14 +273,19 @@ def test_heights_filled_from_overture(tmp_path, monkeypatch):
                         way(104, square(400, 20), building="house")]}              # nothing known
     s = osm.build(route(), raw, None)
     s = osm.with_heights(route(), s, tmp_path)
-    ids = {b["id"]: b for b in s["buildings"]}
+    ids = {b["id"]: b for b in s["buildings"] if "id" in b}
     assert ids[101]["h"] == 18.0 and ids[101]["ho"] == 1
     assert ids[102]["h"] == 18.6 and ids[102]["lv"] == 6 and ids[102]["ho"] == 1
     assert ids[103]["h"] == 7.0 and "ho" not in ids[103]
     assert ids[104]["h"] == 5.5 and "ho" not in ids[104]
     assert s["overture"] == 2
+    added = [b for b in s["buildings"] if b.get("ov")]
+    assert s["overture_added"] == 2 and len(added) == 2 and all("id" not in b for b in added)
+    by_lat = sorted(added, key=lambda b: b["p"][0][0])
+    assert by_lat[0]["h"] == 5.5 and by_lat[0]["k"] == "yes"            # the usual guess
+    assert by_lat[1]["lv"] == 3 and by_lat[1]["h"] > 8                   # its floors
     cached = json.loads(overture.cache_path(tmp_path, "bld001").read_text(encoding="utf-8"))
-    assert cached["osm"]["101"] == [18.0, None] and len(cached["polys"]) == 1
+    assert cached["osm"]["101"] == [18.0, None] and len(cached["polys"]) == 5
     n = len(calls)
     osm.with_heights(route(), osm.build(route(), raw, None), tmp_path)
     assert len(calls) == n                                # from the cache
@@ -282,7 +297,8 @@ def test_heights_filled_from_overture(tmp_path, monkeypatch):
     monkeypatch.setattr(overture, "_range", down)
     r2 = {**route(), "id": "bld002"}
     s2 = osm.with_heights(r2, osm.build(r2, raw, None), tmp_path)
-    assert {b["id"]: b["h"] for b in s2["buildings"]}[101] == 5.5 and "overture" not in s2
+    assert {b["id"]: b["h"] for b in s2["buildings"] if "id" in b}[101] == 5.5 and "overture" not in s2
+    assert not any(b.get("ov") for b in s2["buildings"])
     n = len(calls)
     osm.with_heights(r2, osm.build(r2, raw, None), tmp_path)
     assert len(calls) == n

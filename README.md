@@ -862,11 +862,12 @@ The servers, with all their options, are described in [docs/race-server.md](docs
 - Buildings, road widths, bridges, guardrails and road surfaces: © OpenStreetMap contributors
   (ODbL), downloaded once per route from a public [Overpass API](https://wiki.openstreetmap.org/wiki/Overpass_API)
   server and cached. Turn it off under Rider (*Buildings, guardrails, bridges and road widths*).
-- Building heights OpenStreetMap doesn't have: © [Overture Maps Foundation](https://overturemaps.org)
-  (CDLA Permissive 2.0 / ODbL; Microsoft and Esri building heights, national cadastres), read once
-  per route from Overture's public buildings PMTiles archive (only the few tiles under the route)
-  and cached. Turn it off under Rider (*Fill missing building heights from Overture Maps*);
-  offline, buildings keep their mapped or typical heights.
+- Buildings and building heights OpenStreetMap doesn't have: © [Overture Maps Foundation](https://overturemaps.org)
+  (CDLA Permissive 2.0 / ODbL; national cadastres such as Spain's, footprints traced from imagery
+  by Microsoft and Google, Microsoft and Esri building heights), read once per route from
+  Overture's public buildings PMTiles archive (only the few tiles under the route) and cached.
+  Turn it off under Rider (*Buildings and heights that OpenStreetMap lacks, from Overture Maps*);
+  offline, the route shows OpenStreetMap's buildings with their mapped or typical heights.
 - Route areas (country and region): © OpenStreetMap contributors, from
   [Nominatim](https://nominatim.org/), asked once per route when it is imported. Only the
   route's start, rounded to about a kilometre, is sent. Routes imported offline are listed

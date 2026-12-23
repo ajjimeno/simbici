@@ -473,7 +473,7 @@ def apply_heights(scenery: dict, ov: Optional[dict]) -> int:
     lat0, lon0 = blds[0]["p"][0]
     f = Frame(lat0, lon0)
     polys = ov.get("polys") or []
-    grid = _PolyGrid([[f.xy(a, o) for a, o in ring] for _, _, ring in polys]) if polys else None
+    grid = _PolyGrid([[f.xy(a, o) for a, o in p[2]] for p in polys]) if polys else None
     ids = ov.get("osm") or {}
     n = 0
     for b in todo:
@@ -1086,10 +1086,78 @@ def fetch(route: dict, cache_dir: Path, dem: Optional[Callable] = None,
     return data
 
 
-def with_heights(route: dict, data: Optional[dict], cache_dir: Path) -> Optional[dict]:
-    """The scenery with the building heights OpenStreetMap lacks filled from Overture Maps
-    (overture.py; cached per route). Offline, or when Overture can't be read, the scenery as it is."""
-    if not data or not any(not b.get("hq") for b in data.get("buildings", ())):
+OVERTURE_KIND = "yes"        # a footprint from elsewhere: a building of no particular kind
+
+
+def add_buildings(scenery: dict, ov: Optional[dict], route: dict, dem: Optional[Callable] = None) -> int:
+    """Add, in place, the buildings OpenStreetMap doesn't map that Overture has from other
+    sources (national cadastres such as Spain's, footprints traced from imagery by Microsoft and
+    Google): those within BUILDING_RADIUS of the route that touch no mapped building. Their
+    height or floor count when Overture knows it, else the usual guess. Returns how many."""
+    polys = [p for p in (ov or {}).get("polys") or [] if not (len(p) > 3 and p[3])]
+    if not polys or not route.get("points"):
+        return 0
+    blds = scenery.setdefault("buildings", [])
+    pts = route["points"]
+    frame = Frame(pts[0][0], pts[0][1])
+    idx = RouteIndex(pts, frame)
+    mapped = [[frame.xy(a, o) for a, o in b["p"]] for b in blds if b.get("p")]
+    mgrid = _PolyGrid(mapped) if mapped else None
+    cand = []
+    for h, fl, ring, *_ in polys:
+        if len(ring) < 3:
+            continue
+        xy = [frame.xy(a, o) for a, o in ring]
+        cx, cy = _centre(xy)
+        near = idx.nearest(cx, cy, BUILDING_RADIUS)
+        if near is None:
+            continue
+        if mgrid is not None and (mgrid.find(cx, cy) is not None or any(mgrid.find(x, y) is not None for x, y in xy)):
+            continue                  # mapped already (or partly: OpenStreetMap's wins)
+        cand.append((abs(near[1]), h, fl, ring, xy))
+    if not cand:
+        return 0
+    if mapped:                        # a mapped building inside a footprint: that one too
+        cgrid = _PolyGrid([c[4] for c in cand])
+        inside = {cgrid.find(*_centre(m)) for m in mapped} - {None}
+        cand = [c for k, c in enumerate(cand) if k not in inside]
+    cand.sort(key=lambda c: c[0])
+    cand = cand[:max(0, MAX_BUILDINGS - len(blds))]
+    new = []
+    for _, h, fl, ring, _xy in cand:
+        tags = {"building": OVERTURE_KIND}
+        if h is not None:
+            tags["height"] = h
+        elif fl is not None:
+            tags["building:levels"] = fl
+        b = building_record(tags, ring)
+        b["ov"] = 1                   # the footprint from Overture
+        new.append(b)
+    if dem is not None and new:
+        corners = [[b["p"][k] for k in range(0, len(b["p"]), max(1, len(b["p"]) // 4))] for b in new]
+        try:
+            hs = dem([c[0] for cs in corners for c in cs], [c[1] for cs in corners for c in cs])
+        except Exception:
+            hs = None
+        if hs:
+            j = 0
+            for b, cs in zip(new, corners):
+                b["g"] = round(min(hs[j:j + len(cs)]), 1)
+                j += len(cs)
+    blds.extend(new)
+    # nearest the road first, whatever their source (the 3D view draws the first ones it can)
+    def dist(b):
+        r = idx.nearest(*_centre([frame.xy(a, o) for a, o in b["p"]]), BUILDING_RADIUS + 60)
+        return abs(r[1]) if r else BUILDING_RADIUS + 60
+    blds.sort(key=dist)
+    return len(new)
+
+
+def with_heights(route: dict, data: Optional[dict], cache_dir: Path, dem: Optional[Callable] = None) -> Optional[dict]:
+    """The scenery with the building heights OpenStreetMap lacks filled from Overture Maps, and
+    the buildings it doesn't map at all added from there (overture.py; cached per route).
+    Offline, or when Overture can't be read, the scenery as it is."""
+    if not data:
         return data
     from . import overture
     pts = route["points"]
@@ -1103,6 +1171,9 @@ def with_heights(route: dict, data: Optional[dict], cache_dir: Path) -> Optional
         n = apply_heights(data, ov)
         if n:
             data["overture"] = n
+        added = add_buildings(data, ov, route, dem)
+        if added:
+            data["overture_added"] = added
     except Exception as e:          # never lose the scenery over the heights
         log.warning("Overture heights not applied: %s", e)
     return data
