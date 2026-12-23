@@ -31,7 +31,7 @@ from . import ghost as ghosts
 from . import group as groups
 from . import keep_awake
 from . import netguard
-from . import mapillary, osm, road_ends, surface, wallphotos
+from . import farbuildings, mapillary, osm, road_ends, surface, wallphotos
 from . import riders, sample_routes
 from . import training_api
 from . import motivation_api
@@ -1495,6 +1495,20 @@ class App:
             return web.json_response({"retry": True})
         return web.json_response(data, headers={"Cache-Control": "max-age=86400"})
 
+    async def far_buildings_tile(self, request):
+        """Every building of an Overture buildings tile (zoom 14) as plain blocks, for the view
+        to draw the towns beyond the route's own buildings (farbuildings.py). {"off": true} when
+        Overture's buildings are turned off, {"retry": true} when they can't be read now."""
+        x, y = (int(request.match_info[k]) for k in ("x", "y"))
+        if not (0 <= x < (1 << farbuildings.ZOOM) and 0 <= y < (1 << farbuildings.ZOOM)):
+            raise web.HTTPNotFound()
+        if not (self.settings.building_heights_overture and self.settings.scenery_from_osm):
+            return web.json_response({"off": True})
+        data = await asyncio.to_thread(farbuildings.tile, x, y, config.cache_dir())
+        if data is None:
+            return web.json_response({"retry": True})
+        return web.json_response(data, headers={"Cache-Control": "max-age=86400"})
+
     def imagery_kind(self) -> str:
         """Which tile set the 3D view drapes over the terrain: "bing" (through Cesium ion) or "imagery"."""
         s = self.settings
@@ -1948,6 +1962,7 @@ def make_app(sim: bool = False, starter: bool = False) -> web.Application:
     r.add_get("/api/tiles", core.tile_info)
     r.add_get("/tiles/{kind}/{z:\\d+}/{x:\\d+}/{y:\\d+}", core.tile)
     r.add_get("/api/surface/{z:\\d+}/{x:\\d+}/{y:\\d+}", core.surface_tile)
+    r.add_get("/api/farbuildings/{x:\\d+}/{y:\\d+}", core.far_buildings_tile)
     r.add_get("/ws", core.ws)
     r.add_get("/api/group", core.group_status)
     r.add_post("/api/group/join", core.group_join)

@@ -41,10 +41,10 @@ export const QUALITY = {
   // budget tablets (Amazon Fire, entry Android): coarser terrain and imagery, few trees,
   // no antialiasing, 30 fps
   tablet: { maxBuildings: 2500, buildingGlass: false, nearRadius: 1, farRadius: 1, horizonRadius: 0, coreRadius: -1, treeRadius: 0, shadows: 0, pixelRatio: 0.85,
-            maxTrees: 500, maxBushes: 0, clouds: false, nearSegs: 64, nearImgZ: 15, antialias: false, maxFps: 30, rider: 'medium', signRange: 350, signRes: 0.5 },
-  low:    { nearRadius: 1, farRadius: 1, horizonRadius: 0, coreRadius: -1, treeRadius: 0, shadows: 0,    pixelRatio: 1, maxTrees: 1500, maxBushes: 300, clouds: false, rider: 'medium', signRange: 500, signRes: 0.5 },
-  medium: { nearRadius: 2, farRadius: 2, horizonRadius: 2, coreRadius: 0,  treeRadius: 1, shadows: 1024, pixelRatio: 1.5, maxTrees: 2500, maxBushes: 800, clouds: true, signRange: 900, signRes: 1 },
-  high:   { nearRadius: 2, farRadius: 3, horizonRadius: 2, coreRadius: 1,  treeRadius: 1, shadows: 2048, pixelRatio: 2, maxTrees: 3500, maxBushes: 1500, clouds: true, signRange: 1400, signRes: 1 },
+            maxTrees: 500, maxBushes: 0, farBlocks: 0, clouds: false, nearSegs: 64, nearImgZ: 15, antialias: false, maxFps: 30, rider: 'medium', signRange: 350, signRes: 0.5 },
+  low:    { nearRadius: 1, farRadius: 1, horizonRadius: 0, coreRadius: -1, treeRadius: 0, shadows: 0,    pixelRatio: 1, maxTrees: 1500, maxBushes: 300, farBlocks: 2500, clouds: false, rider: 'medium', signRange: 500, signRes: 0.5 },
+  medium: { nearRadius: 2, farRadius: 2, horizonRadius: 2, coreRadius: 0,  treeRadius: 1, shadows: 1024, pixelRatio: 1.5, maxTrees: 2500, maxBushes: 800, farBlocks: 6000, clouds: true, signRange: 900, signRes: 1 },
+  high:   { nearRadius: 2, farRadius: 3, horizonRadius: 2, coreRadius: 1,  treeRadius: 1, shadows: 2048, pixelRatio: 2, maxTrees: 3500, maxBushes: 1500, farBlocks: 12000, clouds: true, signRange: 1400, signRes: 1 },
 };
 const ROAD_HALF = 3.2;
 // competitions: instanced figures and name tags at most; how many rider models depends on the
@@ -138,6 +138,28 @@ function loadSurface(z, x, y) {
   }
   return p;
 }
+// The buildings of an Overture buildings tile (zoom 14) as blocks (farbuildings.py), or null.
+const farAnswers = new Map();
+function loadFarBuildings(x, y) {
+  const key = `${x}/${y}`;
+  let p = farAnswers.get(key);
+  if (!p) {
+    p = fetch(`/api/farbuildings/${key}`).then((r) => (r.ok ? r.json() : null))
+      .then((a) => (a && Array.isArray(a.b) ? a : null)).catch(() => null);
+    p.then((a) => { if (!a) setTimeout(() => farAnswers.delete(key), 600000); });
+    farAnswers.set(key, p);
+    if (farAnswers.size > 200) farAnswers.delete(farAnswers.keys().next().value);
+  }
+  return p;
+}
+// Walls of the far blocks by region: whitewash and cream around the Mediterranean, brick and
+// render in Australia, stucco and siding in North America, grey render elsewhere.
+const FAR_WALLS = {
+  med: [[0.86, 0.83, 0.76], [0.9, 0.88, 0.84], [0.82, 0.72, 0.58], [0.78, 0.76, 0.72]],
+  au: [[0.62, 0.42, 0.33], [0.84, 0.8, 0.72], [0.7, 0.55, 0.45], [0.88, 0.87, 0.84]],
+  na: [[0.85, 0.8, 0.7], [0.9, 0.9, 0.88], [0.72, 0.68, 0.6], [0.66, 0.6, 0.52]],
+  other: [[0.78, 0.76, 0.72], [0.85, 0.83, 0.8], [0.7, 0.66, 0.6]],
+};
 const SURFACE_FILL = { sand: 'rgb(0,255,0)', water: 'rgb(255,0,0)', sea: 'rgb(255,0,255)' };
 async function loadSurfaceMask(z, x, y, level) {
   const bz = Math.min(z, SURFACE_Z[level] ?? 13), sh = z - bz;
@@ -1656,6 +1678,89 @@ export class World {
     t.shoreRocks = im;
   }
 
+  // The towns beyond the route's own buildings, 260 m to 1.5 km from the road: every building
+  // of the tile as a plain block (the footprint, its height or floors, else a guess from its
+  // size), its roof the aerial picture's colour there, its walls the region's. One mesh a tile.
+  farBuildings(t) {
+    const cap = this.q.farBlocks || 0;
+    if (!cap || !this.geo) return;
+    const geo = this.geo;
+    loadFarBuildings(t.x, t.y).then((a) => {
+      if (!a?.b?.length || t.dead || !t.mesh || this.geo !== geo) return;
+      const b = t.bounds, e = a.extent || 4096, sx = (b.x1 - b.x0) / e, sz = (b.z1 - b.z0) / e;
+      const ground = t.mesh.geometry.attributes.position.array;
+      const W = t.img.width, pic = t.img.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, W).data;
+      const walls = FAR_WALLS[regionOf(this.originLat, this.originLon)] || FAR_WALLS.other;
+      // distance to the road on a 50 m grid over the tile (from the route's points every ~20 m
+      // within reach), so each block needn't search 1.5 km of road
+      const C = 50, NX = Math.ceil((b.x1 - b.x0) / C), NZ = Math.ceil((b.z1 - b.z0) / C), R = 1550;
+      const samp = [];
+      for (let i = 0, last = -1e9; i < geo.n; i++) {
+        if (geo.d[i] - last < 20 && i !== geo.n - 1) continue;
+        last = geo.d[i];
+        const x = geo.x[i], z = geo.z[i];
+        if (x > b.x0 - R && x < b.x1 + R && z > b.z0 - R && z < b.z1 + R) samp.push(x, z);
+      }
+      if (!samp.length) return;
+      const dist = new Float32Array(NX * NZ);
+      for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
+        const x = b.x0 + (i + 0.5) * C, z = b.z0 + (j + 0.5) * C;
+        let m = Infinity;
+        for (let s = 0; s < samp.length; s += 2) { const dx = samp[s] - x, dz = samp[s + 1] - z, d = dx * dx + dz * dz; if (d < m) m = d; }
+        dist[j * NX + i] = Math.sqrt(m);
+      }
+      const pos = [], col = [];
+      let n = 0;
+      for (const [hdm, fl, flat] of a.b) {
+        if (n >= cap) break;
+        const ring = [];
+        let cx = 0, cz = 0;
+        for (let i = 0; i < flat.length; i += 2) { const p = [b.x0 + flat[i] * sx, b.z0 + flat[i + 1] * sz]; ring.push(p); cx += p[0]; cz += p[1]; }
+        cx /= ring.length; cz /= ring.length;
+        if (cx < b.x0 || cx >= b.x1 || cz < b.z0 || cz >= b.z1) continue;
+        const dc = dist[Math.min(NZ - 1, Math.floor((cz - b.z0) / C)) * NX + Math.min(NX - 1, Math.floor((cx - b.x0) / C))];
+        if (dc > 1500 + 40) continue;                    // too far to matter
+        if (dc < 330) {                                  // near the route's own buildings: exactly
+          const near = geo.nearest(cx, cz, 262);
+          if (near && near.dist < 260) continue;
+        }
+        let area = 0;
+        for (let i = 0; i < ring.length; i++) { const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length]; area += x0 * z1 - x1 * z0; }
+        if (area > 0) ring.reverse();                    // one winding for every block
+        area = Math.abs(area) / 2;
+        const r = hash2(cx * 0.37, cz * 0.53);
+        const h = hdm ? hdm / 10 : fl ? fl * 3 + 0.6 : (area < 120 ? 4.8 : area < 400 ? 6.5 : 9) * (0.85 + 0.3 * r);
+        const y0 = surfaceY(ground, b, t.segs, cx, cz) - 1.5, y1 = y0 + 1.5 + h;
+        const wc = walls[Math.floor(r * walls.length) % walls.length], k = 0.92 + 0.16 * hash2(cz, cx);
+        const u = Math.min(W - 1, Math.max(0, Math.floor((cx - b.x0) / (b.x1 - b.x0) * W)));
+        const v = Math.min(W - 1, Math.max(0, Math.floor((cz - b.z0) / (b.z1 - b.z0) * W)));
+        const q = (v * W + u) * 4, srgb = (c) => Math.pow(c / 255, 2.2) * 1.15;
+        const roof = [srgb(pic[q]), srgb(pic[q + 1]), srgb(pic[q + 2])];
+        for (let i = 0; i < ring.length; i++) {
+          const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
+          pos.push(x0, y0, z0, x1, y0, z1, x1, y1, z1, x0, y0, z0, x1, y1, z1, x0, y1, z0);
+          for (let j = 0; j < 6; j++) col.push(wc[0] * k, wc[1] * k, wc[2] * k);
+        }
+        const tri = THREE.ShapeUtils.triangulateShape(ring.map(([x, z]) => new THREE.Vector2(x, z)), []);
+        for (const [i0, i1, i2] of tri) {
+          for (const i of [i0, i2, i1]) { pos.push(ring[i][0], y1, ring[i][1]); col.push(...roof); }
+        }
+        n++;
+      }
+      if (!n) return;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      g.computeVertexNormals();
+      this.farBldMat ??= new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+      const m = new THREE.Mesh(g, this.farBldMat);
+      m.receiveShadow = true;
+      this.scene.add(m);
+      t.farBld = m;
+      this.farBlockCount = (this.farBlockCount || 0) + n;
+    });
+  }
+
   leaveCoast(t) {
     const c = this.coasts?.get(t.coastKey);
     t.coastKey = null;
@@ -2380,6 +2485,7 @@ export class World {
     if (t.seaTex) { t.seaTex.dispose(); t.seaTex = null; }
     if (t.fieldTex) { t.fieldTex.dispose(); t.fieldTex = null; }
     if (t.coastKey) this.leaveCoast(t);
+    if (t.farBld) { this.scene.remove(t.farBld); t.farBld.geometry.dispose(); t.farBld = null; }
     if (t.shoreRocks) { this.scene.remove(t.shoreRocks); t.shoreRocks.dispose(); t.shoreRocks = null; }
     this.dropTrees(t);
     this.dropTileRoads(t);
@@ -2748,7 +2854,7 @@ export class World {
       t.mesh.receiveShadow = isNear;
       if (!isNear) t.mesh.position.y = level === 1 ? -4 : -30;  // coarser rings sit just under the finer ones
       this.scene.add(t.mesh);
-      if (isNear) { t.img = img; t.dem = dem; t.bounds = b; t.segs = segs; this.makeTileRoads(t); this.makeTileRoadside(t); this.maybeTrees(t); this.roofColours(t); this.joinCoast(t); this.shoreRocks(t); }
+      if (isNear) { t.img = img; t.dem = dem; t.bounds = b; t.segs = segs; this.makeTileRoads(t); this.makeTileRoadside(t); this.maybeTrees(t); this.roofColours(t); this.joinCoast(t); this.shoreRocks(t); this.farBuildings(t); }
       this.updateHole();
     } finally {
       this.loading--; this.onProgress(this.loading);

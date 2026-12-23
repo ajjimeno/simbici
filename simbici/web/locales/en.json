@@ -1678,7 +1678,7 @@
     },
     "delete_confirm": "Delete route \"{name}\"?",
     "osm_attribution": "Buildings and roads © OpenStreetMap contributors",
-    "overture_attribution": "Building heights © Overture Maps Foundation",
+    "overture_attribution": "Buildings © Overture Maps Foundation",
     "mapillary_attribution": "Street furniture © Mapillary, CC BY-SA 4.0",
     "import": {
       "button": "Import GPX / TCX / FIT",
