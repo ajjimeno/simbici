@@ -871,13 +871,15 @@ function clearRoad(pos, b, segs, road, coarse) {
 }
 
 // Cliffs (OpenStreetMap lines, the top on their left): the elevation model smooths a cliff into
-// a slope, so the ground beside the line is set to the height found a little way off on each
-// side: the drop then falls within one grid cell (steep: ROCK_GLSL draws it as rock). In the
-// tile's pixels (256 a side). Only where the two sides differ by 3 m or more.
+// a slope, so the ground just below the line is lowered to the height found a little way off
+// on that side: the drop then falls within one grid cell (steep: ROCK_GLSL draws it as rock).
+// The top is left as it is (the ground above may go on rising). In the tile's pixels (256 a
+// side). Only where the two sides differ by 3 m or more.
 const CLIFF_W = 1.6, CLIFF_REACH = 2.6;     // in grid cells: the ground set, where heights are read
 function steepCliffs(pos, n, segs, dem, cliffs) {
   const cell = 256 / segs, W = CLIFF_W * cell, R = CLIFF_REACH * cell;
-  const at = (px, py) => sampleDem(dem, Math.min(1, Math.max(0, px / 256)), Math.min(1, Math.max(0, py / 256)));
+  // never below the sea (the elevation model reads the sea floor offshore: the sea is drawn at 0)
+  const at = (px, py) => Math.max(0, sampleDem(dem, Math.min(1, Math.max(0, px / 256)), Math.min(1, Math.max(0, py / 256))));
   for (const l of cliffs) for (let k = 0; k + 3 < l.length; k += 2) {
     const ax = l[k], ay = l[k + 1], dx = l[k + 2] - ax, dy = l[k + 3] - ay, L = Math.hypot(dx, dy);
     if (L < 1e-6) continue;
@@ -887,12 +889,12 @@ function steepCliffs(pos, n, segs, dem, cliffs) {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const px = i * cell - ax, py = j * cell - ay;
       const t = px * tx + py * ty, s = px * nx + py * ny;
-      if (t < 0 || t > L || Math.abs(s) > W) continue;
+      if (t < 0 || t > L || s <= 0 || s > W) continue;
       const cx = ax + tx * t, cy = ay + ty * t;
       const top = at(cx - nx * R, cy - ny * R), foot = at(cx + nx * R, cy + ny * R);
       if (top - foot < 3) continue;
       const q = (j * n + i) * 3 + 1;
-      pos[q] = s > 0 ? Math.min(pos[q], foot) : Math.max(pos[q], top);
+      pos[q] = Math.min(pos[q], foot);
     }
   }
 }
