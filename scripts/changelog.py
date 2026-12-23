@@ -14,7 +14,11 @@ more "- " bullet lines written for riders (what changed for them, not how).
 Changes nobody would notice (tests only, refactors, CI) add ``changes/<branch>.skip`` instead,
 containing one line saying why.
 
+CHANGELOG.md's "Unreleased" section is the fragments compiled, kept up to date by every pull
+request that adds one (the tests fail when it is behind):
+
     python scripts/changelog.py check            # validate fragments; on a branch, require one
+    python scripts/changelog.py unreleased       # rewrite the Unreleased section from the fragments
     python scripts/changelog.py release 0.3.0    # move fragments into CHANGELOG.md, bump version
 """
 from __future__ import annotations
@@ -125,6 +129,43 @@ def render(version: str, date: str, entries: dict[str, list[str]]) -> str:
     return "\n".join(out)
 
 
+UNRELEASED = "## [Unreleased]"
+
+
+def entries_now() -> dict[str, list[str]]:
+    entries: dict[str, list[str]] = {}
+    for p in fragments():
+        kind, bullets = parse(p)
+        entries.setdefault(kind, []).extend(bullets)
+    return entries
+
+
+def with_unreleased(text: str, entries: dict[str, list[str]]) -> str:
+    """CHANGELOG.md's text with its Unreleased section (just above the newest release) made
+    from ``entries``; none when there are none."""
+    i = text.find("\n" + UNRELEASED)
+    if i >= 0:                                    # take the old one out
+        j = text.find("\n## [", i + 1)
+        text = text[: i + 1] + (text[j + 1:] if j >= 0 else "")
+        text = text.rstrip("\n") + "\n" if j < 0 else text
+    if not entries:
+        return text
+    section = render("Unreleased", "", entries).replace("## [Unreleased] - ", UNRELEASED, 1)
+    i = text.find("\n## [")
+    return (text.rstrip("\n") + "\n\n" + section) if i < 0 else text[: i + 1] + section + "\n" + text[i + 1:]
+
+
+def unreleased() -> None:
+    errors = validate()
+    if errors:
+        sys.exit("\n".join(errors))
+    text = CHANGELOG.read_text(encoding="utf-8")
+    new = with_unreleased(text, entries_now())
+    if new != text:
+        CHANGELOG.write_text(new, encoding="utf-8")
+    print(f"CHANGELOG.md: Unreleased has {len(fragments())} fragment(s)")
+
+
 def release(version: str) -> None:
     if not re.fullmatch(r"\d+\.\d+\.\d+", version):
         sys.exit("version must look like 1.2.3")
@@ -138,7 +179,7 @@ def release(version: str) -> None:
     if not entries:
         sys.exit("no changelog fragments to release")
     section = render(version, dt.date.today().isoformat(), entries)
-    text = CHANGELOG.read_text(encoding="utf-8")
+    text = with_unreleased(CHANGELOG.read_text(encoding="utf-8"), {})   # the release takes its place
     marker = "\n## ["
     i = text.find(marker)
     text = (text + "\n" + section) if i < 0 else text[: i + 1] + section + "\n" + text[i + 1:]
@@ -164,6 +205,9 @@ def main(argv: list[str]) -> int:
         if not problems:
             print(f"changelog: {len(fragments())} fragment(s), {len(skips())} skip(s), all fine")
         return 1 if problems else 0
+    if argv == ["unreleased"]:
+        unreleased()
+        return 0
     if len(argv) == 2 and argv[0] == "release":
         release(argv[1])
         return 0
