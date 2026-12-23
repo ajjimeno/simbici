@@ -41,7 +41,7 @@ from .race.events import EVENT_ID, STATUSES
 from .race.hub import RaceHub
 from .race.profiles import PROFILE_ID, RiderProfile, load_store, profile_from_settings
 from .controls import GEAR_ACTIONS, PAGE_BUTTONS, UI_ACTIONS, ButtonMapper
-from .route import (ROUTE_HASH, Route, RouteError, RouteStore, build_route, out_and_back, ride_plan, route_fingerprint, shareable,
+from .route import (through_tunnels, ROUTE_HASH, Route, RouteError, RouteStore, build_route, out_and_back, ride_plan, route_fingerprint, shareable,
                     remove_copies, same_road, save_copy)
 from . import upload as uploads
 from .segments import find_climbs
@@ -546,8 +546,18 @@ class App:
                 # the cached colours; the first time they come in the background ("walls_pending")
                 data = await asyncio.to_thread(wallphotos.with_walls, route, data,
                                                self.settings.mapillary_token, config.cache_dir())
+        # through the tunnels, not over the hills above them (heights from the elevation model)
+        # Not a copy of another simbici's route (it must stay the road the host rides, by its
+        # fingerprint), nor the route being ridden now (it changes for the next ride).
+        riding = self.session is not None and str(getattr(self.session.route, "id", "")).split(":")[0] == rid
+        changed = bool(data and data.get("tunnels")) and not route.get("copy_of") and not riding \
+            and through_tunnels(route, data["tunnels"])
+        if changed:
+            self.routes.save(route, keep_time=True)
         # the road drawn on past the route's ends (from a side road it takes out of the list)
         out = await asyncio.to_thread(road_ends.with_ends, route, data, DemSampler(self.tiles))
+        if changed:
+            out["route_changed"] = True     # the page loads the route again (its profile and road)
         if not data and (wait := osm.retry_in(rid)) is not None:
             out["retry_s"] = round(wait)      # OpenStreetMap couldn't be read: the view asks again then
         return web.json_response(out)

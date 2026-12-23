@@ -632,7 +632,7 @@ def build(route: dict, osm: dict, dem: Optional[Callable] = None) -> dict:
             cells = {(int((ax + (bx - ax) * f / steps) // 40), int((ay + (by - ay) * f / steps) // 40)) for f in range(steps + 1)}
             for c in cells:
                 grid.setdefault(c, []).append((ri, k))
-    width, bridge, surface, names = [None] * n, [None] * n, [None] * n, [None] * n
+    width, bridge, surface, names, tunnel = [None] * n, [None] * n, [None] * n, [None] * n, [None] * n
     for i in range(n):
         x, y = idx.p[i]
         hx, hy = idx.heading(min(i, n - 2))
@@ -654,6 +654,8 @@ def build(route: dict, osm: dict, dem: Optional[Callable] = None) -> dict:
             t = roads[best][0]
             width[i] = round(road_width(t) * 2) / 2          # half-metre steps keep the ranges few
             bridge[i] = True if t.get("bridge", "no") not in ("no", "") else None
+            # through a hill (not under a building, nor a culvert): the terrain above isn't the road
+            tunnel[i] = True if t.get("tunnel", "no") not in ("no", "", "building_passage", "culvert") else None
             surface[i] = surface_of(t)
             names[i] = road_name(t)
     # fill short gaps (junctions, mapping seams) from the neighbours
@@ -665,6 +667,7 @@ def build(route: dict, osm: dict, dem: Optional[Callable] = None) -> dict:
             else:
                 last = arr[i]
     bridges = [[a, b] for a, b, _ in _ranges(bridge, d, min_len=8)]
+    tunnels = [[a, b] for a, b, _ in _ranges(tunnel, d, min_len=20)]
     _fill_gaps(names, d, 60.0)
 
     # --- buildings: footprints in route-relative metres, ground height from the terrain.
@@ -788,6 +791,7 @@ def build(route: dict, osm: dict, dem: Optional[Callable] = None) -> dict:
         "version": VERSION,
         "width": _ranges(width, d, min_len=0),
         "bridges": bridges,
+        "tunnels": tunnels,
         "surface": [r for r in _ranges(surface, d) if r[2] != "paved"],
         "names": _name_ranges(names, d),
         "rails": rails,
