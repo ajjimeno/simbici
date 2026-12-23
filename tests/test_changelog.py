@@ -27,6 +27,24 @@ def test_changelog_has_an_unreleased_note_and_versions():
     assert "## [0.2.0]" in text
 
 
+def test_changelog_unreleased_is_up_to_date():
+    """CHANGELOG.md's Unreleased section is the fragments compiled: run
+    `python scripts/changelog.py unreleased` after adding one."""
+    text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+    assert changelog.with_unreleased(text, changelog.entries_now()) == text, \
+        "CHANGELOG.md is behind changes/: run python scripts/changelog.py unreleased"
+
+
+def test_unreleased_section_goes_above_the_newest_release_and_is_replaced():
+    head = "# Changelog\n\nIntro.\n\n"
+    old = "## [0.3.0] - 2026-12-18\n\n### Added\n- Something older happened here.\n"
+    a = changelog.with_unreleased(head + old, {"fixed": ["A thing is fixed now."]})
+    assert a == head + "## [Unreleased]\n\n### Fixed\n- A thing is fixed now.\n\n" + old
+    b = changelog.with_unreleased(a, {"added": ["A new thing for riders."], "fixed": ["A thing is fixed now."]})
+    assert b.count("## [Unreleased]") == 1 and b.index("### Added") < b.index("### Fixed") < b.index("## [0.3.0]")
+    assert changelog.with_unreleased(b, {}) == head + old
+
+
 def _frag(tmp_path, name, text):
     p = tmp_path / name
     p.write_text(text, encoding="utf-8")

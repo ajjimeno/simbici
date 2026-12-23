@@ -1,7 +1,76 @@
 # Changelog
 
-All notable changes to simbici. New entries are collected from `changes/` at each release (see
-`changes/README.md`); this file is never edited by hand except when releasing.
+All notable changes to simbici. "Unreleased" lists what has changed since the last release,
+compiled from the notes in `changes/` (see `changes/README.md`) whenever one is added; at each
+release it becomes that version's section. Don't edit this file by hand.
+
+## [Unreleased]
+
+### Security
+- Accounts service, race server and relay: the per-address limits (wrong passwords, sign-ups, reset mails, new rooms...) count an IPv6 visitor by their /64 network, not by the single address, which one connection can change at will. Behind a proxy that adds its `X-Forwarded-For` as a separate header line (HAProxy), the address is the proxy's entry, no longer one the visitor can make up, which also got past address bans.
+- The app's page now tells the browser to run only simbici's own script files (Content-Security-Policy), a second line of defence behind the escaping of names from other riders and shared routes. Google's scripts are allowed only if you set your own Street View key; adding or removing it reloads the page.
+
+### Added
+- Bushes along the road: low shrubs 3–50 m off the road wherever the aerial photo shows scrub or a forest's edge, in the region's own colours (dark maquis, grey-green chaparral, fresher hedges). Up to 300 a tile on low, 800 on medium and 1500 on high; none on the tablet preset.
+- Two flat sample routes by the sea, for easy and recovery rides: Melbourne's Beach Road (St Kilda – Mordialloc, 22.6 km, 45 m of climbing) and Castelló – Benicàssim by the beaches and the Vía Verde del Mar (16.2 km, 33 m). Ride them *Out and back* for about an hour and a half. Add them from the Routes tab (**Add sample routes**).
+- The project website is verified with Google Search Console, so it can be submitted to Google.
+- Summer-dry grass: in dry-summer climates (California, the Mediterranean, southern Australia, central Chile) open grassland turns straw-gold from late spring to the autumn rains, whatever season the aerial picture was taken in; tree canopy and scrub stay green.
+- simbici from the handlebar: with a Zwift Ride or Zwift Play you can pick a route, ride, change anything on the ride screen, end and save without a keyboard or mouse. In menus and dialogs the d-pad moves a ring, A presses, B goes back, Y jumps to the main button and the shifters change tab. During a ride Z, which changed the camera like the d-pad's right, now opens the ride screen's controls (`"controller_buttons": {"z": "camera"}` brings the old one back). See docs/hardware.md, "Handlebar controllers".
+- "Are you sure?" questions are part of the page instead of browser pop-ups, so the handlebar can answer them.
+- Land cover from Overture Maps in the 3D view: orchards and vineyards near the road are planted in rows, mapped woods have trees whatever the aerial picture's colour, and fields, meadows, lawns and pitches get no trees or scrub guessed from the picture.
+- Street furniture from Mapillary: with a Mapillary token set (Settings, street view), the street lamps, traffic lights, utility poles, road and warning signs, hydrants, bins, benches, street cabinets and zebra crossings that Mapillary's photos show, and OpenStreetMap doesn't map, stand by the road too. A setting turns it off; the data is cached per route and credited.
+- Choose a local rider with `python -m simbici.riders` to keep accounts, uploads and training separate on a shared computer, or start a temporary guest session.
+- Piers, jetties and marina pontoons (a deck on posts) and breakwaters and groynes (big rocks) in the 3D view, from Overture Maps; crop fields get furrows along their rows, and orchards and vineyards bare soil between the rows.
+- Ride screen: a Devices button (`D`, or a click on a sensor warning) with a coloured dot per device, opening a panel with each device's state, its latest number, how long since it last sent data, and Reconnect, while the ride goes on.
+- Steep ground (road cuttings, crags) is drawn as rock, with ledges and fissures on the face itself, instead of the aerial photo smeared down it.
+- A fresh install starts with six sample routes, so there is something to ride straight away: the Vilafamés loop, the Berkeley Hills loop, Old La Honda, Half Moon Bay – Pescadero, the Col de la Faucille from Gex and Falls Creek.
+- Routes tab → Add sample routes: adds the other sample routes simbici comes with (34 in all) that aren't in your list yet.
+- The sea, lakes, rivers and beaches in the 3D view, from Overture Maps' base map: the water is blue (the sea laid flat at sea level, with a pale line of surf on the shore), beaches are sand, and no trees or bushes grow on either. Offline, the sea is where the elevation tiles read 0 m. New setting: "Sea, lakes, rivers and beaches (Overture Maps)".
+- A project website at https://ajjimeno.github.io/simbici/, built by GitHub Pages from the README and the guides in `docs/`, with a sitemap, so search engines can find simbici.
+- A **Side** button on the ride screen swaps the side of the road, like the `L` key: for touch screens and the handlebar.
+- Local riders share the downloaded terrain, imagery and buildings: a route is downloaded once per computer, not once per rider.
+- Website: a 30-second video of simbici on the landing page (a road race, real roads in 3D, the route builder drawing a route, the velodrome, workouts), and "free cycling simulator" in place of "free bike simulator".
+- Towns in the 3D view: pavements with a kerb along the road where it runs between buildings, the ground between closely set buildings paved (squares and pedestrian streets always; parks, gardens and pitches stay green, from Overture Maps), and no trees guessed from the aerial picture in built-up blocks, where they were mostly building shadows.
+- Wall colours from street photos: with a Mapillary token set, buildings that OpenStreetMap gives no colour take the colour their walls show in Mapillary's photos along the route. Shaded walls are corrected for the blue skylight, and blue reflections are ignored. The colours arrive in the background the first time a route is opened, are cached, and can be turned off in Settings.
+- "Who's riding?": several people can share one computer without the command line. The button with your jersey at the top of the menu switches rider or adds one, and simbici asks when it starts once there are two. Each rider has their own settings, rides, goals and accounts; routes are shared. `simbici serve --rider NAME` starts as one directly.
+
+### Changed
+- Race server: when closing a rider's old, refused or banned connection fails, the reason is in the log (it was dropped silently).
+- Ride screen and phone companion: each number (power, heart rate, cadence, speed, distance, time, incline, W′bal, TSS, ghost) has an icon in its own colour; on narrow screens the icons stay when the labels go.
+- The incline number and its % are larger.
+- The power zone is clearer: a badge in the zone's colour with its name ("Z3 Tempo") and, under the watts, every zone's colour with the current one lit. A workout's target shows its zone badge and colours the workout panel's edge.
+- Facades look like the region the route is in: tall windows with roller blinds half down, iron rails and wooden double doors around the Mediterranean; timber siding, white-trimmed sash windows, shutters and panelled doors in North America; wide aluminium windows in Australia.
+- The road no longer stops dead at the ends of a route: the 3D view draws it on for 250 m past the top of a climb (and before the start). It follows the real road where OpenStreetMap maps one going on, otherwise it runs straight on, and it lies on the terrain. The U-turn at the top of an out-and-back (and back at the start when it repeats) is now a smooth half circle across the road, as wide as the road allows, instead of a spin on the spot.
+- The project website has a new landing page: a full-screen hero, the road, race and track screenshots, the features, and how to get it in two minutes. The guide pages share its dark look.
+- Forests have the region's trees, mixed by altitude: Aleppo-style pines and oaks around the Mediterranean, oak woodland and grey pines in California, beech below spruce and fir in the Alps and the Jura, conifers in the Pacific Northwest and the north, eucalypts in Australia. Before, everywhere but Australia had firs. Same number of trees, so no slower.
+
+### Fixed
+- Climbs take as long as their slope says. Route distances are measured on the map, but the road speed was added to them as if the road were flat, so steep climbs went by too quickly (0.8 % at 13 %, 3 % at 25 %). You, pacers, race bots, pacer finish-time plans, the race speed check, race finish times and the wait-for-me lead now move along the map at the road speed times cos(slope); the speed shown is still the road speed.
+- Derny pacing: the derny picks you up on its wheel. It measured the gap to you a tick late, seeing you about 2.5 m closer than you were at 36 km/h, so it wound up with you still 4-5 m back: a rider holding a steady power (the simulator's rider, or riding steadily at the zone 2 target) never got on and had almost no shelter. It now winds up once you are within 1.8 m, where the shelter is.
+- Devices show their name with their address: the name is kept when you pair a device, so after a restart it no longer shows only the Bluetooth address, and a device known by its address alone reads its name from the device when it connects.
+- Forests reach the road: a tile with more forest than its tree budget no longer fills only its northern part and leaves the rest bare. The trees within sight of the road come first, and the rest spread over the whole tile.
+- Trees line the road on winding climbs through dense forest: a tile's trees go to the forest nearest the road first, band by band, instead of a thin scatter over everything in sight of it. Roads lined with houses (Old La Honda) no longer lose their roadside trees: a town's trees are chosen the same way, and those past its share stand with the forest instead of being dropped.
+- Street furniture from Mapillary's photos comes once per thing: Mapillary places the same utility pole, lamp or bin a few metres differently from different photos, so streets like Berkeley's had a pole every few metres and signs in pairs. Each kind is now counted once within the distance such things really stand apart (poles 20 m, lamps 15 m, bins 20 m, hydrants 30 m, signs 8 m); routes already downloaded fetch it again once.
+- A place the route passes twice is drawn at one height. The elevation is smoothed along the ride, so the end of a loop could come out metres above its start (the Vilafamés loop: 5.5 m), and its road was drawn as a slab over the rider at the start. The two passes now meet, eased in over 300 m; the riding grades are unchanged.
+- Races: A on the handlebar in the waiting room no longer starts your ride before the gun (the keyboard and the Start button already waited).
+- Pacers: a quick double click on a pacer's ✕ removes that pacer only, no longer the next one too.
+- Turning around from the handlebars (↓ twice): the U-turn now begins where the rider is, as a half circle across the road, instead of first riding on and swinging out. The rider no longer looks up to 20 % faster than the ride for the next 80 m; the turn adds about 5 % over the next 150 m.
+- Races on the road: the riders' name tags are sized for the camera of the frame they are drawn in. When the camera jumped (a new camera mode, following another rider), one frame showed them at the wrong size, a near one filling the screen.
+- Race servers with simbici accounts: a rider who signed in again while the server was checking sign-ins at the start is no longer withdrawn because of the old sign-in, and a race cancelled or ended during that check no longer disconnects riders with an error.
+- README pictures: the routes, look and activity screenshots show the simbici name (they still showed the old name). The screenshot script's saved ride is whole again: it was ridden on the script's event loop, where a checkpoint written after the final save replaced it with its first minute.
+- Local riders: the route builder remembers each rider's last map view separately, and never a guest's.
+- Remove copies removes nothing when a rider's race list can't be read, instead of risking a route copy a race still needs.
+- When OpenStreetMap's servers were busy the first time a route was opened, the ride had no buildings for the rest of the session; the 3D view now asks again a few minutes later.
+- The project website shows its share picture when a link to it is posted.
+- A building whose ground falls away behind it stands on the ground at its street side: shop fronts and doors are no longer sunk below the street (the walls reach down to the lowest corner).
+- Side roads lie on the ground where it folds (the edge of a cutting, a crest): the terrain no longer pokes through them in jagged patches, and beside a road in a cutting they no longer run under the bank.
+- Road signs seen in Mapillary's photos look like the region's: in North America a regulatory sign (a speed limit, no parking...) is a white plate and a warning a yellow diamond, instead of Europe's red-rimmed disc and triangle everywhere. No-entry signs (a red disc with a white bar) and one-way signs (a black plate with an arrow in North America, a blue square elsewhere) are drawn as such. Routes already downloaded fetch their street furniture again once.
+- The website's guide page (the README) is published at README.html, with its links pointing at the site's pages.
+- The website's guide page (the README) is published again next to the landing page.
+- Very steep climbs: modest watts no longer stall the bike at 0 km/h. The force the pedals push with was capped below 3.6 km/h, so 150 W up 20 % (3.2 km/h) or 200 W up 25 % (3.4 km/h) slowed to a standstill. The speed now comes from the energy the pedals add each step, exact from a standstill with no cap, so every climb rides at its steady speed. Pacers and race bots ride the same physics.
+- The handlebar d-pad couldn't reach Repeat, Pacers, Test ride and Ride under a long route list.
+- Tunnels are no longer ridden as climbs over the hill above them: on routes whose heights come from the elevation model, the road now runs level from one portal to the other (OpenStreetMap tunnels), and the 3D view draws the tunnel with its lights instead of cutting the hill open.
+- Stopping simbici (Ctrl+C) with a page open no longer waits up to a minute.
 
 ## [0.3.0] - 2026-12-18
 

@@ -30,6 +30,11 @@ If a change spans several types, add one file per type: `<branch>-fixed.md`, `<b
 **Changes nobody would notice:** for tests only, refactors and tooling, add
 `changes/<branch>.skip` instead. It holds one line saying why.
 
+**CHANGELOG.md:** after adding or changing a fragment, run `python scripts/changelog.py unreleased`
+to bring the changelog's "Unreleased" section up to date, and commit it with the fragment. The
+tests fail when that section doesn't match the fragments. If two pull requests both change it,
+merge and run the command again.
+
 **Checking:** `python -m pytest` runs the checker (tests/test_changelog.py). On a branch that
 changes `simbici/`, `pyproject.toml`, the launch scripts or `LICENSE` without a fragment, the
 checker fails. Run it by hand with `python scripts/changelog.py check`.
