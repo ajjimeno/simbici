@@ -281,6 +281,8 @@ function loadScenery(id, tries, ask = ++sceneryAsk) {
     // OpenStreetMap couldn't be read (its servers are busy at times): ask again while the route is open
     if (sc && !sc.version && sc.retry_s > 0)
       setTimeout(() => { if (world.routeId === id && ask === sceneryAsk) loadScenery(id, tries, ask); }, Math.min(600, sc.retry_s + 2) * 1000);
+    // the route's heights changed (through its tunnels, not over the hills): load it again
+    if (sc && sc.route_changed && world.routeId === id && !app.riding) { loadRoutes(); selectRoute(id); return; }
     if (sc && sc.version && world.routeId === id) {
       world.setScenery(sc);
       app.streetNames = { id, names: Array.isArray(sc.names) ? sc.names : [] };

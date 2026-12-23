@@ -680,6 +680,7 @@ class RouteGeo {
   reset() {
     this.half = new Float32Array(this.n).fill(ROAD_HALF);
     this.bridge = new Uint8Array(this.n);
+    this.tunnel = new Uint8Array(this.n);
     this.cell = 40;
     this.grid = new Map();
     for (let i = 0; i < this.n - 1; i++) {
@@ -730,6 +731,7 @@ class RouteGeo {
       // a little narrower than the mapped width: that includes the gutters and painted edges
       this.half[i] = w ? Math.max(1.6, Math.min(4.6, w[2] / 2 - 0.15)) : ROAD_HALF;
       this.bridge[i] = this.d[i] >= 0 && this.d[i] <= this.length && inRange(sc.bridges, this.d[i]) ? 1 : 0;
+      this.tunnel[i] = this.d[i] >= 0 && this.d[i] <= this.length && inRange(sc.tunnels, this.d[i]) ? 1 : 0;
     }
     // ease width changes over ~60 m so the road never steps
     const h = Float32Array.from(this.half);
@@ -789,7 +791,7 @@ class RouteGeo {
         t = Math.max(0, Math.min(1, t));
         const px = ax + dx * t, pz = az + dz * t;
         const d = Math.hypot(x - px, z - pz);
-        if (d < bestD) { const l = Math.sqrt(L) || 1; bestD = d; best = { dist: d, x: px, z: pz, y: this.y[i] + (this.y[i + 1] - this.y[i]) * t, half: this.half[i], bridge: this.bridge[i] && this.bridge[i + 1], tx: dx / l, tz: dz / l, i }; }
+        if (d < bestD) { const l = Math.sqrt(L) || 1; bestD = d; best = { dist: d, x: px, z: pz, y: this.y[i] + (this.y[i + 1] - this.y[i]) * t, half: this.half[i], bridge: this.bridge[i] && this.bridge[i + 1], tunnel: this.tunnel[i] || this.tunnel[i + 1], tx: dx / l, tz: dz / l, i }; }
       }
     }
     return best;
@@ -853,6 +855,7 @@ function clearRoad(pos, b, segs, road, coarse) {
         Math.max(az, bz) < b.z0 - pad || Math.min(az, bz) > b.z1 + pad) continue;
     const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
     if (!L) continue;
+    if (road.tunnel && road.tunnel[i] && road.tunnel[i + 1]) continue;     // a tunnel: under the hill
     const nx = -dz / L, nz = dx / L;
     // under a bridge deck keep the clearance the near carving gives; coarse rings also stay
     // clear of the widest road OpenStreetMap may give it later, so they never need rebuilding
@@ -916,7 +919,9 @@ function terrainGeometry(b, dem, segs, road, skirt, carve = true, surf = null, c
     let Y = pos[(j * n + i) * 3 + 1];
     if (road && carve) {  // carve the road bed so the ribbon sits in a cutting, not on the hillside
       const r = road.nearest(X, Z, 32);
-      if (r && r.bridge) {   // a bridge: only cut what would poke through the deck; the valley stays open
+      if (r && r.tunnel) {
+        // a tunnel: the hill stays over it (only its mouths are cut, by the road either side)
+      } else if (r && r.bridge) {   // a bridge: only cut what would poke through the deck; the valley stays open
         if (r.dist < r.half + 3) Y = Math.min(Y, r.y - 2.5);
       } else if (r) {
         const bed = r.y - 0.4;
@@ -1466,6 +1471,7 @@ export class World {
     this.sideRoads = Array.isArray(sc.roads) && sc.roads.length ? new SideRoads(sc.roads, this.origin) : null;
     this.setRoadside(sc);
     this.town = townCells(sc, this.origin);
+    this.makeTunnels(sc.tunnels);
     this.buildingRings = (sc.buildings || []).filter((b) => Array.isArray(b?.p) && b.p.length >= 3 && !b.pt)
       .map((b) => b.p.map(([la, lo]) => this.origin.toLocal(lo, la)));
     this.makePavements();
@@ -1480,6 +1486,59 @@ export class World {
     for (const f of this.furniture) this.scene.add(f);
     if (this.signSpec) this.setClimbSigns(this.signSpec);     // the road's real width moves them
     this.recarveNear();
+  }
+
+  // Tunnels (OpenStreetMap): a concrete arch over the road through the hill, lamps along its
+  // crown, so riding through shows the tunnel, not the sky through the hill's underside.
+  makeTunnels(list) {
+    if (this.tunnelMesh) { for (const o of this.tunnelMesh) { this.scene.remove(o); o.geometry.dispose(); } this.tunnelMesh = null; }
+    if (!Array.isArray(list) || !list.length || !this.geo) return;
+    // the section: walls from below the road (the ground beside it may fall away) up to an arch
+    const prof = [[1, -6]];
+    for (let j = 0; j <= 10; j++) { const th = Math.PI * j / 10; prof.push([Math.cos(th), Math.sin(th) * 1.35]); }
+    prof.push([-1, -6]);
+    const geo = this.geo, SEG = prof.length - 1, pos = [], col = [], idx = [], lamps = [];
+    const v = new THREE.Vector3(), a = new THREE.Vector3(), c = new THREE.Vector3();
+    for (const [d0, d1] of list) {
+      if (!(d1 > d0)) continue;
+      const k0 = pos.length / 3, steps = Math.max(2, Math.ceil((d1 - d0) / 3));
+      for (let s = 0; s <= steps; s++) {
+        const d = d0 + (d1 - d0) * s / steps;
+        geo.atRoad(d, v); geo.atRoad(d + 1, a); geo.atRoad(d - 1, c);
+        let tx = a.x - c.x, tz = a.z - c.z; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
+        // a railway tunnel's size at least (5.4 m high), so the chase camera stays inside
+        const nx = -tz, nz = tx, r = Math.max(4, geo.halfAt(d) + 1.8);
+        for (const [px, py] of prof) {
+          const ox = px * r, oy = py < 0 ? py : py * r;
+          pos.push(v.x + nx * ox, v.y + 0.1 + oy, v.z + nz * ox);
+          const k = 0.45 + 0.4 * Math.max(0, py);          // lighter up by the lamps
+          col.push(0.55 * k, 0.53 * k, 0.5 * k);
+        }
+        if (s % 5 === 0) lamps.push([v.x, v.y + 0.1 + r * 1.35 - 0.05, v.z, Math.atan2(tx, tz)]);
+      }
+      for (let s = 0; s < steps; s++) for (let j = 0; j < SEG; j++) {
+        const p = k0 + s * (SEG + 1) + j, q = p + SEG + 1;
+        idx.push(p, q, p + 1, p + 1, q, q + 1);
+      }
+    }
+    if (!pos.length) return;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx);
+    // lit by its lamps, not by the sun nor darkened by the hill's shadow
+    const tube = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    const out = [tube];
+    if (lamps.length) {
+      const lg = new THREE.BoxGeometry(0.25, 0.08, 1.4);
+      const im = new THREE.InstancedMesh(lg, new THREE.MeshBasicMaterial({ color: 0xffd9a0 }), lamps.length);
+      const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), p = new THREE.Vector3();
+      lamps.forEach(([x, y, z, yaw], i) => { q.setFromAxisAngle(up, yaw); m.compose(p.set(x, y, z), q, one); im.setMatrixAt(i, m); });
+      im.computeBoundingSphere();
+      out.push(im);
+    }
+    for (const o of out) this.scene.add(o);
+    this.tunnelMesh = out;
   }
 
   // Pavements and kerbs along the route where it runs between buildings (pavementWidths).
@@ -1870,6 +1929,7 @@ export class World {
     this.sunLighting();
     this.scenery = null; this.sideRoads = null; this.rsTiles = null; this.roadsideCrossings = null; this.town = null;
     this.buildingRings = null;
+    this.makeTunnels(null);
     if (this.pavement) { this.scene.remove(this.pavement); this.pavement.geometry.dispose(); this.pavement = null; }
     // the road follows the elevation used for riding; terrain is carved to match
     this.geo = new RouteGeo(route, this.origin);

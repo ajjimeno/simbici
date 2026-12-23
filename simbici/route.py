@@ -396,6 +396,52 @@ def build_route(data: bytes | str, name: str = "", elevation_source: str = "auto
     return route
 
 
+TUNNEL_PAD_M = 200.0     # the smoothed elevation model's bump over a tunnel spreads this far past it
+
+
+def through_tunnels(route: dict, tunnels: list) -> bool:
+    """A route whose heights came from the elevation model goes over the hill above each
+    tunnel (a false climb, Orpesa's 13 % to 77 m): there the road runs straight from one
+    side to the other instead. ``tunnels``: [[d0, d1], ...] from OpenStreetMap (osm.build).
+    Changes the route in place; True if it changed (done once: route["tunnels"])."""
+    tunnels = [[float(a), float(b)] for a, b in tunnels or [] if b > a]
+    pts = route.get("points") or []
+    dem = route.get("ele_dem")
+    if not tunnels or route.get("tunnels") == tunnels or len(pts) < 2:
+        return False
+    # only heights from the elevation model (a GPS track's own heights go through the tunnel)
+    if not dem or len(dem) != len(pts) or max(abs(p[2] - e) for p, e in zip(pts, dem)) > 0.05:
+        route["tunnels"] = tunnels
+        return False
+    d = [p[3] for p in pts]
+    ele = [p[2] for p in pts]
+    for a, b in tunnels:
+        lo, hi = max(d[0], a - TUNNEL_PAD_M), min(d[-1], b + TUNNEL_PAD_M)
+        i0 = max(0, bisect.bisect_left(d, lo) - 1)
+        i1 = min(len(d) - 1, bisect.bisect_right(d, hi))
+        if i1 - i0 < 2:
+            continue
+        e0, e1, span = ele[i0], ele[i1], d[i1] - d[i0]
+        # a route that starts (or ends) in or by the tunnel: its end there is on the hill, so
+        # the road takes the height of the other side
+        if lo <= d[0] and hi >= d[-1]:
+            continue
+        if lo <= d[0]:
+            e0 = e1
+            i0 -= 1                      # the first point is levelled too
+        elif hi >= d[-1]:
+            e1 = e0
+            i1 += 1
+        for i in range(max(0, i0 + 1), min(len(d), i1)):
+            ele[i] = e0 + (e1 - e0) * (d[i] - d[i0]) / span
+    for p, e in zip(pts, ele):
+        p[2] = round(e, 2)
+    route["ele_dem"] = [p[2] for p in pts]
+    route["ascent_m"] = round(ascent(ele), 1)
+    route["tunnels"] = tunnels
+    return True
+
+
 def shareable(data: dict) -> dict:
     """The route as other simbicis get it (group rides, race servers): without the ride
     recorded in the imported file (someone's times are theirs to share, not the route's)."""

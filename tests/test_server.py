@@ -660,6 +660,57 @@ def test_scenery_says_when_to_ask_again_after_overpass_failed(env, monkeypatch):
     run(go())
 
 
+def test_a_route_goes_through_its_tunnels_once_unless_ridden_or_a_copy(env, monkeypatch):
+    """Heights from the elevation model and a tunnel in OpenStreetMap: the stored route runs
+    level through it, once, and the page is told to load the route again. Not a copy of
+    another simbici's route (the host's road, by fingerprint), nor the route being ridden."""
+    from simbici import osm
+    from simbici.route import RouteStore, route_fingerprint
+    from simbici import config
+    monkeypatch.setattr(osm, "overpass", lambda q, urls=None: {"elements": []})
+    monkeypatch.setattr(osm, "_failed", {})
+    real = osm.fetch
+    monkeypatch.setattr(osm, "fetch", lambda *a, **k: {**real(*a, **k), "tunnels": [[400.0, 900.0]]})
+
+    def hill(store, rid, **extra):
+        r = store.get(rid)
+        for p in r["points"]:
+            p[2] = round(100 + max(0.0, 80 * (1 - abs(p[3] - 650) / 400)), 2)
+        r["ele_dem"] = [p[2] for p in r["points"]]
+        r.update(extra)
+        store.save(r)
+        return route_fingerprint(r)
+
+    async def go():
+        c = await client()
+        try:
+            store = RouteStore(config.routes_dir())
+            ids = [(await (await upload(c, "/api/routes", CLIMB)).json())["id"] for _ in range(3)]
+            own, copy, ridden = ids
+            fp = {own: hill(store, own), copy: hill(store, copy, copy_of={"id": "x", "route_hash": "h", "kind": "group copy"}),
+                  ridden: hill(store, ridden)}
+            core = c.server.app[server.CORE]
+            ws = await c.ws_connect("/ws")
+            await ws.send_json({"cmd": "start_route", "route_id": ridden})
+            for _ in range(100):
+                if core.session:
+                    break
+                await asyncio.sleep(0.02)
+            a = await (await c.get(f"/api/routes/{own}/scenery")).json()
+            assert a["route_changed"] and a["tunnels"] == [[400.0, 900.0]]
+            r = store.get(own)
+            assert route_fingerprint(r) != fp[own] and max(p[2] for p in r["points"]) < 101
+            b = await (await c.get(f"/api/routes/{own}/scenery")).json()
+            assert "route_changed" not in b                                   # once
+            for rid in (copy, ridden):
+                x = await (await c.get(f"/api/routes/{rid}/scenery")).json()
+                assert "route_changed" not in x and route_fingerprint(store.get(rid)) == fp[rid]
+            await ws.close()
+        finally:
+            await c.close()
+    run(go())
+
+
 def test_imagery_switches_to_bing_only_with_a_cesium_token(env):
     async def go():
         c = await client()
