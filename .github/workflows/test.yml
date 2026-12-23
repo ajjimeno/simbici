@@ -15,9 +15,50 @@ concurrency:              # a newer push to the same pull request cancels the ol
   group: tests-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Branch protection requires one check, "tests passed" (and gitleaks): the full matrix for
+# anything that ships or tests code, and only the documentation's tests (links, names,
+# changelog) on Linux when a pull request changes nothing but docs and the site.
 jobs:
+  changes:
+    name: what changed
+    runs-on: ubuntu-latest
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ] || [ -z "$BASE" ]; then
+            echo "code=true" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          # docs and the site: top-level Markdown and HTML, changes/, docs/, assets/, _layouts/, _config.yml
+          other=$(git diff --name-only "$BASE"...HEAD | grep -vE '^([^/]+\.(md|html)|changes/.*|docs/.*|assets/.*|_layouts/.*|_config\.yml)$' || true)
+          echo "changed outside the docs: ${other:-nothing}"
+          if [ -n "$other" ]; then echo "code=true" >> "$GITHUB_OUTPUT"; else echo "code=false" >> "$GITHUB_OUTPUT"; fi
+
+  docs:
+    name: docs only
+    needs: changes
+    if: needs.changes.outputs.code == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev]"
+      # every test that reads the docs or the site (links, names, changelog, documented settings)
+      - run: python -m pytest -q $(grep -lE 'README|CHANGELOG|docs/|assets/|index\.html|guide\.html|_layouts|changes/' tests/*.py)
+
   unit:
     name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     runs-on: ${{ matrix.runner || matrix.os }}
     timeout-minutes: 30          # a run takes 5-10 min; a hung test shouldn't hold a PR for 6 h
     strategy:
@@ -46,3 +87,18 @@ jobs:
           python -m simbici route list
           python -m simbici workout list
 
+  passed:
+    name: tests passed
+    needs: [changes, docs, unit]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          CHANGES: ${{ needs.changes.result }}
+          DOCS: ${{ needs.docs.result }}
+          UNIT: ${{ needs.unit.result }}
+        run: |
+          echo "what changed: $CHANGES, docs only: $DOCS, full tests: $UNIT"
+          [ "$CHANGES" = success ] || exit 1
+          # one of the two ran and passed; the other was skipped
+          { [ "$UNIT" = success ] && [ "$DOCS" = skipped ]; } || { [ "$DOCS" = success ] && [ "$UNIT" = skipped ]; }
