@@ -28,7 +28,7 @@ OVERPASS = [
     "https://overpass.private.coffee/api/interpreter",
 ]
 USER_AGENT = "simbici/0.1 (source-available indoor cycling; route scenery)"
-VERSION = 7                 # bump when the cached format changes (3: side roads, 4: shop fronts, 5: roadside, 6: trees, 7: names)
+VERSION = 8                 # bump when the cached format changes (3: side roads, 4: shop fronts, 5: roadside, 6: trees, 7: names, 8: rides)
 BUILDING_RADIUS = 250       # m either side of the route
 SIDE_ROAD_RADIUS = 150      # m: the other roads drawn beside the route
 MAX_SIDE_ROAD_POINTS = 60000
@@ -125,11 +125,95 @@ def _corridor(points: list, step: float = 120.0) -> list[tuple[float, float]]:
     return out
 
 
+# Fairground rides (attraction=*), drawn by web/rides.js: a roller coaster's track on its
+# supports, spinning rides, swing and drop towers, big wheels and carousels.
+RIDE_ATTRACTIONS = {"roller_coaster", "amusement_ride", "big_wheel", "carousel", "drop_tower",
+                    "swing_carousel", "bumper_car", "pirate_ship"}
+MAX_RIDES = 300
+_WOOD_COASTER = re.compile(r"scenic railway|wooden|\bwood|historic", re.I)
+
+
+def rides(elements: list, frame: "Frame", idx: "RouteIndex", dem: Optional[Callable] = None) -> list:
+    """The fairground rides near the route: {"k": kind, "p": [lat, lon] or [[lat, lon], ...],
+    "g": ground m, "h": height m?, "w": 1 (a wooden coaster)?}. Kinds: "coaster" (its track, a
+    line), "ride" (a ring or a point), "wheel", "carousel", "drop", "swing", "ship". Ones that are
+    buildings are drawn as buildings."""
+    out = []
+    for e in elements:
+        t = e.get("tags", {})
+        a = t.get("attraction")
+        if a not in RIDE_ATTRACTIONS or "building" in t or len(out) >= MAX_RIDES:
+            continue
+        name = str(t.get("name", ""))
+        if e.get("type") == "node":
+            if "lat" not in e:
+                continue
+            p = [round(e["lat"], 7), round(e["lon"], 7)]
+            pts = [p]
+        else:
+            pts = [[round(g["lat"], 7), round(g["lon"], 7)] for g in e.get("geometry") or [] if g]
+            if len(pts) < 2:
+                continue
+            p = pts
+        closed = len(pts) >= 4 and pts[0] == pts[-1]
+        if a == "roller_coaster":
+            # a point, or its area (a closed way is a track loop unless it says it's an area)
+            if len(pts) < 2 or (closed and (t.get("area") == "yes" or t.get("roller_coaster") == "area")):
+                continue
+            k = "coaster"
+        elif a == "big_wheel" or re.search(r"\bwheel\b|observation", name, re.I):
+            k = "wheel"
+        elif a == "drop_tower" or re.search(r"\bdrop\b|\btower\b", name, re.I):
+            k = "drop"
+        elif a == "swing_carousel" or re.search(r"\bswing|chair ?o|wave swinger|sky ?rider", name, re.I):
+            k = "swing"
+        elif a == "carousel" or re.search(r"carousel|merry|carrousel", name, re.I):
+            k = "carousel"
+        elif a == "pirate_ship" or re.search(r"pirate|ship|galleon", name, re.I):
+            k = "ship"
+        else:
+            k = "ride"
+        if k != "coaster" and len(pts) >= 2 and not closed:
+            continue                            # a line that isn't a track: no outline to stand on
+        xy = [frame.xy(la, lo) for la, lo in pts]
+        cx, cy = _centre(xy)
+        r = idx.nearest(cx, cy, BUILDING_RADIUS + 60)
+        if k != "coaster" and r is None:
+            continue
+        rec = {"k": k, "p": p}
+        h = _num(t.get("height"))
+        if h and 2 <= h <= 150:
+            rec["h"] = h
+        if k == "coaster" and (t.get("material") == "wood" or t.get("roller_coaster:material") == "wood"
+                               or _WOOD_COASTER.search(name)):
+            rec["w"] = 1
+        if k == "coaster" and t.get("covered") == "yes":
+            rec["c"] = 1
+        out.append(rec)
+    if dem is not None and out:
+        lats, lons, own = [], [], []
+        for i, rec in enumerate(out):
+            ps = [rec["p"]] if not isinstance(rec["p"][0], list) else rec["p"]
+            for la, lo in ps[::max(1, len(ps) // 12)]:
+                lats.append(la); lons.append(lo); own.append(i)
+        try:
+            hs = dem(lats, lons)
+        except Exception:
+            hs = None
+        if hs:
+            for i, rec in enumerate(out):
+                g = [h for h, o in zip(hs, own) if o == i and h is not None]
+                if g:
+                    rec["g"] = round(min(g), 1)
+    return out
+
+
 def query_text(points: list) -> str:
     poly = ",".join(f"{lat:.6f},{lon:.6f}" for lat, lon in _corridor(points))
     return (f"[out:json][timeout:120];("
             f"way[building](around:{BUILDING_RADIUS},{poly});"
             f"way[\"building:part\"](around:{BUILDING_RADIUS},{poly});"
+            f"nwr[attraction~\"^({'|'.join(sorted(RIDE_ATTRACTIONS))})$\"](around:{BUILDING_RADIUS},{poly});"
             f"node[shop](around:{BUILDING_RADIUS},{poly});"
             f"node[amenity~\"^({'|'.join(sorted(SHOP_AMENITIES))})$\"](around:{BUILDING_RADIUS},{poly});"
             f"way[barrier=guard_rail](around:30,{poly});"
@@ -797,6 +881,7 @@ def build(route: dict, osm: dict, dem: Optional[Callable] = None) -> dict:
         "rails": rails,
         "buildings": blds,
         "roads": side_roads(ways, frame, idx),
+        "rides": rides(osm.get("elements", []), frame, idx, dem),
         **roadside(osm.get("elements", []), ways, frame, idx),
     }
 

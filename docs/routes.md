@@ -21,7 +21,9 @@ building when unmapped), roof and wall colours and materials, building parts, an
 bell towers. Facades have a row of windows per storey and a door facing the road, in brick,
 stone, plaster, timber, concrete, glass or metal (plain colours at low quality), the road at its **real
 width**, **bridges** with parapets and piers over open valleys, and **guardrails** where they
-are mapped or wherever the mountainside drops away. The sun sits where it would at mid-morning
+are mapped or wherever the mountainside drops away. In amusement parks, the **rides** OpenStreetMap
+maps: roller coasters on their wooden trestles or steel columns, spinning and umbrella rides,
+swing and drop towers, big wheels, carousels and swinging ships. The sun sits where it would at mid-morning
 on that day at that latitude. Distant ranges 60–80 km away fade into the
 horizon haze, following the Earth's curvature, under a drifting cloud deck. A modelled road
 cyclist pedals at your real cadence, with feet that stay on the pedals, in jersey colours you
