@@ -129,7 +129,8 @@ function loadSurface(z, x, y) {
   const key = `${z}/${x}/${y}`;
   let p = surfaceAnswers.get(key);
   if (!p) {
-    p = fetch(`/api/surface/${key}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    p = fetch(`/api/surface/${key}`).then((r) => (r.ok ? r.json() : null))
+      .then((a) => (a && Array.isArray(a.f) ? a : null)).catch(() => null);      // {off} / {retry}: none
     p.then((a) => { if (!a) setTimeout(() => surfaceAnswers.delete(key), 600000); });   // ask again later
     surfaceAnswers.set(key, p);
     if (surfaceAnswers.size > 400) surfaceAnswers.delete(surfaceAnswers.keys().next().value);
@@ -146,7 +147,7 @@ async function loadSurfaceMask(z, x, y, level) {
   g.fillRect(0, 0, 256, 256);          // opaque: an edge pixel's colour is how much of it is covered
   const k = 256 * (1 << sh) / (a.extent || 4096);
   g.setTransform(k, 0, 0, k, -(x - ((x >> sh) << sh)) * 256, -(y - ((y >> sh) << sh)) * 256);
-  for (const kind of ['sand', 'water', 'sea']) {         // water over sand, the sea over both
+  for (const kind of ['sand', 'water', 'sea']) {         // water over sand, the sea over both (green, paved: below)
     g.fillStyle = SURFACE_FILL[kind];
     for (const [kk, rings] of a.f) {
       if (kk !== kind) continue;
@@ -159,7 +160,30 @@ async function loadSurfaceMask(z, x, y, level) {
       g.fill('evenodd');
     }
   }
-  return g.getImageData(0, 0, 256, 256).data;
+  const px = g.getImageData(0, 0, 256, 256).data;
+  for (let i = 3; i < px.length; i += 4) px[i] = 0;      // A: the town's (townDensity), none yet
+  // the land's use, for the town's ground: R green (never paved), G paved (always)
+  if (a.f.some(([kk]) => kk === 'green' || kk === 'paved')) {
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+    g.fillStyle = '#000';
+    g.fillRect(0, 0, 256, 256);          // (in pixels: the map's transform stays for the shapes)
+    g.restore();
+    for (const [kind, col] of [['green', 'rgb(255,0,0)'], ['paved', 'rgb(0,255,0)']]) {
+      g.fillStyle = col;
+      for (const [kk, rings] of a.f) {
+        if (kk !== kind) continue;
+        g.beginPath();
+        for (const r of rings) {
+          g.moveTo(r[0], r[1]);
+          for (let i = 2; i < r.length; i += 2) g.lineTo(r[i], r[i + 1]);
+          g.closePath();
+        }
+        g.fill('evenodd');
+      }
+    }
+    px.landUse = g.getImageData(0, 0, 256, 256).data;
+  }
+  return px;
 }
 // The tile's mask: Overture's, else the DEM's exact 0 m as the sea; null when it has neither.
 export function surfaceMask(dem, overture) {
@@ -186,6 +210,152 @@ function seaAt(px, u, v) {           // 0..1: how much of the sea is under this 
   const x = Math.min(255, Math.max(0, Math.round(u * 256 - 0.5))), y = Math.min(255, Math.max(0, Math.round(v * 256 - 0.5)));
   return px[(y * 256 + x) * 4 + 2] / 255;
 }
+// How built up the ground is: the map's buildings drawn on the tile (256 px) and blurred over
+// ~20 m, 0..255. Dense blocks (old towns, city centres) reach 120 and more; detached houses
+// in gardens stay well under. rings: [[x, z], ...] in scene metres; b: the tile's bounds.
+export function townDensity(rings, b) {
+  if (!rings.length) return null;
+  // drawn with a margin (the neighbours' buildings too), blurred, then cut to the tile: no seams
+  const P = 24, S = 256 + 2 * P;
+  const c = new OffscreenCanvas(S, S), g = c.getContext('2d');
+  const kx = 256 / (b.x1 - b.x0), kz = 256 / (b.z1 - b.z0);
+  g.fillStyle = '#fff';
+  g.beginPath();
+  for (const r of rings) {
+    g.moveTo(P + (r[0][0] - b.x0) * kx, P + (r[0][1] - b.z0) * kz);
+    for (let i = 1; i < r.length; i++) g.lineTo(P + (r[i][0] - b.x0) * kx, P + (r[i][1] - b.z0) * kz);
+    g.closePath();
+  }
+  g.fill('nonzero');
+  const out = new OffscreenCanvas(S, S), o = out.getContext('2d', { willReadFrequently: true });
+  o.filter = `blur(${Math.max(1, 14 * kx).toFixed(2)}px)`;
+  o.drawImage(c, 0, 0);
+  const a = o.getImageData(P, P, 256, 256).data, d = new Uint8ClampedArray(256 * 256);
+  for (let i = 0; i < d.length; i++) d[i] = a[i * 4 + 3];
+  return d;
+}
+const TOWN_MIN = 90;          // density (of 255) from which the ground is paved and no tree is guessed
+function townAt(px, u, v) {
+  if (!px) return 0;
+  const x = Math.min(255, Math.max(0, Math.floor(u * 256))), y = Math.min(255, Math.max(0, Math.floor(v * 256)));
+  return px[(y * 256 + x) * 4 + 3];
+}
+
+// Pavements along the route through towns: where buildings stand within a few metres of the
+// road on a side, a kerb 13 cm high and a paved strip to (nearly) their fronts. rings: the
+// buildings' outlines in scene metres. Returns { left, right }: the pavement's width at each
+// route point (0: none).
+export function pavementWidths(geo, rings) {
+  const n = geo.n, gap = [new Float32Array(n).fill(Infinity), new Float32Array(n).fill(Infinity)];
+  for (const ring of rings) {
+    // along every wall, every 4 m or so: a long front by the road counts all along
+    const pts = [];
+    for (let i = 0; i < ring.length; i++) {
+      const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
+      const k = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 4));
+      for (let j = 0; j < k; j++) pts.push([x0 + (x1 - x0) * j / k, z0 + (z1 - z0) * j / k]);
+    }
+    for (const [x, z] of pts) {
+      const r = geo.nearest(x, z, 20);
+      if (!r || r.bridge) continue;
+      const side = (x - r.x) * -r.tz + (z - r.z) * r.tx > 0 ? 0 : 1;    // 0: left of the direction of travel
+      const g = r.dist - r.half;
+      if (g < gap[side][r.i]) gap[side][r.i] = g;
+      if (r.i + 1 < n && g < gap[side][r.i + 1]) gap[side][r.i + 1] = g;
+    }
+  }
+  const out = [];
+  for (const s of [0, 1]) {
+    const w = new Float32Array(n);
+    // a side is built up where a building stands within 12 m of the road's edge within 25 m
+    // along the road (the gaps between buildings, side streets, keep their pavement)
+    for (let i = 0; i < n; i++) {
+      if (geo.bridge[i] || geo.d[i] < 0 || geo.d[i] > geo.length) continue;
+      let m = Infinity;
+      for (let k = i; k >= 0 && geo.d[i] - geo.d[k] <= 25; k--) m = Math.min(m, gap[s][k]);
+      for (let k = i + 1; k < n && geo.d[k] - geo.d[i] <= 25; k++) m = Math.min(m, gap[s][k]);
+      if (m <= 12) w[i] = Math.max(1.2, Math.min(3.5, m - 0.4));
+    }
+    // ease the width; drop stubs shorter than 15 m
+    const e = Float32Array.from(w);
+    for (let i = 0; i < n; i++) if (w[i] > 0) {
+      let sum = 0, c = 0;
+      for (let k = Math.max(0, i - 3); k <= Math.min(n - 1, i + 3); k++) if (w[k] > 0) { sum += w[k]; c++; }
+      e[i] = sum / c;
+    }
+    for (let i = 0; i < n;) {
+      if (!e[i]) { i++; continue; }
+      let j = i;
+      while (j + 1 < n && e[j + 1] > 0) j++;
+      if (geo.d[j] - geo.d[i] < 15) for (let k = i; k <= j; k++) e[k] = 0;
+      i = j + 1;
+    }
+    out.push(e);
+  }
+  return { left: out[0], right: out[1] };
+}
+const KERB = 0.13;
+// The pavements as one mesh: the kerb's face, the paved top and its outer face down into the
+// ground. `road` (as the road's ribbon): x metres from the kerb along the top, part (0 face,
+// 1 top), metres along the route.
+export function pavementGeometry(geo, widths) {
+  const pos = [], road = [], idx = [];
+  const n = geo.n;
+  for (const [s, w] of [[1, widths.left], [-1, widths.right]]) {
+    for (let i = 0; i < n - 1; i++) {
+      if (!(w[i] > 0 && w[i + 1] > 0)) continue;
+      const q = [];
+      for (const j of [i, i + 1]) {
+        const a = Math.max(0, j - 1), b = Math.min(n - 1, j + 1);
+        let dx = geo.x[b] - geo.x[a], dz = geo.z[b] - geo.z[a];
+        const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+        const nx = -dz * s, nz = dx * s, h0 = geo.half[j] - 0.05, h1 = geo.half[j] + w[j], y = geo.y[j] + 0.12;
+        q.push([[geo.x[j] + nx * h0, y - 0.15, geo.z[j] + nz * h0], [geo.x[j] + nx * h0, y + KERB, geo.z[j] + nz * h0],
+          [geo.x[j] + nx * h1, y + KERB, geo.z[j] + nz * h1], [geo.x[j] + nx * h1, y - 0.8, geo.z[j] + nz * h1], geo.d[j], w[j]]);
+      }
+      // three quads: kerb face (0-1), top (1-2), outer face (2-3)
+      for (const [p0, p1, part] of [[0, 1, 0], [1, 2, 1], [2, 3, 0]]) {
+        const k = pos.length / 3;
+        const A = q[0], B = q[1];
+        for (const [P, wd] of [[A, A[5]], [B, B[5]]]) {
+          pos.push(...P[p0], ...P[p1]);
+          const x0 = p0 === 1 ? 0 : p0 === 2 ? wd : 0, x1 = p1 === 2 ? wd : 0;
+          road.push(x0, part, P[4], 0, x1, part, P[4], 0);
+        }
+        // winding: faces outward from the road on the left side, mirrored on the right
+        if (s > 0) idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); else idx.push(k, k + 1, k + 2, k + 1, k + 3, k + 2);
+      }
+    }
+  }
+  if (!pos.length) return null;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('road', new THREE.Float32BufferAttribute(road, 4));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  return g;
+}
+// Light concrete slabs (40 cm, their joints darker), a granite kerb, worn in places.
+function pavementMaterial() {
+  const m = new THREE.MeshStandardMaterial({ color: 0xb9b3a8, roughness: 0.95, side: THREE.DoubleSide });
+  m.onBeforeCompile = (shader) => {
+    withRoadVarying(shader);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      {
+        vec2 q = vec2(vRoad.x, vRoad.z) / 0.4;
+        vec2 f = abs(fract(q) - 0.5), fw = max(fwidth(q), vec2(1e-4));
+        float joint = (1.0 - smoothstep(0.47 - fw.x, 0.5, f.x) * 0.0) * max(smoothstep(0.5 - 1.5 * fw.x, 0.5, f.x), smoothstep(0.5 - 1.5 * fw.y, 0.5, f.y));
+        float n = rNoise(vec2(vRoad.x * 0.7, vRoad.z * 0.25)) * 0.6 + rNoise(floor(q) * 0.37) * 0.4;
+        vec3 slab = vec3(0.6, 0.58, 0.54) * (0.86 + 0.22 * n) * (1.0 - 0.28 * joint);
+        float kerb = step(vRoad.y, 0.5) + (1.0 - smoothstep(0.0, 0.18, vRoad.x)) * step(0.5, vRoad.y);
+        vec3 granite = vec3(0.55, 0.54, 0.52) * (0.9 + 0.15 * rNoise(vec2(vRoad.z * 3.0, vRoad.x * 9.0)));
+        diffuseColor.rgb = mix(slab, granite, clamp(kerb, 0.0, 1.0));
+      }`);
+  };
+  m.customProgramCacheKey = () => 'pavement';
+  return m;
+}
+
 let noSurface = null;
 function surfaceTexture(px) {
   if (!px) return noSurface || (noSurface = new THREE.DataTexture(new Uint8Array(4), 1, 1));
@@ -261,7 +431,19 @@ const GRADE_GLSL = `{ float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114
 // deep blue, lighter toward the horizon where it mirrors the sky. Colours are linear.
 // Sand where the mask's G says so: warm and pale, keeping some of the picture's own light and
 // dark (wet sand, footprints, seaweed). A paler line where the water meets the land: the surf.
-const WATER_GLSL = (ripple) => `{ vec4 sf = texture2D(seaMap, vMapUv);
+// town: the near tiles pave the ground where the map's buildings stand close together (A):
+// a warm light grey keeping the picture's light and dark, slab joints up close.
+const WATER_GLSL = (ripple, town = false) => `{ vec4 sf = texture2D(seaMap, vMapUv);
+  ${town ? `{
+    float tn = smoothstep(${(TOWN_MIN - 30) / 255}, ${(TOWN_MIN + 40) / 255}, sf.a) * (1.0 - sf.r) * (1.0 - sf.g);
+    if (tn > 0.0) {
+      float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+      vec2 q = vWXZ2 / 0.6, fq = abs(fract(q) - 0.5);
+      float joint = smoothstep(0.42, 0.5, max(fq.x, fq.y)) * fade;
+      vec3 pave = vec3(0.6, 0.57, 0.52) * clamp(0.9 + (lum - 0.3) * 0.5, 0.82, 1.1) * (1.0 - 0.1 * joint);
+      diffuseColor.rgb = mix(diffuseColor.rgb, pave, tn * 0.82);
+    }
+  }` : ''}
   if (sf.g > 0.004) {
     float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
     vec3 sand = vec3(0.66, 0.55, 0.37) * clamp(0.75 + (lum - 0.3) * 0.6, 0.6, 1.1);
@@ -494,7 +676,7 @@ class RouteGeo {
         t = Math.max(0, Math.min(1, t));
         const px = ax + dx * t, pz = az + dz * t;
         const d = Math.hypot(x - px, z - pz);
-        if (d < bestD) { const l = Math.sqrt(L) || 1; bestD = d; best = { dist: d, x: px, z: pz, y: this.y[i] + (this.y[i + 1] - this.y[i]) * t, half: this.half[i], bridge: this.bridge[i] && this.bridge[i + 1], tx: dx / l, tz: dz / l }; }
+        if (d < bestD) { const l = Math.sqrt(L) || 1; bestD = d; best = { dist: d, x: px, z: pz, y: this.y[i] + (this.y[i + 1] - this.y[i]) * t, half: this.half[i], bridge: this.bridge[i] && this.bridge[i + 1], tx: dx / l, tz: dz / l, i }; }
       }
     }
     return best;
@@ -1138,6 +1320,10 @@ export class World {
     this.sideRoads = Array.isArray(sc.roads) && sc.roads.length ? new SideRoads(sc.roads, this.origin) : null;
     this.setRoadside(sc);
     this.town = townCells(sc, this.origin);
+    this.buildingRings = (sc.buildings || []).filter((b) => Array.isArray(b?.p) && b.p.length >= 3 && !b.pt)
+      .map((b) => b.p.map(([la, lo]) => this.origin.toLocal(lo, la)));
+    this.makePavements();
+    this.retown();
     for (const o of [this.road, this.shoulder]) if (o) this.scene.remove(o);
     for (const o of this.furniture || []) this.dropObject(o);
     this.road.geometry.dispose(); this.shoulder.geometry.dispose();
@@ -1148,6 +1334,48 @@ export class World {
     for (const f of this.furniture) this.scene.add(f);
     if (this.signSpec) this.setClimbSigns(this.signSpec);     // the road's real width moves them
     this.recarveNear();
+  }
+
+  // Pavements and kerbs along the route where it runs between buildings (pavementWidths).
+  makePavements() {
+    if (this.pavement) { this.scene.remove(this.pavement); this.pavement.geometry.dispose(); this.pavement = null; }
+    if (!this.buildingRings?.length || !this.geo) return;
+    const g = pavementGeometry(this.geo, pavementWidths(this.geo, this.buildingRings));
+    if (!g) return;
+    this.pavementMat ??= pavementMaterial();
+    this.pavement = new THREE.Mesh(g, this.pavementMat);
+    this.pavement.receiveShadow = true;
+    this.scene.add(this.pavement);
+  }
+
+  // A near tile's mask with the town's density in A (townDensity), from the buildings on it.
+  // Parks, gardens and pitches (lu's R) are never paved; squares (lu's G) always are.
+  withTown(px, b, lu = null) {
+    const m = 120, rings = (this.buildingRings || []).filter((r) => r.some(([x, z]) => x > b.x0 - m && x < b.x1 + m && z > b.z0 - m && z < b.z1 + m));
+    const d = townDensity(rings, b);
+    if (!d && !lu) return px;
+    const out = px ? new Uint8ClampedArray(px) : new Uint8ClampedArray(256 * 256 * 4);
+    for (let i = 0; i < 256 * 256; i++) {
+      const dense = d ? d[i] : 0;
+      out[i * 4 + 3] = lu ? Math.max(dense * (1 - lu[i * 4] / 255), lu[i * 4 + 1]) : dense;
+    }
+    return out;
+  }
+
+  // The buildings came: the near tiles already drawn get their town (paving, no guessed trees).
+  retown() {
+    for (const t of this.near.values()) {
+      if (t.dead || !t.mesh || !t.bounds) continue;
+      const base = t.sea ? Uint8ClampedArray.from(t.sea) : null;
+      if (base) for (let i = 3; i < base.length; i += 4) base[i] = 0;
+      t.sea = this.withTown(base, t.bounds, t.landUse);
+      const old = t.seaTex;
+      t.seaTex = t.sea ? surfaceTexture(t.sea) : null;
+      const u = t.mesh.material.userData.seaU;
+      if (u) u.value = t.seaTex || surfaceTexture(null);
+      if (old) old.dispose();
+      if (t.trees) { this.dropTrees(t); this.maybeTrees(t); }
+    }
   }
 
   // The road drawn on past the route's ends (RouteGeo.setEnds), without other scenery.
@@ -1398,6 +1626,8 @@ export class World {
     this.sky.material.uniforms.sunPosition.value.copy(this.sun);
     this.sunLighting();
     this.scenery = null; this.sideRoads = null; this.rsTiles = null; this.roadsideCrossings = null; this.town = null;
+    this.buildingRings = null;
+    if (this.pavement) { this.scene.remove(this.pavement); this.pavement.geometry.dispose(); this.pavement = null; }
     // the road follows the elevation used for riding; terrain is carved to match
     this.geo = new RouteGeo(route, this.origin);
     this.lastDir = null;
@@ -2114,11 +2344,12 @@ export class World {
 
   nearMaterial(map, sea) {
     const m = new THREE.MeshLambertMaterial({ map, color: new THREE.Color(1.12, 1.12, 1.1) });
-    const detail = this.detail, dry = this.dryU;
+    const detail = this.detail, dry = this.dryU, seaU = { value: sea };
+    m.userData.seaU = seaU;     // the mask is swapped when the town's buildings come (retown)
     m.onBeforeCompile = (sh) => {
       sh.uniforms.detailMap = { value: detail };
       sh.uniforms.dry = dry;
-      sh.uniforms.seaMap = { value: sea };
+      sh.uniforms.seaMap = seaU;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2;\nvarying vec3 vWN2;')
         .replace('#include <project_vertex>', `#include <project_vertex>
           vW2 = (modelMatrix * vec4(transformed, 1.0)).xyz;
@@ -2134,7 +2365,7 @@ export class World {
           float d2 = texture2D(detailMap, vWXZ2 / 41.0).r;
           diffuseColor.rgb *= mix(1.0, (d1 * 0.6 + d2 * 0.4) * 1.55 + 0.22, fade * 0.85);
           ${GRADE_GLSL}
-          ${WATER_GLSL('w *= mix(1.0, texture2D(detailMap, vWXZ2 / 23.0).r * 0.5 + 0.75, fade);')}`);
+          ${WATER_GLSL('w *= mix(1.0, texture2D(detailMap, vWXZ2 / 23.0).r * 0.5 + 0.75, fade);', true)}`);
     };
     m.customProgramCacheKey = () => 'near-terrain';
     return m;
@@ -2196,6 +2427,7 @@ export class World {
       const tex = new THREE.CanvasTexture(img);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = this.maxAniso;
+      if (isNear) { t.landUse = ov?.landUse || null; t.sea = this.withTown(t.sea, b, t.landUse); }
       t.seaTex = t.sea ? surfaceTexture(t.sea) : null;
       const sea = t.seaTex || surfaceTexture(null);
       const mat = isNear ? this.nearMaterial(tex, sea) : this.farMaterial(tex, level === 1 ? this.holeU : this.holeFarU, sea);
@@ -2308,7 +2540,7 @@ export class World {
         const lum = 0.3 * r + 0.59 * g + 0.11 * bl;
         // forest canopy in imagery: darkish, green-dominant (and not the sea, which can look so)
         if (!(lum < 95 && g >= r * 0.98 && g >= bl * 0.95 && g - bl > 4)) continue;
-        if (wetOrSand(t.sea, u, v)) continue;
+        if (wetOrSand(t.sea, u, v) || townAt(t.sea, u, v) > TOWN_MIN) continue;   // (in a town: mostly shadows)
         const road = roadDist(X, Z);   // a cell far from the road needn't ask exactly how far it is
         const rd = road < 12 + CELL ? this.geo.nearest(X, Z, 12) : null;   // keep off the road (at its real width)
         if (rd && rd.dist < rd.half + 7) continue;
@@ -2360,7 +2592,7 @@ export class World {
         const k = (Math.floor(v * W) * W + Math.floor(u * W)) * 4;
         const r = px[k], g = px[k + 1], bl = px[k + 2], lum = 0.3 * r + 0.59 * g + 0.11 * bl;
         if (!(lum >= 45 && lum < 140 && g >= r * 0.95 && g > bl + 6)) continue;   // greenish, not bare
-        if (wetOrSand(t.sea, u, v)) continue;
+        if (wetOrSand(t.sea, u, v) || townAt(t.sea, u, v) > TOWN_MIN) continue;
         // the cell's distance is within ~14 m of the spot's: only near the band's edges ask exactly
         let edge = road - 4;
         if (road < inner + 22 || road > outer - 10) {

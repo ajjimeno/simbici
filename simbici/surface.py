@@ -9,8 +9,9 @@ PMTiles vector tiles (zoom 0 to 13). The 3D view asks for one base tile at a tim
 and the sand, lays the sea flat and keeps trees off both.
 
 A tile's answer: {"z", "x", "y", "extent", "f": [[kind, [ring, ...]], ...]}, kind "sea" (the
-ocean, laid flat at 0 m), "water" (lakes, rivers, reservoirs: coloured where they are) or
-"sand"; a ring is a flat [x0, y0, x1, y1, ...] list in tile units (0..extent, y down), holes
+ocean, laid flat at 0 m), "water" (lakes, rivers, reservoirs: coloured where they are), "sand",
+"green" (parks, gardens, pitches, fields, woods: a town's ground isn't paved there) or "paved"
+(squares and pedestrian streets: paved however few buildings stand round them); a ring is a flat [x0, y0, x1, y1, ...] list in tile units (0..extent, y down), holes
 included (filled even-odd). Answers are cached on disk per release and tile; a tile that
 couldn't be read (offline, server down) is not cached, and the 3D view falls back to the
 elevation model's exact 0 m for the sea.
@@ -34,13 +35,18 @@ log = logging.getLogger("simbici.surface")
 
 MAX_ZOOM = 13                # the base archive's deepest tiles
 FALLBACK_URL = "https://tiles.overturemaps.org/2026-12-16.0/base.pmtiles"
-VERSION = 1                  # of the cached answers
+VERSION = 2                  # of the cached answers
 RETRY_S = 600                # after a failed read, ask again this much later
 SEA = {"ocean"}
 # water subtypes drawn as water (swimming pools and fountains are left to the buildings' level)
 WATER = {"lake", "pond", "reservoir", "river", "stream", "canal", "water", "lagoon", "wastewater", "physical"}
 WATER_CLASSES_NOT = {"swimming_pool", "fountain", "cape", "bay", "strait", "sea", "ocean"}   # points/labels
 SAND_CLASSES = {"beach", "sand", "dune", "shingle"}
+# in a town: never paved (parks, gardens, pitches, fields)...
+GREEN_USE = {"park", "recreation", "horticulture", "agriculture", "managed", "protected", "golf"}
+GREEN_LAND = {"grass", "forest", "shrub", "tree", "wetland", "crop"}
+# ...and always paved (squares, pedestrian streets)
+PAVED_USE = {"pedestrian"}
 
 _lock = threading.Lock()
 _archive: Optional[overture.Archive] = None
@@ -123,6 +129,13 @@ def kind_of(layer: str, tags: dict) -> Optional[str]:
         return "water" if sub in WATER or cls in WATER else None
     if layer == "land" and (sub == "sand" or cls in SAND_CLASSES):
         return "sand"
+    if layer == "land" and sub in GREEN_LAND:
+        return "green"
+    if layer == "land_use":
+        if sub in PAVED_USE:
+            return "paved"
+        if sub in GREEN_USE:
+            return "green"
     return None
 
 
@@ -144,7 +157,7 @@ def features(data: bytes) -> tuple[int, list]:
                 vals.append(overture._value(v2))
             elif f2 == 5:
                 ext = v2
-        if name not in ("water", "land"):
+        if name not in ("water", "land", "land_use"):
             continue
         scale = extent / ext if ext else 1.0
         for fb in feats:

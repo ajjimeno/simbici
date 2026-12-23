@@ -309,7 +309,7 @@ async def smoke(chrome: str, workdir: Path, shots: Path | None, quality: str = "
     try:
         wait_http(base + "/")
         # no OpenStreetMap downloads from CI: they are slow and the public servers are shared
-        urllib.request.urlopen(urllib.request.Request(base + "/api/settings", data=json.dumps({"scenery_from_osm": False, "language": "en", "units": "metric"}).encode(),
+        urllib.request.urlopen(urllib.request.Request(base + "/api/settings", data=json.dumps({"scenery_from_osm": False, "water_from_overture": False, "language": "en", "units": "metric"}).encode(),
                                                       method="PUT", headers={"Content-Type": "application/json"}))
         samples = sorted((ROOT / "simbici" / "samples").glob("*.gpx"))
         for g in samples:

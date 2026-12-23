@@ -45,6 +45,8 @@ def base_tile():
                              ({"subtype": "human_made", "class": "swimming_pool"}, [[(0, 4000), (9, 4000), (9, 4009)]])])
             + _layer("land", [({"subtype": "sand", "class": "beach"}, [[(0, 2000), (4096, 2000), (4096, 2100), (0, 2100)]]),
                               ({"subtype": "forest", "class": "wood"}, [[(0, 3000), (90, 3000), (90, 3090)]])])
+            + _layer("land_use", [({"subtype": "pedestrian", "class": "plaza"}, [[(500, 3000), (600, 3000), (600, 3100)]]),
+                                  ({"subtype": "residential", "class": "residential"}, [[(0, 2500), (4096, 2500), (4096, 4096)]])])
             + _layer("building", [({"subtype": "residential"}, [[(5, 5), (9, 5), (9, 9)]])]))
 
 
@@ -74,7 +76,13 @@ def test_rings_keep_holes_and_kinds_follow_overture():
     assert surface.kind_of("water", {"subtype": "human_made", "class": "swimming_pool"}) is None
     assert surface.kind_of("water", {"subtype": "physical", "class": "bay"}) is None        # a label
     assert surface.kind_of("land", {"subtype": "sand", "class": "beach"}) == "sand"
-    assert surface.kind_of("land", {"subtype": "forest", "class": "wood"}) is None
+    assert surface.kind_of("land", {"subtype": "forest", "class": "wood"}) == "green"
+    assert surface.kind_of("land", {"subtype": "land", "class": "land"}) is None
+    assert surface.kind_of("land_use", {"subtype": "park", "class": "park"}) == "green"
+    assert surface.kind_of("land_use", {"subtype": "recreation", "class": "pitch"}) == "green"
+    assert surface.kind_of("land_use", {"subtype": "pedestrian", "class": "plaza"}) == "paved"
+    assert surface.kind_of("land_use", {"subtype": "residential", "class": "residential"}) is None
+    assert surface.kind_of("land_cover", {"subtype": "urban"}) is None
 
 
 def test_a_base_tile_gives_its_sea_lakes_and_beaches_and_is_cached(base, tmp_path):
@@ -82,7 +90,7 @@ def test_a_base_tile_gives_its_sea_lakes_and_beaches_and_is_cached(base, tmp_pat
     t = surface.tile(z, x, y, tmp_path)
     assert t["extent"] == 4096 and (t["z"], t["x"], t["y"]) == (z, x, y)
     kinds = [k for k, _ in t["f"]]
-    assert kinds == ["sea", "water", "sand"]                      # no pool, no wood, no buildings
+    assert kinds == ["sea", "water", "sand", "green", "paved"]   # no pool, no buildings
     sea = t["f"][0][1]
     assert len(sea) == 2 and sea[1][:2] == [100, 100]             # the island's hole is kept
     n = len(asked)
@@ -116,10 +124,10 @@ def test_the_view_gets_the_tiles_and_a_404_when_turned_off(base, tmp_path, monke
         await c.start_server()
         try:
             r = await c.get(f"/api/surface/{z}/{x}/{y}")
-            assert r.status == 200 and [k for k, _ in (await r.json())["f"]] == ["sea", "water", "sand"]
+            assert r.status == 200 and [k for k, _ in (await r.json())["f"]] == ["sea", "water", "sand", "green", "paved"]
             assert (await c.get("/api/surface/14/0/0")).status == 404
             core.settings.water_from_overture = False
-            assert (await c.get(f"/api/surface/{z}/{x}/{y}")).status == 404
+            assert await (await c.get(f"/api/surface/{z}/{x}/{y}")).json() == {"off": True}
         finally:
             await c.close()
     asyncio.run(go())
