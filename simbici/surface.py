@@ -36,7 +36,7 @@ log = logging.getLogger("simbici.surface")
 
 MAX_ZOOM = 13                # the base archive's deepest tiles
 FALLBACK_URL = "https://tiles.overturemaps.org/2026-12-16.0/base.pmtiles"
-VERSION = 3                  # of the cached answers
+VERSION = 4                  # of the cached answers
 RETRY_S = 600                # after a failed read, ask again this much later
 SEA = {"ocean"}
 # water subtypes drawn as water (swimming pools and fountains are left to the buildings' level)
@@ -48,7 +48,7 @@ SAND_CLASSES = {"beach", "sand", "dune", "shingle"}
 # vineyards (planted in rows), other green ("green": parks, gardens, scrub). None of them is
 # paved in a town; squares and pedestrian streets ("paved") always are.
 FOREST_LAND = {"forest", "tree"}
-OPEN_LAND = {"grass", "crop", "wetland"}
+OPEN_LAND = {"grass", "wetland"}
 GREEN_LAND = {"shrub"}
 OPEN_USE_CLASSES = {"farmland", "meadow", "grass", "pitch", "golf_course", "farmyard", "greenhouse_horticulture"}
 GREEN_USE = {"park", "recreation", "horticulture", "agriculture", "managed", "protected", "golf"}
@@ -125,6 +125,32 @@ def _rings(geom: list[int]) -> list[list[int]]:
     return out
 
 
+def _lines(geom: list[int]) -> list[list[int]]:
+    """Every line of a vector-tile linestring, each a flat [x, y, ...] list in tile units."""
+    out: list[list[int]] = []
+    x = y = 0
+    line: list[int] = []
+    i = 0
+    while i < len(geom):
+        cmd, count = geom[i] & 7, geom[i] >> 3
+        i += 1
+        for _ in range(count):
+            if i + 1 >= len(geom):
+                break
+            dx, dy = geom[i], geom[i + 1]
+            i += 2
+            x += (dx >> 1) ^ -(dx & 1)
+            y += (dy >> 1) ^ -(dy & 1)
+            if cmd == 1 and line:
+                if len(line) >= 4:
+                    out.append(line)
+                line = []
+            line += [x, y]
+    if len(line) >= 4:
+        out.append(line)
+    return out
+
+
 def kind_of(layer: str, tags: dict) -> Optional[str]:
     sub, cls = tags.get("subtype"), tags.get("class")
     if layer == "water":
@@ -138,6 +164,8 @@ def kind_of(layer: str, tags: dict) -> Optional[str]:
     if layer == "land":
         if sub in FOREST_LAND:
             return "forest"
+        if sub == "crop":
+            return "crop"
         if sub in OPEN_LAND:
             return "open"
         if sub in GREEN_LAND:
@@ -147,15 +175,23 @@ def kind_of(layer: str, tags: dict) -> Optional[str]:
             return "paved"
         if cls in ("orchard", "vineyard"):
             return cls
+        if cls == "farmland":
+            return "crop"
         if cls in OPEN_USE_CLASSES or sub in ("agriculture", "managed"):
             return "open"
         if sub in GREEN_USE:
             return "green"
+    if layer == "infrastructure":
+        if sub == "pier" or cls == "pier":
+            return "pier"
+        if cls in ("breakwater", "groyne"):
+            return "breakwater"
     return None
 
 
 def features(data: bytes) -> tuple[int, list]:
-    """(extent, [[kind, rings], ...]) of a base tile's water and sand polygons."""
+    """(extent, [[kind, rings], ...]) of a base tile's water, sand and land polygons; piers and
+    breakwaters mapped as lines come as [kind, lines, 1] (each line a flat [x, y, ...] list)."""
     out, extent = [], 4096      # every ring in 0..4096, whatever its layer's extent
     for f, layer in overture._fields(data):
         if f != 3:
@@ -172,7 +208,7 @@ def features(data: bytes) -> tuple[int, list]:
                 vals.append(overture._value(v2))
             elif f2 == 5:
                 ext = v2
-        if name not in ("water", "land", "land_use"):
+        if name not in ("water", "land", "land_use", "infrastructure"):
             continue
         scale = extent / ext if ext else 1.0
         for fb in feats:
@@ -187,16 +223,16 @@ def features(data: bytes) -> tuple[int, list]:
                     gtype = v3
                 elif f3 == 4:
                     geom = overture._packed(v3)
-            if gtype != 3:
+            if gtype not in (2, 3):
                 continue
             kind = kind_of(name, tags)
-            if kind is None:
+            if kind is None or (gtype == 2 and kind not in ("pier", "breakwater")):
                 continue
-            rings = _rings(geom)
+            rings = _rings(geom) if gtype == 3 else _lines(geom)
             if scale != 1.0:
                 rings = [[round(c * scale) for c in r] for r in rings]
             if rings:
-                out.append([kind, rings])
+                out.append([kind, rings] if gtype == 3 else [kind, rings, 1])
     return extent, out
 
 
