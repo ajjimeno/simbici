@@ -344,6 +344,11 @@ async def smoke(chrome: str, workdir: Path, shots: Path | None, quality: str = "
             await b.until(f"window.simbici.world.routeId === '{rid}' && window.simbici.world.geo", 30, f"route {rid} in 3D")
             name = await b.js("return window.simbici.app.route.name;")
             print(f"  3D world built for {name}")
+        # ride a route with a climb (the climb panel is checked): not a flat one by the sea
+        hill = await b.js("return (window.simbici.app.routes.find(r => /Mt Hamilton/.test(r.name)) || {}).id || null;")
+        assert hill, "no Mt Hamilton sample route"
+        await b.js(f"document.querySelector('#route-list .card[data-id=\"{hill}\"]').click();")
+        await b.until(f"window.simbici.world.routeId === '{hill}' && window.simbici.world.geo", 30, "the climbing route in 3D")
         await asyncio.sleep(3)
         if shots:
             await b.shot(shots / "smoke-menu.png")

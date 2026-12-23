@@ -51,7 +51,7 @@ TREE_RADIUS = 40
 MAX_TREES = 15000
 TREE_ROW_STEP = 8.0         # m between the trees of a mapped tree row
 MARKED_CROSSINGS = {"zebra", "marked", "uncontrolled", "traffic_signals", "pelican", "toucan", "puffin"}
-RETRY_FAILED_S = 600        # after a failed download, try again this much later
+RETRY_FAILED_S = 180        # after a failed download, try again this much later (the 3D view asks again then)
 
 # metres per degree of latitude
 M_LAT = 111_320.0
@@ -1035,6 +1035,14 @@ def steep_side_rails(pts: list, idx: RouteIndex, dem: Callable, mapped: list) ->
 
 # ----------------------------------------------------------------- cache --
 _failed: dict[str, float] = {}
+
+
+def retry_in(rid: str) -> Optional[float]:
+    """Seconds until a route whose download failed can be asked for again; None if it didn't fail."""
+    t = _failed.get(rid)
+    if t is None:
+        return None
+    return max(5.0, RETRY_FAILED_S - (time.time() - t))
 
 
 def cache_path(cache_dir: Path, rid: str) -> Path:

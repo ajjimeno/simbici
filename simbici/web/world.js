@@ -118,6 +118,85 @@ async function loadDem(z, x, y, prio, alive, depth = 0) {
   return out;
 }
 
+// Water and beaches under the terrain: a 256x256 RGBA mask per terrain tile, north at the top
+// like its DEM and imagery. R: water (the sea, lakes, rivers), G: sand (beaches, dunes), B: the
+// sea (laid flat at 0 m). From Overture's base map (/api/surface, surface.py) when the server has
+// it; else the sea only, where the elevation tiles hold exactly 0 m (they do over open sea, while
+// beaches are 0.5 m and more, polders below 0 and lakes at their own height).
+const SURFACE_Z = [13, 10, 8];          // the base map's zoom for near, far and horizon tiles
+const surfaceAnswers = new Map();       // "z/x/y" -> Promise of the answer (null: none)
+function loadSurface(z, x, y) {
+  const key = `${z}/${x}/${y}`;
+  let p = surfaceAnswers.get(key);
+  if (!p) {
+    p = fetch(`/api/surface/${key}`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    p.then((a) => { if (!a) setTimeout(() => surfaceAnswers.delete(key), 600000); });   // ask again later
+    surfaceAnswers.set(key, p);
+    if (surfaceAnswers.size > 400) surfaceAnswers.delete(surfaceAnswers.keys().next().value);
+  }
+  return p;
+}
+const SURFACE_FILL = { sand: 'rgb(0,255,0)', water: 'rgb(255,0,0)', sea: 'rgb(255,0,255)' };
+async function loadSurfaceMask(z, x, y, level) {
+  const bz = Math.min(z, SURFACE_Z[level] ?? 13), sh = z - bz;
+  const a = await loadSurface(bz, x >> sh, y >> sh);
+  if (!a || !Array.isArray(a.f) || !a.f.length) return a ? 'none' : null;
+  const c = new OffscreenCanvas(256, 256), g = c.getContext('2d', { willReadFrequently: true });
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, 256, 256);          // opaque: an edge pixel's colour is how much of it is covered
+  const k = 256 * (1 << sh) / (a.extent || 4096);
+  g.setTransform(k, 0, 0, k, -(x - ((x >> sh) << sh)) * 256, -(y - ((y >> sh) << sh)) * 256);
+  for (const kind of ['sand', 'water', 'sea']) {         // water over sand, the sea over both
+    g.fillStyle = SURFACE_FILL[kind];
+    for (const [kk, rings] of a.f) {
+      if (kk !== kind) continue;
+      g.beginPath();
+      for (const r of rings) {
+        g.moveTo(r[0], r[1]);
+        for (let i = 2; i < r.length; i += 2) g.lineTo(r[i], r[i + 1]);
+        g.closePath();
+      }
+      g.fill('evenodd');
+    }
+  }
+  return g.getImageData(0, 0, 256, 256).data;
+}
+// The tile's mask: Overture's, else the DEM's exact 0 m as the sea; null when it has neither.
+export function surfaceMask(dem, overture) {
+  if (overture && overture !== 'none') return overture;
+  if (overture === 'none' || !dem) return null;          // the base map says: no water here
+  let px = null;
+  for (let i = 0; i < dem.length; i++)
+    if (dem[i] === 0) { (px || (px = new Uint8ClampedArray(dem.length * 4)))[i * 4] = 255; px[i * 4 + 2] = 255; }
+  return px;
+}
+// Whether a point of the tile (u, v in [0, 1]) is on water or sand, or within a pixel of it.
+export function wetOrSand(px, u, v) {
+  if (!px) return false;
+  const x = Math.min(255, Math.max(0, Math.floor(u * 256))), y = Math.min(255, Math.max(0, Math.floor(v * 256)));
+  for (let j = Math.max(0, y - 1); j <= Math.min(255, y + 1); j++)
+    for (let i = Math.max(0, x - 1); i <= Math.min(255, x + 1); i++) {
+      const q = (j * 256 + i) * 4;
+      if (px[q] > 96 || px[q + 1] > 96) return true;
+    }
+  return false;
+}
+function seaAt(px, u, v) {           // 0..1: how much of the sea is under this point
+  if (!px) return 0;
+  const x = Math.min(255, Math.max(0, Math.round(u * 256 - 0.5))), y = Math.min(255, Math.max(0, Math.round(v * 256 - 0.5)));
+  return px[(y * 256 + x) * 4 + 2] / 255;
+}
+let noSurface = null;
+function surfaceTexture(px) {
+  if (!px) return noSurface || (noSurface = new THREE.DataTexture(new Uint8Array(4), 1, 1));
+  const rows = new Uint8Array(256 * 256 * 4);
+  for (let j = 0; j < 256; j++) rows.set(px.subarray(j * 1024, j * 1024 + 1024), (255 - j) * 1024);   // row 0: the south (uv.y = 0)
+  const tex = new THREE.DataTexture(rows, 256, 256);
+  tex.magFilter = tex.minFilter = THREE.LinearFilter;    // a soft shore, not 10 m steps
+  tex.needsUpdate = true;
+  return tex;
+}
+
 function sampleDem(dem, u, v) {  // u,v in [0,1] across the tile
   const gx = Math.min(255, Math.max(0, u * 256 - 0.5)), gy = Math.min(255, Math.max(0, v * 256 - 0.5));
   const x0 = Math.floor(gx), y0 = Math.floor(gy), x1 = Math.min(255, x0 + 1), y1 = Math.min(255, y0 + 1);
@@ -177,6 +256,28 @@ function keepsLeft(lat, lon) {
 const GRADE_GLSL = `{ float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
   diffuseColor.rgb = mix(vec3(lum), diffuseColor.rgb, 1.22);
   diffuseColor.rgb = max(vec3(0.0), (diffuseColor.rgb - 0.18) * 1.1 + 0.19); }`;
+
+// Water where the tile's sea mask says so (after the grading: the sea isn't graded or dried):
+// deep blue, lighter toward the horizon where it mirrors the sky. Colours are linear.
+// Sand where the mask's G says so: warm and pale, keeping some of the picture's own light and
+// dark (wet sand, footprints, seaweed). A paler line where the water meets the land: the surf.
+const WATER_GLSL = (ripple) => `{ vec4 sf = texture2D(seaMap, vMapUv);
+  if (sf.g > 0.004) {
+    float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+    vec3 sand = vec3(0.66, 0.55, 0.37) * clamp(0.75 + (lum - 0.3) * 0.6, 0.6, 1.1);
+    diffuseColor.rgb = mix(diffuseColor.rgb, sand, smoothstep(0.2, 0.7, sf.g) * 0.85);
+  }
+  float sea = sf.r;
+  if (sea > 0.004) {
+    vec3 upV = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
+    float cosT = abs(dot(normalize(vViewPosition), upV));
+    vec3 w = mix(vec3(0.02, 0.1, 0.15), vec3(0.008, 0.05, 0.1), smoothstep(0.6, 1.0, sea));
+    w = mix(w, vec3(0.22, 0.33, 0.45), pow(1.0 - cosT, 5.0) * 0.8);
+    ${ripple}
+    float surf = smoothstep(0.08, 0.3, sea) * (1.0 - smoothstep(0.3, 0.55, sea)) * sf.b;
+    w = mix(w, vec3(0.62, 0.66, 0.66), surf * 0.55);
+    diffuseColor.rgb = mix(diffuseColor.rgb, w, smoothstep(0.15, 0.5, sea));
+  } }`;
 
 // Summer-dry grass: open ground the aerial picture shows green (greener than it is red or blue,
 // and lighter than tree canopy) turns straw-gold, keeping its brightness, by the uniform dry
@@ -472,7 +573,7 @@ function clearRoad(pos, b, segs, road, coarse) {
 }
 
 // carve: shape a road bed (near tiles); every level gets clearRoad.
-function terrainGeometry(b, dem, segs, road, skirt, carve = true) {
+function terrainGeometry(b, dem, segs, road, skirt, carve = true, surf = null) {
   const n = segs + 1;
   const pos = new Float32Array((n * n + 4 * n) * 3);
   const uv = new Float32Array((n * n + 4 * n) * 2);
@@ -481,6 +582,10 @@ function terrainGeometry(b, dem, segs, road, skirt, carve = true) {
     const u = i / segs, v = j / segs;
     const X = b.x0 + u * w, Z = b.z0 + v * h;
     let Y = sampleDem(dem, u, v);
+    if (surf && Y < 8) {                  // the sea is flat at 0 m (the DEM reads 0-4 m over shallow water)
+      const sea = seaAt(surf, u, v);
+      if (sea > 0) Y *= 1 - sea;
+    }
     if (road && carve) {  // carve the road bed so the ribbon sits in a cutting, not on the hillside
       const r = road.nearest(X, Z, 32);
       if (r && r.bridge) {   // a bridge: only cut what would poke through the deck; the valley stays open
@@ -1064,7 +1169,7 @@ export class World {
       await new Promise(r => setTimeout(r, 0));
       if (this.geo !== geo || t.dead || !t.mesh) continue;
       const old = t.mesh.geometry;
-      t.mesh.geometry = terrainGeometry(t.bounds, t.dem, t.segs, geo, 40);
+      t.mesh.geometry = terrainGeometry(t.bounds, t.dem, t.segs, geo, 40, true, t.sea);
       old.dispose();
       this.makeTileRoads(t);
       this.makeTileRoadside(t);
@@ -1737,6 +1842,7 @@ export class World {
 
   disposeTile(t) {
     if (t.mesh) { this.scene.remove(t.mesh); t.mesh.geometry.dispose(); t.mesh.material.map?.dispose(); t.mesh.material.dispose(); }
+    if (t.seaTex) { t.seaTex.dispose(); t.seaTex = null; }
     this.dropTrees(t);
     this.dropTileRoads(t);
     this.dropTileRoadside(t);
@@ -1890,7 +1996,8 @@ export class World {
       out.push(im);
     }
     if (here.segs.length) out.push(this.barrierMesh(here.segs, t));
-    if (here.trees.length) out.push(...this.mappedTrees(here.trees, t));
+    const dry = here.trees.filter(([x, z]) => !this.wetAt(x, z, t));      // none in the sea or on a beach
+    if (dry.length) out.push(...this.mappedTrees(dry, t));
     for (const o of out) this.scene.add(o);
     t.roadside = out;
   }
@@ -1981,6 +2088,17 @@ export class World {
 
   // The drawn ground at (x, z): on the near tile there (an edge of a road can reach over into
   // the next tile), else on tile t's nearest edge.
+  // Whether scene point x, z is on water or sand (or by it), from the near tile's mask.
+  wetAt(x, z, t) {
+    if (!t.bounds || x < t.bounds.x0 || x >= t.bounds.x1 || z < t.bounds.z0 || z >= t.bounds.z1) {
+      const [tx, ty] = this.origin.tileAt(x, z, NEAR_Z), o = this.near.get(`${tx},${ty}`);
+      if (!o || !o.bounds) return false;
+      t = o;
+    }
+    const b = t.bounds;
+    return wetOrSand(t.sea, (x - b.x0) / (b.x1 - b.x0), (z - b.z0) / (b.z1 - b.z0));
+  }
+
   groundAt(x, z, t) {
     if (x < t.bounds.x0 || x >= t.bounds.x1 || z < t.bounds.z0 || z >= t.bounds.z1) {
       const [tx, ty] = this.origin.tileAt(x, z, NEAR_Z), o = this.near.get(`${tx},${ty}`);
@@ -1994,17 +2112,18 @@ export class World {
     t.roads = null;
   }
 
-  nearMaterial(map) {
+  nearMaterial(map, sea) {
     const m = new THREE.MeshLambertMaterial({ map, color: new THREE.Color(1.12, 1.12, 1.1) });
     const detail = this.detail, dry = this.dryU;
     m.onBeforeCompile = (sh) => {
       sh.uniforms.detailMap = { value: detail };
       sh.uniforms.dry = dry;
+      sh.uniforms.seaMap = { value: sea };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2;\nvarying vec3 vWN2;')
         .replace('#include <project_vertex>', `#include <project_vertex>
           vW2 = (modelMatrix * vec4(transformed, 1.0)).xyz;
           vWN2 = normalize(mat3(modelMatrix) * objectNormal);`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2;\nvarying vec3 vWN2;\nuniform sampler2D detailMap;\nuniform float dry;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2;\nvarying vec3 vWN2;\nuniform sampler2D detailMap;\nuniform float dry;\nuniform sampler2D seaMap;')
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec2 vWXZ2 = vW2.xz;
           ${DRY_GLSL}
@@ -2014,7 +2133,8 @@ export class World {
           float d1 = texture2D(detailMap, vWXZ2 / 7.0).r;
           float d2 = texture2D(detailMap, vWXZ2 / 41.0).r;
           diffuseColor.rgb *= mix(1.0, (d1 * 0.6 + d2 * 0.4) * 1.55 + 0.22, fade * 0.85);
-          ${GRADE_GLSL}`);
+          ${GRADE_GLSL}
+          ${WATER_GLSL('w *= mix(1.0, texture2D(detailMap, vWXZ2 / 23.0).r * 0.5 + 0.75, fade);')}`);
     };
     m.customProgramCacheKey = () => 'near-terrain';
     return m;
@@ -2022,19 +2142,20 @@ export class World {
 
   // Distant terrain (far and horizon rings). Discards itself where the next finer ring is
   // loaded, and drops away with the Earth's curvature around the camera.
-  farMaterial(map, hole = this.holeU) {
+  farMaterial(map, hole = this.holeU, sea = surfaceTexture(null)) {
     const m = new THREE.MeshLambertMaterial({ map }), dry = this.dryU;
     m.onBeforeCompile = (sh) => {
       sh.uniforms.hole = hole;
       sh.uniforms.dry = dry;
+      sh.uniforms.seaMap = { value: sea };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vWXZ;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
           { vec2 dc = (modelMatrix * vec4(transformed, 1.0)).xz - cameraPosition.xz;
             transformed.y -= dot(dc, dc) / ${TWO_R.toFixed(1)}; }`)
         .replace('#include <project_vertex>', '#include <project_vertex>\nvWXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vWXZ;\nuniform vec4 hole;\nuniform float dry;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vWXZ;\nuniform vec4 hole;\nuniform float dry;\nuniform sampler2D seaMap;')
         .replace('void main() {', 'void main() {\nif (vWXZ.x > hole.x && vWXZ.x < hole.z && vWXZ.y > hole.y && vWXZ.y < hole.w) discard;')
-        .replace('#include <map_fragment>', `#include <map_fragment>\n${DRY_GLSL}\n${GRADE_GLSL}`);
+        .replace('#include <map_fragment>', `#include <map_fragment>\n${DRY_GLSL}\n${GRADE_GLSL}\n${WATER_GLSL('')}`);
     };
     m.customProgramCacheKey = () => 'far-terrain';
     return m;
@@ -2049,7 +2170,12 @@ export class World {
     this.loading++; this.onProgress(this.loading);
     try {
       const alive = () => !t.dead;
+      const surf = loadSurfaceMask(z, x, y, level).catch(() => null);
       const [dem, im] = await Promise.all([loadDem(z, x, y, prio, alive), loadImagery(z, x, y, iz, prio, alive)]);
+      // the water and sand, if they come soon after (cached on the server after the first time):
+      // the ground doesn't wait for them; a late answer is there when the tile is next loaded
+      const ov = await Promise.race([surf, new Promise((r) => setTimeout(() => r(null), 2500))]);
+      if (ov && ov !== 'none' && this.onOverture) this.onOverture();
       if (t.dead) return;
       const fk = `${level}:${key}`;
       if (!dem) {   // the elevation didn't come (offline, server or upstream error): try again later
@@ -2065,11 +2191,14 @@ export class World {
       const img = im.canvas;
       const b = this.origin.tileBounds(z, x, y);
       // every level keeps clear of the road: coarse tiles show wherever near ones aren't loaded yet
-      const geom = terrainGeometry(b, dem, segs, this.geo, [40, 60, 400][level], isNear);
+      t.sea = surfaceMask(dem, ov);
+      const geom = terrainGeometry(b, dem, segs, this.geo, [40, 60, 400][level], isNear, t.sea);
       const tex = new THREE.CanvasTexture(img);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = this.maxAniso;
-      const mat = isNear ? this.nearMaterial(tex) : this.farMaterial(tex, level === 1 ? this.holeU : this.holeFarU);
+      t.seaTex = t.sea ? surfaceTexture(t.sea) : null;
+      const sea = t.seaTex || surfaceTexture(null);
+      const mat = isNear ? this.nearMaterial(tex, sea) : this.farMaterial(tex, level === 1 ? this.holeU : this.holeFarU, sea);
       t.mesh = new THREE.Mesh(geom, mat);
       t.tex = tex; t.iz = iz;
       if (im.missing) { t.imgMissing = im.missing; t.imgTries = 1; t.imgRetryAt = performance.now() + retryDelay(1) * 1000; this.retryAt = Math.min(this.retryAt, t.imgRetryAt); }
@@ -2177,8 +2306,9 @@ export class World {
         const k = (Math.floor(v * W) * W + Math.floor(u * W)) * 4;
         const r = px[k], g = px[k + 1], bl = px[k + 2];
         const lum = 0.3 * r + 0.59 * g + 0.11 * bl;
-        // forest canopy in imagery: darkish, green-dominant
+        // forest canopy in imagery: darkish, green-dominant (and not the sea, which can look so)
         if (!(lum < 95 && g >= r * 0.98 && g >= bl * 0.95 && g - bl > 4)) continue;
+        if (wetOrSand(t.sea, u, v)) continue;
         const road = roadDist(X, Z);   // a cell far from the road needn't ask exactly how far it is
         const rd = road < 12 + CELL ? this.geo.nearest(X, Z, 12) : null;   // keep off the road (at its real width)
         if (rd && rd.dist < rd.half + 7) continue;
@@ -2230,6 +2360,7 @@ export class World {
         const k = (Math.floor(v * W) * W + Math.floor(u * W)) * 4;
         const r = px[k], g = px[k + 1], bl = px[k + 2], lum = 0.3 * r + 0.59 * g + 0.11 * bl;
         if (!(lum >= 45 && lum < 140 && g >= r * 0.95 && g > bl + 6)) continue;   // greenish, not bare
+        if (wetOrSand(t.sea, u, v)) continue;
         // the cell's distance is within ~14 m of the spot's: only near the band's edges ask exactly
         let edge = road - 4;
         if (road < inner + 22 || road > outer - 10) {

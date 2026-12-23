@@ -327,6 +327,7 @@ class Settings:
     network_secret: str = ""
     scenery_from_osm: bool = True     # buildings, guardrails, bridges, road widths from OpenStreetMap
     building_heights_overture: bool = True    # heights OpenStreetMap lacks, from Overture Maps (overture.py)
+    water_from_overture: bool = True          # the sea, lakes, rivers and beaches, from Overture Maps (surface.py)
     furniture_from_mapillary: bool = True     # lamps, poles, signs... OpenStreetMap lacks, from Mapillary (needs mapillary_token)
     walls_from_mapillary: bool = True         # wall colours OpenStreetMap lacks, from Mapillary's photos (wallphotos.py)
     # group rides: your name on the road, the code others need to join you, the last host you joined

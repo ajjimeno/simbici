@@ -632,6 +632,34 @@ def test_route_scenery_endpoint_and_gravel(env, monkeypatch):
     run(go())
 
 
+def test_scenery_says_when_to_ask_again_after_overpass_failed(env, monkeypatch):
+    """OpenStreetMap busy: the answer has no buildings but says when to ask again, and then
+    they come (the ride doesn't go without them for the rest of the session)."""
+    from simbici import osm
+    up = {"ok": False}
+
+    def fake_overpass(q, urls=None):
+        if not up["ok"]:
+            raise ValueError("Expecting value: line 1 column 1 (char 0)")
+        return {"elements": []}
+    monkeypatch.setattr(osm, "overpass", fake_overpass)
+    monkeypatch.setattr(osm, "_failed", {})
+
+    async def go():
+        c = await client()
+        try:
+            rid = (await (await upload(c, "/api/routes", CLIMB)).json())["id"]
+            a = await (await c.get(f"/api/routes/{rid}/scenery")).json()
+            assert "version" not in a and 5 <= a["retry_s"] <= osm.RETRY_FAILED_S
+            up["ok"] = True
+            osm._failed[rid] -= osm.RETRY_FAILED_S            # the wait is over
+            b = await (await c.get(f"/api/routes/{rid}/scenery")).json()
+            assert b["version"] == osm.VERSION and "retry_s" not in b
+        finally:
+            await c.close()
+    run(go())
+
+
 def test_imagery_switches_to_bing_only_with_a_cesium_token(env):
     async def go():
         c = await client()
