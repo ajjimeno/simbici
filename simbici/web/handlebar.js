@@ -103,6 +103,18 @@ export function initHandlebar({ app, send, online, t, openModal, closers }) {
     return { x: r.left, y: r.top, w: r.width, h: r.height, group: el.closest(GROUPS) };
   };
 
+  // The rects the d-pad goes by. The menu's footer (the ride bar: Repeat, Test ride, Ride) stays
+  // at the bottom of the screen while a long list scrolls under it: it counts as below the
+  // list's end, so down from the last cards reaches it and up from it goes back into the list.
+  const layout = (list) => {
+    const rects = list.map(rectOf), bar = list.map((el) => !!el.closest('#menu > footer'));
+    if (!bar.some(Boolean)) return rects;
+    let end = 0, top = Infinity;
+    rects.forEach((r, i) => { if (bar[i]) top = Math.min(top, r.y); else end = Math.max(end, r.y + r.h); });
+    const shift = Math.max(0, end + 8 - top);
+    return rects.map((r, i) => (bar[i] ? { ...r, y: r.y + shift } : r));
+  };
+
   // the control highlighted now: the same element, or what replaced it in a redrawn panel
   function current(list) {
     if (S.el && S.el.isConnected && list.includes(S.el)) return S.el;
@@ -265,7 +277,8 @@ export function initHandlebar({ app, send, online, t, openModal, closers }) {
       if (performance.now() - S.movedAt < SEEN_MS) highlight(at); else press(at);
     }
     else if (['up', 'down', 'left', 'right'].includes(button)) {
-      const i = pick(rectOf(at), list.map(rectOf), button);
+      const rects = layout(list), k = list.indexOf(at);
+      const i = pick(k >= 0 ? rects[k] : rectOf(at), rects, button);
       if (i >= 0) highlight(list[i]); else if (button === 'up' || button === 'down') scroll(r, button === 'down' ? 1 : -1);
     }
     if (S.on) show(true);
@@ -291,7 +304,7 @@ export function initHandlebar({ app, send, online, t, openModal, closers }) {
     openMenu: () => { if (riding() && !openModal() && !document.hidden) setMenu(true); },
     // controls the d-pad can't get to from the first one (the browser smoke test: none, on any screen)
     unreachable: () => {
-      const r = root(), list = items(r), rects = list.map(rectOf), seen = new Set(), todo = [list.indexOf(first(r, list))];
+      const r = root(), list = items(r), rects = layout(list), seen = new Set(), todo = [list.indexOf(first(r, list))];
       while (todo.length) {
         const i = todo.pop();
         if (i < 0 || seen.has(i)) continue;

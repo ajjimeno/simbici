@@ -1473,16 +1473,16 @@ class App:
 
     async def surface_tile(self, request):
         """The water and sand of an Overture base tile (surface.py), for the 3D view's terrain.
-        404 when it's turned off or can't be read now: the view falls back to the elevation model."""
-        if not self.settings.water_from_overture:
-            raise web.HTTPNotFound()
+        {"off": true} when it's turned off, {"retry": true} when it can't be read now: the view
+        falls back to the elevation model (answers, not errors: no noise in the page's console)."""
         z, x, y = (int(request.match_info[k]) for k in ("z", "x", "y"))
-        try:
-            data = await asyncio.to_thread(surface.tile, z, x, y, config.cache_dir())
-        except ValueError:
-            raise web.HTTPNotFound() from None
-        if data is None:
+        if not (0 <= z <= surface.MAX_ZOOM and 0 <= x < (1 << z) and 0 <= y < (1 << z)):
             raise web.HTTPNotFound()
+        if not self.settings.water_from_overture:
+            return web.json_response({"off": True})
+        data = await asyncio.to_thread(surface.tile, z, x, y, config.cache_dir())
+        if data is None:
+            return web.json_response({"retry": True})
         return web.json_response(data, headers={"Cache-Control": "max-age=86400"})
 
     def imagery_kind(self) -> str:
