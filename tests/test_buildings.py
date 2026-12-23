@@ -149,8 +149,9 @@ def _zz(n):
     return (n << 1) ^ (n >> 31)
 
 
-def _mvt(features, z, x, y):
-    """A vector tile with a "building" layer: features = [(props, [(lat, lon), ...])]."""
+def _mvt(features, z, x, y, name="building", lines=False):
+    """A vector tile with a "building" layer (or `name`): features = [(props, [(lat, lon), ...])],
+    polygons (or lines)."""
     keys, vals, feats = [], [], b""
     n, extent = 1 << z, 4096
     import math
@@ -174,8 +175,9 @@ def _mvt(features, z, x, y):
         for qx, qy in px[1:]:
             geom += [_zz(qx - cx), _zz(qy - cy)]
             cx, cy = qx, qy
-        geom.append(7 | 1 << 3)
-        f = _field(2, 2, b"".join(_varint(t) for t in tags)) + _field(3, 0, 3) + \
+        if not lines:
+            geom.append(7 | 1 << 3)
+        f = _field(2, 2, b"".join(_varint(t) for t in tags)) + _field(3, 0, 2 if lines else 3) + \
             _field(4, 2, b"".join(_varint(g) for g in geom))
         feats += _field(2, 2, f)
 
@@ -187,7 +189,7 @@ def _mvt(features, z, x, y):
         if isinstance(v, int):
             return _field(5, 0, v)
         return _varint(3 << 3 | 1) + struct.pack("<d", v)
-    layer = _field(15, 0, 2) + _field(1, 2, b"building") + feats + \
+    layer = _field(15, 0, 2) + _field(1, 2, name.encode()) + feats + \
         b"".join(_field(3, 2, k.encode()) for k in keys) + b"".join(_field(4, 2, value(v)) for v in vals) + _field(5, 0, extent)
     return _field(3, 2, layer)
 
