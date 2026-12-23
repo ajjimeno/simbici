@@ -274,9 +274,13 @@ async function selectRoute(id) {
 
 // tries: how many more times to ask while the walls' colours from street photos are still
 // coming (the server's "walls_pending", the first time a route is opened)
-function loadScenery(id, tries) {
+let sceneryAsk = 0;       // which opening of a route a retry belongs to (an older one's retries stop)
+function loadScenery(id, tries, ask = ++sceneryAsk) {
   fetch(`/api/routes/${id}/scenery`).then(x => x.ok ? x.json() : null).then(sc => {
     if (sc && !sc.version && sc.ends && world.routeId === id) world.setScenery(sc);   // only the road past the ends
+    // OpenStreetMap couldn't be read (its servers are busy at times): ask again while the route is open
+    if (sc && !sc.version && sc.retry_s > 0)
+      setTimeout(() => { if (world.routeId === id && ask === sceneryAsk) loadScenery(id, tries, ask); }, Math.min(600, sc.retry_s + 2) * 1000);
     if (sc && sc.version && world.routeId === id) {
       world.setScenery(sc);
       app.streetNames = { id, names: Array.isArray(sc.names) ? sc.names : [] };
@@ -284,7 +288,7 @@ function loadScenery(id, tries) {
       if (sc.overture) attribution.overture = true;
       if (sc.mapillary) attribution.mapillary = true;
       showAttribution();
-      if (sc.walls_pending && tries > 0) setTimeout(() => { if (world.routeId === id) loadScenery(id, tries - 1); }, 30000);
+      if (sc.walls_pending && tries > 0) setTimeout(() => { if (world.routeId === id && ask === sceneryAsk) loadScenery(id, tries - 1, ask); }, 30000);
     }
   }).catch(() => {});
 }
@@ -775,6 +779,7 @@ const FIELDS = [
   ['auto_upload_intervals', 'check'],
   ['scenery_from_osm', 'check'],
   ['building_heights_overture', 'check'],
+  ['water_from_overture', 'check'],
   ['furniture_from_mapillary', 'check'],
   ['walls_from_mapillary', 'check'],
   ['accounts_url', 'url'],
@@ -1992,6 +1997,8 @@ $('#g-leave').onclick = async () => { app.group = await (await fetch('/api/group
   }
 }
 world.onProgress = (n) => $('#loading').classList.toggle('hidden', n === 0);
+// water and beaches drawn from Overture's base map: credit it
+world.onOverture = () => { if (!attribution.overture) { attribution.overture = true; showAttribution(); } };
 const tileInfo = fetch('/api/tiles').then(r => r.json()).then(tiles => {
   setImageryKind(tiles.imagery?.kind, Number(tiles.imagery?.max_zoom));
   attribution.tiles = Object.values(tiles).map(s => s.attribution).join(' · ');

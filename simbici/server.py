@@ -31,7 +31,7 @@ from . import ghost as ghosts
 from . import group as groups
 from . import keep_awake
 from . import netguard
-from . import mapillary, osm, road_ends, wallphotos
+from . import mapillary, osm, road_ends, surface, wallphotos
 from . import riders, sample_routes
 from . import training_api
 from . import motivation_api
@@ -547,8 +547,10 @@ class App:
                 data = await asyncio.to_thread(wallphotos.with_walls, route, data,
                                                self.settings.mapillary_token, config.cache_dir())
         # the road drawn on past the route's ends (from a side road it takes out of the list)
-        data = await asyncio.to_thread(road_ends.with_ends, route, data, DemSampler(self.tiles))
-        return web.json_response(data)
+        out = await asyncio.to_thread(road_ends.with_ends, route, data, DemSampler(self.tiles))
+        if not data and (wait := osm.retry_in(rid)) is not None:
+            out["retry_s"] = round(wait)      # OpenStreetMap couldn't be read: the view asks again then
+        return web.json_response(out)
 
     async def delete_route(self, request):
         try:
@@ -1469,6 +1471,20 @@ class App:
         ctype = "image/png" if ext == "png" else "image/jpeg"
         return web.Response(body=data, content_type=ctype, headers={"Cache-Control": "max-age=604800"})
 
+    async def surface_tile(self, request):
+        """The water and sand of an Overture base tile (surface.py), for the 3D view's terrain.
+        404 when it's turned off or can't be read now: the view falls back to the elevation model."""
+        if not self.settings.water_from_overture:
+            raise web.HTTPNotFound()
+        z, x, y = (int(request.match_info[k]) for k in ("z", "x", "y"))
+        try:
+            data = await asyncio.to_thread(surface.tile, z, x, y, config.cache_dir())
+        except ValueError:
+            raise web.HTTPNotFound() from None
+        if data is None:
+            raise web.HTTPNotFound()
+        return web.json_response(data, headers={"Cache-Control": "max-age=86400"})
+
     def imagery_kind(self) -> str:
         """Which tile set the 3D view drapes over the terrain: "bing" (through Cesium ion) or "imagery"."""
         s = self.settings
@@ -1921,6 +1937,7 @@ def make_app(sim: bool = False, starter: bool = False) -> web.Application:
     r.add_delete("/api/activities/{id}", core.delete_activity)
     r.add_get("/api/tiles", core.tile_info)
     r.add_get("/tiles/{kind}/{z:\\d+}/{x:\\d+}/{y:\\d+}", core.tile)
+    r.add_get("/api/surface/{z:\\d+}/{x:\\d+}/{y:\\d+}", core.surface_tile)
     r.add_get("/ws", core.ws)
     r.add_get("/api/group", core.group_status)
     r.add_post("/api/group/join", core.group_join)
