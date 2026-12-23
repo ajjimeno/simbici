@@ -178,3 +178,29 @@ def test_line_piers_come_with_a_flag(monkeypatch):
         b"".join(_field(3, 2, k.encode()) for k in k1) + b"".join(_field(4, 2, _field(1, 2, v.encode())) for v in v1) + _field(5, 0, 4096)
     extent, f = surface.features(_field(3, 2, lay))
     assert f == [["pier", [[100, 100, 100, 400]], 1]]
+
+
+def test_cliffs_as_lines_and_rock_as_areas(monkeypatch):
+    def feat(props, line, gtype):
+        keys, vals = list(props), list(props.values())
+        tags = b"".join(_varint(i) + _varint(i) for i in range(len(keys)))
+        geom = [1 | 1 << 3, _zz(line[0][0]), _zz(line[0][1]), 2 | (len(line) - 1) << 3]
+        cx, cy = line[0]
+        for x, y in line[1:]:
+            geom += [_zz(x - cx), _zz(y - cy)]; cx, cy = x, y
+        if gtype == 3:
+            geom.append(7 | 1 << 3)
+        f = _field(2, 2, tags) + _field(3, 0, gtype) + _field(4, 2, b"".join(_varint(g) for g in geom))
+        return _field(2, 2, f), keys, vals
+
+    def layer(props, line, gtype):
+        f1, k1, v1 = feat(props, line, gtype)
+        lay = _field(15, 0, 2) + _field(1, 2, b"land") + f1 + \
+            b"".join(_field(3, 2, k.encode()) for k in k1) + b"".join(_field(4, 2, _field(1, 2, v.encode())) for v in v1) + _field(5, 0, 4096)
+        return surface.features(_field(3, 2, lay))[1]
+    sq = [(100, 100), (400, 100), (400, 400), (100, 400)]
+    assert layer({"subtype": "physical", "class": "cliff"}, [(100, 100), (100, 400)], 2) == [["cliff", [[100, 100, 100, 400]], 1]]
+    assert layer({"subtype": "physical", "class": "cliff"}, sq, 3) == []          # only as a line
+    assert layer({"subtype": "rock", "class": "bare_rock"}, sq, 3)[0][0] == "rock"
+    assert layer({"subtype": "rock", "class": "scree"}, sq, 2) == []              # only as an area
+    assert surface.kind_of("land", {"subtype": "sand", "class": "shingle"}) == "sand"
