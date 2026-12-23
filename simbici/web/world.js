@@ -15,6 +15,7 @@ import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } fr
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
 import { treeRegion, treeMix, pickKind, treeShape, CONE, groundDryness, bushShape, BUSH_BAND } from './trees.js';
 import { mergeGeometries } from './vendor/jsm/utils/BufferGeometryUtils.js';
+import { pierGeometry, breakwaterParts, rowAngle } from './coast.js';
 import { Mesher, addBuilding, regionOf, drawAtlas, atlasPixels, sampleRoof, ATLAS, ATLAS_GLSL, setTriangulator, hashStr } from './buildings.js';
 
 // roofs and footprints are triangulated with Three.js's earcut (robust on big, odd footprints)
@@ -163,7 +164,7 @@ async function loadSurfaceMask(z, x, y, level) {
   const px = g.getImageData(0, 0, 256, 256).data;
   for (let i = 3; i < px.length; i += 4) px[i] = 0;      // A: the town's (townDensity), none yet
   // the land's use, for the town's ground: R green (never paved), G paved (always)
-  const LAND = ['green', 'forest', 'open', 'orchard', 'vineyard'];
+  const LAND = ['green', 'forest', 'open', 'crop', 'orchard', 'vineyard'];
   const fill = (kinds, col) => {
     g.fillStyle = col;
     for (const [kk, rings] of a.f) {
@@ -186,9 +187,27 @@ async function loadSurfaceMask(z, x, y, level) {
     // the land's cover, for the trees: R woods, G open ground, B planted (orchards, vineyards)
     black();
     fill(['forest'], 'rgb(255,0,0)');
-    fill(['open'], 'rgb(0,255,0)');
+    fill(['open', 'crop'], 'rgb(0,255,0)');
     fill(['orchard', 'vineyard'], 'rgb(0,0,255)');
     px.cover = g.getImageData(0, 0, 256, 256).data;
+    // the fields' rows (fieldTexture): R crops, B orchards (255) and vineyards (128), G the
+    // way their rows run (the outline's longest side, 0..pi)
+    black();
+    for (const [kk, rings] of a.f) {
+      if (kk !== 'crop' && kk !== 'orchard' && kk !== 'vineyard') continue;
+      const r0 = rings[0], pts = [];
+      for (let i = 0; i < r0.length; i += 2) pts.push([r0[i], r0[i + 1]]);
+      const ang = Math.round(rowAngle(pts) / Math.PI * 255);
+      g.fillStyle = `rgb(${kk === 'crop' ? 255 : 0},${ang},${kk === 'orchard' ? 255 : kk === 'vineyard' ? 128 : 0})`;
+      g.beginPath();
+      for (const r of rings) {
+        g.moveTo(r[0], r[1]);
+        for (let i = 2; i < r.length; i += 2) g.lineTo(r[i], r[i + 1]);
+        g.closePath();
+      }
+      g.fill('evenodd');
+    }
+    px.fields = g.getImageData(0, 0, 256, 256).data;
     // the orchards and vineyards themselves (rows of trees, of vines), in the tile's pixels
     const ox = (x - ((x >> sh) << sh)) * 256, oy = (y - ((y >> sh) << sh)) * 256;
     px.planted = [];
@@ -390,6 +409,19 @@ function pavementMaterial() {
   return m;
 }
 
+// The fields' rows for the near tiles' shader (FIELD_GLSL): sharp edges (no blending of the
+// rows' directions), north at the top like the mask.
+let noFields = null;
+function fieldTexture(px) {
+  if (!px) return noFields || (noFields = new THREE.DataTexture(new Uint8Array(4), 1, 1));
+  const rows = new Uint8Array(256 * 256 * 4);
+  for (let j = 0; j < 256; j++) rows.set(px.subarray(j * 1024, j * 1024 + 1024), (255 - j) * 1024);
+  const tex = new THREE.DataTexture(rows, 256, 256);
+  tex.magFilter = tex.minFilter = THREE.NearestFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 let noSurface = null;
 function surfaceTexture(px) {
   if (!px) return noSurface || (noSurface = new THREE.DataTexture(new Uint8Array(4), 1, 1));
@@ -465,6 +497,27 @@ const GRADE_GLSL = `{ float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114
 // deep blue, lighter toward the horizon where it mirrors the sky. Colours are linear.
 // Sand where the mask's G says so: warm and pale, keeping some of the picture's own light and
 // dark (wet sand, footprints, seaweed). A paler line where the water meets the land: the surf.
+// Fields: crops get furrows 75 cm apart along the field's rows, darker and lighter; orchards
+// and vineyards bare, light soil between the rows of trees (6 m) and vines (2.6 m).
+const FIELD_GLSL = `{ vec4 fd = texture2D(fieldMap, vMapUv);
+  if (fd.r > 0.5 || fd.b > 0.3) {
+    float a = fd.g * 3.14159265;
+    float across = dot(vWXZ2, vec2(-sin(a), cos(a)));
+    float lumF = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+    if (fd.r > 0.5) {
+      float q = across / 0.75, fw = fwidth(q);
+      float f = abs(fract(q) - 0.5) * 2.0;
+      float furrow = smoothstep(0.55 - fw, 0.55 + fw, f) * (1.0 - smoothstep(0.3, 1.0, fw));
+      diffuseColor.rgb *= 1.0 + (0.1 - 0.22 * furrow) * fade;
+    } else {
+      float sp = fd.b > 0.75 ? 6.0 : 2.6, q = across / sp, fw = fwidth(q);
+      float f = abs(fract(q) - 0.5) * 2.0;
+      float soil = smoothstep(0.2, 0.6, f) * (1.0 - smoothstep(0.25, 0.8, fw));
+      vec3 dirt = vec3(0.56, 0.47, 0.36) * clamp(0.8 + lumF * 0.6, 0.8, 1.15);
+      diffuseColor.rgb = mix(diffuseColor.rgb, dirt, 0.5 * soil);
+    }
+  } }`;
+
 // town: the near tiles pave the ground where the map's buildings stand close together (A):
 // a warm light grey keeping the picture's light and dark, slab joints up close.
 const WATER_GLSL = (ripple, town = false) => `{ vec4 sf = texture2D(seaMap, vMapUv);
@@ -1396,6 +1449,65 @@ export class World {
     return out;
   }
 
+  // Piers and breakwaters (coast.js) of the base map's tile under a near tile: made once for
+  // every near tile on it, gone with the last of them.
+  joinCoast(t) {
+    const sh = t.z - SURFACE_Z[0], key = `${SURFACE_Z[0]}/${t.x >> sh}/${t.y >> sh}`;
+    t.coastKey = key;
+    this.coasts ??= new Map();
+    let c = this.coasts.get(key);
+    if (c) { c.users.add(t); return; }
+    c = { users: new Set([t]), meshes: [] };
+    this.coasts.set(key, c);
+    loadSurface(SURFACE_Z[0], t.x >> sh, t.y >> sh).then((a) => {
+      if (this.coasts.get(key) !== c || !a?.f) return;
+      const b = this.origin.tileBounds(SURFACE_Z[0], t.x >> sh, t.y >> sh), e = a.extent || 4096;
+      const P = (r) => { const o = []; for (let i = 0; i < r.length; i += 2) o.push([b.x0 + r[i] / e * (b.x1 - b.x0), b.z0 + r[i + 1] / e * (b.z1 - b.z0)]); return o; };
+      const parts = { pier: [[], []], breakwater: [[], []] };
+      for (const f of a.f) {
+        const p = parts[f[0]];
+        if (!p) continue;
+        if (f[2]) for (const l of f[1]) p[1].push(P(l)); else p[0].push(P(f[1][0]));
+      }
+      if (!parts.pier[0].length && !parts.pier[1].length && !parts.breakwater[0].length && !parts.breakwater[1].length) return;
+      this.coastMats ??= {
+        deck: new THREE.MeshStandardMaterial({ color: 0x9a8a74, roughness: 0.9 }),
+        post: new THREE.MeshStandardMaterial({ color: 0x5b4a3a, roughness: 0.9 }),
+        rock: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true }),
+        core: new THREE.MeshStandardMaterial({ color: 0x77726b, roughness: 1 }),
+      };
+      const add = (g, m) => { if (!g) return; const o = new THREE.Mesh(g, m); o.castShadow = o.receiveShadow = true; this.scene.add(o); c.meshes.push(o); };
+      const pier = pierGeometry(parts.pier[0], parts.pier[1]);
+      add(pier.deck, this.coastMats.deck); add(pier.posts, this.coastMats.post);
+      const bw = breakwaterParts(parts.breakwater[0], parts.breakwater[1]);
+      add(bw.core, this.coastMats.core);
+      if (bw.rocks.length) {
+        this.rockG ??= new THREE.IcosahedronGeometry(1, 0);
+        const im = new THREE.InstancedMesh(this.rockG, this.coastMats.rock, bw.rocks.length);
+        const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color();
+        const eu = new THREE.Euler();
+        bw.rocks.forEach(([x, y, z, size, yaw, shade], i) => {
+          q.setFromEuler(eu.set(shade * 0.6, yaw, shade * 0.4));
+          m.compose(p.set(x, y, z), q, s.set(size, size * 0.7, size * 0.9));
+          im.setMatrixAt(i, m);
+          im.setColorAt(i, col.setRGB(0.42 + shade * 0.12, 0.4 + shade * 0.11, 0.37 + shade * 0.1));
+        });
+        im.castShadow = im.receiveShadow = true;
+        im.computeBoundingSphere();
+        this.scene.add(im); c.meshes.push(im);
+      }
+    });
+  }
+  leaveCoast(t) {
+    const c = this.coasts?.get(t.coastKey);
+    t.coastKey = null;
+    if (!c) return;
+    c.users.delete(t);
+    if (c.users.size) return;
+    for (const o of c.meshes) { this.scene.remove(o); if (o.isInstancedMesh) o.dispose(); else o.geometry.dispose(); }
+    this.coasts.delete([...this.coasts.entries()].find(([, v]) => v === c)?.[0]);
+  }
+
   // The buildings came: the near tiles already drawn get their town (paving, no guessed trees).
   retown() {
     for (const t of this.near.values()) {
@@ -2107,6 +2219,8 @@ export class World {
   disposeTile(t) {
     if (t.mesh) { this.scene.remove(t.mesh); t.mesh.geometry.dispose(); t.mesh.material.map?.dispose(); t.mesh.material.dispose(); }
     if (t.seaTex) { t.seaTex.dispose(); t.seaTex = null; }
+    if (t.fieldTex) { t.fieldTex.dispose(); t.fieldTex = null; }
+    if (t.coastKey) this.leaveCoast(t);
     this.dropTrees(t);
     this.dropTileRoads(t);
     this.dropTileRoadside(t);
@@ -2376,7 +2490,7 @@ export class World {
     t.roads = null;
   }
 
-  nearMaterial(map, sea) {
+  nearMaterial(map, sea, fields = fieldTexture(null)) {
     const m = new THREE.MeshLambertMaterial({ map, color: new THREE.Color(1.12, 1.12, 1.1) });
     const detail = this.detail, dry = this.dryU, seaU = { value: sea };
     m.userData.seaU = seaU;     // the mask is swapped when the town's buildings come (retown)
@@ -2384,11 +2498,12 @@ export class World {
       sh.uniforms.detailMap = { value: detail };
       sh.uniforms.dry = dry;
       sh.uniforms.seaMap = seaU;
+      sh.uniforms.fieldMap = { value: fields };
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2;\nvarying vec3 vWN2;')
         .replace('#include <project_vertex>', `#include <project_vertex>
           vW2 = (modelMatrix * vec4(transformed, 1.0)).xyz;
           vWN2 = normalize(mat3(modelMatrix) * objectNormal);`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2;\nvarying vec3 vWN2;\nuniform sampler2D detailMap;\nuniform float dry;\nuniform sampler2D seaMap;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2;\nvarying vec3 vWN2;\nuniform sampler2D detailMap;\nuniform float dry;\nuniform sampler2D seaMap;\nuniform sampler2D fieldMap;')
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec2 vWXZ2 = vW2.xz;
           ${DRY_GLSL}
@@ -2399,6 +2514,7 @@ export class World {
           float d2 = texture2D(detailMap, vWXZ2 / 41.0).r;
           diffuseColor.rgb *= mix(1.0, (d1 * 0.6 + d2 * 0.4) * 1.55 + 0.22, fade * 0.85);
           ${GRADE_GLSL}
+          ${FIELD_GLSL}
           ${WATER_GLSL('w *= mix(1.0, texture2D(detailMap, vWXZ2 / 23.0).r * 0.5 + 0.75, fade);', true)}`);
     };
     m.customProgramCacheKey = () => 'near-terrain';
@@ -2464,14 +2580,15 @@ export class World {
       if (isNear) { t.landUse = ov?.landUse || null; t.cover = ov?.cover || null; t.planted = ov?.planted || null; t.sea = this.withTown(t.sea, b, t.landUse); }
       t.seaTex = t.sea ? surfaceTexture(t.sea) : null;
       const sea = t.seaTex || surfaceTexture(null);
-      const mat = isNear ? this.nearMaterial(tex, sea) : this.farMaterial(tex, level === 1 ? this.holeU : this.holeFarU, sea);
+      if (isNear && ov?.fields) t.fieldTex = fieldTexture(ov.fields);
+      const mat = isNear ? this.nearMaterial(tex, sea, t.fieldTex || fieldTexture(null)) : this.farMaterial(tex, level === 1 ? this.holeU : this.holeFarU, sea);
       t.mesh = new THREE.Mesh(geom, mat);
       t.tex = tex; t.iz = iz;
       if (im.missing) { t.imgMissing = im.missing; t.imgTries = 1; t.imgRetryAt = performance.now() + retryDelay(1) * 1000; this.retryAt = Math.min(this.retryAt, t.imgRetryAt); }
       t.mesh.receiveShadow = isNear;
       if (!isNear) t.mesh.position.y = level === 1 ? -4 : -30;  // coarser rings sit just under the finer ones
       this.scene.add(t.mesh);
-      if (isNear) { t.img = img; t.dem = dem; t.bounds = b; t.segs = segs; this.makeTileRoads(t); this.makeTileRoadside(t); this.maybeTrees(t); this.roofColours(t); }
+      if (isNear) { t.img = img; t.dem = dem; t.bounds = b; t.segs = segs; this.makeTileRoads(t); this.makeTileRoadside(t); this.maybeTrees(t); this.roofColours(t); this.joinCoast(t); }
       this.updateHole();
     } finally {
       this.loading--; this.onProgress(this.loading);

@@ -77,11 +77,11 @@ def test_rings_keep_holes_and_kinds_follow_overture():
     assert surface.kind_of("water", {"subtype": "physical", "class": "bay"}) is None        # a label
     assert surface.kind_of("land", {"subtype": "sand", "class": "beach"}) == "sand"
     assert surface.kind_of("land", {"subtype": "forest", "class": "wood"}) == "forest"
-    assert surface.kind_of("land", {"subtype": "crop", "class": "crop"}) == "open"
+    assert surface.kind_of("land", {"subtype": "crop", "class": "crop"}) == "crop"
     assert surface.kind_of("land", {"subtype": "shrub", "class": "scrub"}) == "green"
     assert surface.kind_of("land_use", {"subtype": "horticulture", "class": "orchard"}) == "orchard"
     assert surface.kind_of("land_use", {"subtype": "horticulture", "class": "vineyard"}) == "vineyard"
-    assert surface.kind_of("land_use", {"subtype": "agriculture", "class": "farmland"}) == "open"
+    assert surface.kind_of("land_use", {"subtype": "agriculture", "class": "farmland"}) == "crop"
     assert surface.kind_of("land_use", {"subtype": "horticulture", "class": "garden"}) == "green"
     assert surface.kind_of("land", {"subtype": "land", "class": "land"}) is None
     assert surface.kind_of("land_use", {"subtype": "park", "class": "park"}) == "green"
@@ -146,3 +146,35 @@ def test_layers_with_another_extent_are_scaled_to_the_same_units():
     assert extent == 4096
     assert f[0][1][0][:4] == [0, 0, 4096, 0]                 # the sea as it was
     assert f[1][1][0] == [0, 2000, 4096, 2000, 4096, 2100]   # the beach halved into the same units
+
+
+def test_piers_and_breakwaters_as_areas_and_lines_and_crops():
+    assert surface.kind_of("infrastructure", {"subtype": "pier", "class": "pier"}) == "pier"
+    assert surface.kind_of("infrastructure", {"subtype": "water", "class": "breakwater"}) == "breakwater"
+    assert surface.kind_of("infrastructure", {"subtype": "water", "class": "groyne"}) == "breakwater"
+    assert surface.kind_of("infrastructure", {"subtype": "barrier", "class": "fence"}) is None
+    assert surface.kind_of("land", {"subtype": "crop", "class": "crop"}) == "crop"
+    assert surface.kind_of("land_use", {"subtype": "agriculture", "class": "farmland"}) == "crop"
+    assert surface.kind_of("land_use", {"subtype": "agriculture", "class": "meadow"}) == "open"
+    # two lines in one feature: MoveTo, LineTo x2, MoveTo, LineTo
+    geom = [1 | 1 << 3, _zz(10), _zz(10), 2 | 2 << 3, _zz(5), _zz(0), _zz(0), _zz(5), 1 | 1 << 3, _zz(5), _zz(5), 2 | 1 << 3, _zz(3), _zz(0)]
+    assert surface._lines(geom) == [[10, 10, 15, 10, 15, 15], [20, 20, 23, 20]]
+
+
+def test_line_piers_come_with_a_flag(monkeypatch):
+    layer = bytearray()
+    # a pier mapped as a line (geometry type 2) and a fence line (left out)
+    def feat(props, line):
+        keys, vals = list(props), list(props.values())
+        tags = b"".join(_varint(i) + _varint(i) for i in range(len(keys)))
+        geom = [1 | 1 << 3, _zz(line[0][0]), _zz(line[0][1]), 2 | (len(line) - 1) << 3]
+        cx, cy = line[0]
+        for x, y in line[1:]:
+            geom += [_zz(x - cx), _zz(y - cy)]; cx, cy = x, y
+        f = _field(2, 2, tags) + _field(3, 0, 2) + _field(4, 2, b"".join(_varint(g) for g in geom))
+        return _field(2, 2, f), keys, vals
+    f1, k1, v1 = feat({"subtype": "pier", "class": "pier"}, [(100, 100), (100, 400)])
+    lay = _field(15, 0, 2) + _field(1, 2, b"infrastructure") + f1 + \
+        b"".join(_field(3, 2, k.encode()) for k in k1) + b"".join(_field(4, 2, _field(1, 2, v.encode())) for v in v1) + _field(5, 0, 4096)
+    extent, f = surface.features(_field(3, 2, lay))
+    assert f == [["pier", [[100, 100, 100, 400]], 1]]
