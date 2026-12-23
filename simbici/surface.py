@@ -36,7 +36,7 @@ log = logging.getLogger("simbici.surface")
 
 MAX_ZOOM = 13                # the base archive's deepest tiles
 FALLBACK_URL = "https://tiles.overturemaps.org/2026-12-16.0/base.pmtiles"
-VERSION = 4                  # of the cached answers
+VERSION = 5                  # of the cached answers
 RETRY_S = 600                # after a failed read, ask again this much later
 SEA = {"ocean"}
 # water subtypes drawn as water (swimming pools and fountains are left to the buildings' level)
@@ -53,6 +53,8 @@ GREEN_LAND = {"shrub"}
 OPEN_USE_CLASSES = {"farmland", "meadow", "grass", "pitch", "golf_course", "farmyard", "greenhouse_horticulture"}
 GREEN_USE = {"park", "recreation", "horticulture", "agriculture", "managed", "protected", "golf"}
 PAVED_USE = {"pedestrian"}
+# bare rock, scree (drawn as rock); cliffs, as lines with the top on their left (OpenStreetMap)
+ROCK_CLASSES = {"bare_rock", "rock", "scree", "stone"}
 
 _lock = threading.Lock()
 _archive: Optional[overture.Archive] = None
@@ -151,6 +153,9 @@ def _lines(geom: list[int]) -> list[list[int]]:
     return out
 
 
+LINE_KINDS = {"cliff"}                   # only as lines (piers and breakwaters: either)
+
+
 def kind_of(layer: str, tags: dict) -> Optional[str]:
     sub, cls = tags.get("subtype"), tags.get("class")
     if layer == "water":
@@ -161,6 +166,10 @@ def kind_of(layer: str, tags: dict) -> Optional[str]:
         return "water" if sub in WATER or cls in WATER else None
     if layer == "land" and (sub == "sand" or cls in SAND_CLASSES):
         return "sand"
+    if layer == "land" and cls == "cliff":
+        return "cliff"
+    if layer == "land" and (sub == "rock" or cls in ROCK_CLASSES):
+        return "rock"
     if layer == "land":
         if sub in FOREST_LAND:
             return "forest"
@@ -190,8 +199,9 @@ def kind_of(layer: str, tags: dict) -> Optional[str]:
 
 
 def features(data: bytes) -> tuple[int, list]:
-    """(extent, [[kind, rings], ...]) of a base tile's water, sand and land polygons; piers and
-    breakwaters mapped as lines come as [kind, lines, 1] (each line a flat [x, y, ...] list)."""
+    """(extent, [[kind, rings], ...]) of a base tile's water, sand and land polygons; cliffs, and
+    piers and breakwaters mapped as lines, come as [kind, lines, 1] (each line a flat [x, y, ...]
+    list)."""
     out, extent = [], 4096      # every ring in 0..4096, whatever its layer's extent
     for f, layer in overture._fields(data):
         if f != 3:
@@ -226,7 +236,7 @@ def features(data: bytes) -> tuple[int, list]:
             if gtype not in (2, 3):
                 continue
             kind = kind_of(name, tags)
-            if kind is None or (gtype == 2 and kind not in ("pier", "breakwater")):
+            if kind is None or ((gtype == 2) != (kind in LINE_KINDS) and kind not in ("pier", "breakwater")):
                 continue
             rings = _rings(geom) if gtype == 3 else _lines(geom)
             if scale != 1.0:

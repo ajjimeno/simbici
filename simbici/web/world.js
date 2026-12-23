@@ -15,7 +15,7 @@ import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } fr
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
 import { treeRegion, treeMix, pickKind, treeShape, CONE, groundDryness, bushShape, BUSH_BAND } from './trees.js';
 import { mergeGeometries } from './vendor/jsm/utils/BufferGeometryUtils.js';
-import { pierGeometry, breakwaterParts, rowAngle } from './coast.js';
+import { hash2, pierGeometry, breakwaterParts, rowAngle } from './coast.js';
 import { Mesher, addBuilding, regionOf, drawAtlas, atlasPixels, sampleRoof, ATLAS, ATLAS_GLSL, setTriangulator, hashStr } from './buildings.js';
 
 // roofs and footprints are triangulated with Three.js's earcut (robust on big, odd footprints)
@@ -179,7 +179,7 @@ async function loadSurfaceMask(z, x, y, level) {
     }
   };
   const black = () => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256); g.restore(); };
-  if (a.f.some(([kk]) => kk === 'paved' || LAND.includes(kk))) {
+  if (a.f.some(([kk]) => kk === 'paved' || kk === 'rock' || LAND.includes(kk))) {
     black();
     fill(LAND, 'rgb(255,0,0)');
     fill(['paved'], 'rgb(0,255,0)');
@@ -187,12 +187,13 @@ async function loadSurfaceMask(z, x, y, level) {
     // the land's cover, for the trees: R woods, G open ground, B planted (orchards, vineyards)
     black();
     fill(['forest'], 'rgb(255,0,0)');
-    fill(['open', 'crop'], 'rgb(0,255,0)');
+    fill(['open', 'crop', 'rock'], 'rgb(0,255,0)');
     fill(['orchard', 'vineyard'], 'rgb(0,0,255)');
     px.cover = g.getImageData(0, 0, 256, 256).data;
     // the fields' rows (fieldTexture): R crops, B orchards (255) and vineyards (128), G the
-    // way their rows run (the outline's longest side, 0..pi)
+    // way their rows run (the outline's longest side, 0..pi); bare rock and scree B 64
     black();
+    fill(['rock'], 'rgb(0,0,64)');
     for (const [kk, rings] of a.f) {
       if (kk !== 'crop' && kk !== 'orchard' && kk !== 'vineyard') continue;
       const r0 = rings[0], pts = [];
@@ -215,6 +216,16 @@ async function loadSurfaceMask(z, x, y, level) {
       if (kk !== 'orchard' && kk !== 'vineyard') continue;
       const rr = rings.map((r) => r.map((c, i) => c * k - (i % 2 ? oy : ox)));
       if (rr.some((r) => r.some((c) => c > -8 && c < 264))) px.planted.push([kk, rr]);
+    }
+  }
+  // cliffs (lines, the top on their left), in the tile's pixels: terrainGeometry makes them steep
+  const ox = (x - ((x >> sh) << sh)) * 256, oy = (y - ((y >> sh) << sh)) * 256;
+  px.cliffs = [];
+  for (const f of a.f) {
+    if (f[0] !== 'cliff' || !f[2]) continue;
+    for (const l of f[1]) {
+      const ll = l.map((c, i) => c * k - (i % 2 ? oy : ox));
+      if (ll.some((c) => c > -8 && c < 264)) px.cliffs.push(ll);
     }
   }
   return px;
@@ -500,7 +511,7 @@ const GRADE_GLSL = `{ float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114
 // Fields: crops get furrows 75 cm apart along the field's rows, darker and lighter; orchards
 // and vineyards bare, light soil between the rows of trees (6 m) and vines (2.6 m).
 const FIELD_GLSL = `{ vec4 fd = texture2D(fieldMap, vMapUv);
-  if (fd.r > 0.5 || fd.b > 0.3) {
+  if (fd.r > 0.5 || fd.b > 0.15) {
     float a = fd.g * 3.14159265;
     float across = dot(vWXZ2, vec2(-sin(a), cos(a)));
     float lumF = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
@@ -509,6 +520,12 @@ const FIELD_GLSL = `{ vec4 fd = texture2D(fieldMap, vMapUv);
       float f = abs(fract(q) - 0.5) * 2.0;
       float furrow = smoothstep(0.55 - fw, 0.55 + fw, f) * (1.0 - smoothstep(0.3, 1.0, fw));
       diffuseColor.rgb *= 1.0 + (0.1 - 0.22 * furrow) * fade;
+    } else if (fd.b < 0.38) {        // bare rock, scree: grey stone, its grain and cracks
+      float g0 = texture2D(detailMap, vWXZ2 / 1.3).r, g1 = texture2D(detailMap, vWXZ2 / 5.0).r;
+      float crack = smoothstep(0.38, 0.30, g1 * 0.7 + g0 * 0.3);
+      vec3 stone = vec3(0.36, 0.34, 0.31) * clamp(0.75 + lumF * 0.8, 0.75, 1.2);
+      stone *= (0.6 + 0.4 * g0 + 0.35 * g1) * (1.0 - 0.5 * crack * fade);
+      diffuseColor.rgb = mix(diffuseColor.rgb, stone, 0.8);
     } else {
       float sp = fd.b > 0.75 ? 6.0 : 2.6, q = across / sp, fw = fwidth(q);
       float f = abs(fract(q) - 0.5) * 2.0;
@@ -535,6 +552,15 @@ const WATER_GLSL = (ripple, town = false) => `{ vec4 sf = texture2D(seaMap, vMap
     float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
     vec3 sand = vec3(0.66, 0.55, 0.37) * clamp(0.75 + (lum - 0.3) * 0.6, 0.6, 1.1);
     diffuseColor.rgb = mix(diffuseColor.rgb, sand, smoothstep(0.2, 0.7, sf.g) * 0.85);
+  }
+  {
+    float shore = smoothstep(0.01, 0.06, sf.b) * (1.0 - smoothstep(0.25, 0.45, sf.b)) * (1.0 - smoothstep(0.02, 0.12, sf.g))
+      ${town ? `* (1.0 - smoothstep(${(TOWN_MIN - 30) / 255}, ${TOWN_MIN / 255}, sf.a))` : ''};
+    if (shore > 0.0) {
+      float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+      vec3 wet = vec3(0.13, 0.12, 0.11) * clamp(0.8 + lum, 0.8, 1.3);
+      diffuseColor.rgb = mix(diffuseColor.rgb, wet, shore * 0.75);
+    }
   }
   float sea = sf.r;
   if (sea > 0.004) {
@@ -844,20 +870,55 @@ function clearRoad(pos, b, segs, road, coarse) {
   }
 }
 
+// Cliffs (OpenStreetMap lines, the top on their left): the elevation model smooths a cliff into
+// a slope, so the ground just below the line is lowered to the height found a little way off
+// on that side: the drop then falls within one grid cell (steep: ROCK_GLSL draws it as rock).
+// The top is left as it is (the ground above may go on rising). In the tile's pixels (256 a
+// side). Only where the two sides differ by 3 m or more.
+const CLIFF_W = 1.6, CLIFF_REACH = 2.6;     // in grid cells: the ground set, where heights are read
+function steepCliffs(pos, n, segs, dem, cliffs) {
+  const cell = 256 / segs, W = CLIFF_W * cell, R = CLIFF_REACH * cell;
+  // never below the sea (the elevation model reads the sea floor offshore: the sea is drawn at 0)
+  const at = (px, py) => Math.max(0, sampleDem(dem, Math.min(1, Math.max(0, px / 256)), Math.min(1, Math.max(0, py / 256))));
+  for (const l of cliffs) for (let k = 0; k + 3 < l.length; k += 2) {
+    const ax = l[k], ay = l[k + 1], dx = l[k + 2] - ax, dy = l[k + 3] - ay, L = Math.hypot(dx, dy);
+    if (L < 1e-6) continue;
+    const tx = dx / L, ty = dy / L, nx = -ty, ny = tx;          // right of the line (y down): its foot
+    const i0 = Math.max(0, Math.floor((Math.min(ax, ax + dx) - W) / cell)), i1 = Math.min(segs, Math.ceil((Math.max(ax, ax + dx) + W) / cell));
+    const j0 = Math.max(0, Math.floor((Math.min(ay, ay + dy) - W) / cell)), j1 = Math.min(segs, Math.ceil((Math.max(ay, ay + dy) + W) / cell));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const px = i * cell - ax, py = j * cell - ay;
+      const t = px * tx + py * ty, s = px * nx + py * ny;
+      if (t < 0 || t > L || s <= 0 || s > W) continue;
+      const cx = ax + tx * t, cy = ay + ty * t;
+      const top = at(cx - nx * R, cy - ny * R), foot = at(cx + nx * R, cy + ny * R);
+      if (top - foot < 3) continue;
+      const q = (j * n + i) * 3 + 1;
+      pos[q] = Math.min(pos[q], foot);
+    }
+  }
+}
+
 // carve: shape a road bed (near tiles); every level gets clearRoad.
-function terrainGeometry(b, dem, segs, road, skirt, carve = true, surf = null) {
+function terrainGeometry(b, dem, segs, road, skirt, carve = true, surf = null, cliffs = null) {
   const n = segs + 1;
   const pos = new Float32Array((n * n + 4 * n) * 3);
   const uv = new Float32Array((n * n + 4 * n) * 2);
   const w = b.x1 - b.x0, h = b.z1 - b.z0;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const u = i / segs, v = j / segs;
-    const X = b.x0 + u * w, Z = b.z0 + v * h;
     let Y = sampleDem(dem, u, v);
     if (surf && Y < 8) {                  // the sea is flat at 0 m (the DEM reads 0-4 m over shallow water)
       const sea = seaAt(surf, u, v);
       if (sea > 0) Y *= 1 - sea;
     }
+    pos[(j * n + i) * 3 + 1] = Y;
+  }
+  if (cliffs?.length) steepCliffs(pos, n, segs, dem, cliffs);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const u = i / segs, v = j / segs;
+    const X = b.x0 + u * w, Z = b.z0 + v * h;
+    let Y = pos[(j * n + i) * 3 + 1];
     if (road && carve) {  // carve the road bed so the ribbon sits in a cutting, not on the hillside
       const r = road.nearest(X, Z, 32);
       if (r && r.tunnel) {
@@ -1557,6 +1618,44 @@ export class World {
       }
     });
   }
+  // Rocks along a rocky shore: where the sea's edge has no beach and no town (the mask's B
+  // partly covering a pixel, G and A low), a few boulders per pixel, half sunk at the waterline.
+  shoreRocks(t) {
+    const px = t.shoreMask, b = t.bounds;
+    if (!px || !t.dem || !this.q.maxTrees) return;
+    const rocks = [], W = (b.x1 - b.x0) / 256, H = (b.z1 - b.z0) / 256;
+    for (let j = 1; j < 255 && rocks.length < 2500; j++) for (let i = 1; i < 255; i++) {
+      const q = (j * 256 + i) * 4, sea = px[q + 2];
+      if (sea < 24 || sea > 232 || px[q + 1] > 30) continue;
+      let sand = false;
+      for (const d of [-4, 4, -1024, 1024]) if (px[q + d + 1] > 60) sand = true;
+      if (sand || (t.sea && t.sea[q + 3] > TOWN_MIN - 30)) continue;
+      for (let r = 0; r < 3; r++) {
+        const h1 = hash2(i * 3 + r, j), h2 = hash2(j * 7 + r, i * 5), h3 = hash2(i + 99 * r, j + 17);
+        if (h1 < 0.3) continue;
+        const u = (i + h2) / 256, v = (j + h3) / 256, s = seaAt(px, u, v);
+        const size = 0.4 + 1.3 * h1 * h1;
+        const y = Math.max(0, sampleDem(t.dem, u, v) * (1 - s)) - size * 0.35;
+        rocks.push([b.x0 + u * (b.x1 - b.x0), y, b.z0 + v * (b.z1 - b.z0), size, h2 * 6.283, h3]);
+      }
+    }
+    if (!rocks.length) return;
+    this.rockG ??= new THREE.IcosahedronGeometry(1, 0);
+    this.shoreMat ??= new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 1, flatShading: true });
+    const im = new THREE.InstancedMesh(this.rockG, this.shoreMat, rocks.length);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color(), eu = new THREE.Euler();
+    rocks.forEach(([x, y, z, size, yaw, shade], i) => {
+      q.setFromEuler(eu.set(shade * 0.7, yaw, shade * 0.5));
+      m.compose(p.set(x, y, z), q, sc.set(size * (0.9 + shade * 0.4), size * 0.65, size));
+      im.setMatrixAt(i, m);
+      im.setColorAt(i, col.setRGB(0.3 + shade * 0.12, 0.28 + shade * 0.11, 0.25 + shade * 0.1));
+    });
+    im.castShadow = im.receiveShadow = true;
+    im.computeBoundingSphere();
+    this.scene.add(im);
+    t.shoreRocks = im;
+  }
+
   leaveCoast(t) {
     const c = this.coasts?.get(t.coastKey);
     t.coastKey = null;
@@ -1602,7 +1701,7 @@ export class World {
       await new Promise(r => setTimeout(r, 0));
       if (this.geo !== geo || t.dead || !t.mesh) continue;
       const old = t.mesh.geometry;
-      t.mesh.geometry = terrainGeometry(t.bounds, t.dem, t.segs, geo, 40, true, t.sea);
+      t.mesh.geometry = terrainGeometry(t.bounds, t.dem, t.segs, geo, 40, true, t.sea, t.cliffs);
       old.dispose();
       this.makeTileRoads(t);
       this.makeTileRoadside(t);
@@ -2281,6 +2380,7 @@ export class World {
     if (t.seaTex) { t.seaTex.dispose(); t.seaTex = null; }
     if (t.fieldTex) { t.fieldTex.dispose(); t.fieldTex = null; }
     if (t.coastKey) this.leaveCoast(t);
+    if (t.shoreRocks) { this.scene.remove(t.shoreRocks); t.shoreRocks.dispose(); t.shoreRocks = null; }
     this.dropTrees(t);
     this.dropTileRoads(t);
     this.dropTileRoadside(t);
@@ -2633,11 +2733,11 @@ export class World {
       const b = this.origin.tileBounds(z, x, y);
       // every level keeps clear of the road: coarse tiles show wherever near ones aren't loaded yet
       t.sea = surfaceMask(dem, ov);
-      const geom = terrainGeometry(b, dem, segs, this.geo, [40, 60, 400][level], isNear, t.sea);
+      const geom = terrainGeometry(b, dem, segs, this.geo, [40, 60, 400][level], isNear, t.sea, isNear ? ov?.cliffs : null);
       const tex = new THREE.CanvasTexture(img);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = this.maxAniso;
-      if (isNear) { t.landUse = ov?.landUse || null; t.cover = ov?.cover || null; t.planted = ov?.planted || null; t.sea = this.withTown(t.sea, b, t.landUse); }
+      if (isNear) { t.landUse = ov?.landUse || null; t.cover = ov?.cover || null; t.planted = ov?.planted || null; t.cliffs = ov?.cliffs || null; t.shoreMask = t.sea; t.sea = this.withTown(t.sea, b, t.landUse); }
       t.seaTex = t.sea ? surfaceTexture(t.sea) : null;
       const sea = t.seaTex || surfaceTexture(null);
       if (isNear && ov?.fields) t.fieldTex = fieldTexture(ov.fields);
@@ -2648,7 +2748,7 @@ export class World {
       t.mesh.receiveShadow = isNear;
       if (!isNear) t.mesh.position.y = level === 1 ? -4 : -30;  // coarser rings sit just under the finer ones
       this.scene.add(t.mesh);
-      if (isNear) { t.img = img; t.dem = dem; t.bounds = b; t.segs = segs; this.makeTileRoads(t); this.makeTileRoadside(t); this.maybeTrees(t); this.roofColours(t); this.joinCoast(t); }
+      if (isNear) { t.img = img; t.dem = dem; t.bounds = b; t.segs = segs; this.makeTileRoads(t); this.makeTileRoadside(t); this.maybeTrees(t); this.roofColours(t); this.joinCoast(t); this.shoreRocks(t); }
       this.updateHole();
     } finally {
       this.loading--; this.onProgress(this.loading);
