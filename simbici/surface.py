@@ -10,8 +10,9 @@ and the sand, lays the sea flat and keeps trees off both.
 
 A tile's answer: {"z", "x", "y", "extent", "f": [[kind, [ring, ...]], ...]}, kind "sea" (the
 ocean, laid flat at 0 m), "water" (lakes, rivers, reservoirs: coloured where they are), "sand",
-"green" (parks, gardens, pitches, fields, woods: a town's ground isn't paved there) or "paved"
-(squares and pedestrian streets: paved however few buildings stand round them); a ring is a flat [x0, y0, x1, y1, ...] list in tile units (0..extent, y down), holes
+"forest", "open" (fields, meadows, lawns, pitches), "orchard", "vineyard", "green" (parks,
+gardens, scrub): a town's ground isn't paved on any of these; "paved" (squares and pedestrian
+streets: paved however few buildings stand round them); a ring is a flat [x0, y0, x1, y1, ...] list in tile units (0..extent, y down), holes
 included (filled even-odd). Answers are cached on disk per release and tile; a tile that
 couldn't be read (offline, server down) is not cached, and the 3D view falls back to the
 elevation model's exact 0 m for the sea.
@@ -35,17 +36,22 @@ log = logging.getLogger("simbici.surface")
 
 MAX_ZOOM = 13                # the base archive's deepest tiles
 FALLBACK_URL = "https://tiles.overturemaps.org/2026-12-16.0/base.pmtiles"
-VERSION = 2                  # of the cached answers
+VERSION = 3                  # of the cached answers
 RETRY_S = 600                # after a failed read, ask again this much later
 SEA = {"ocean"}
 # water subtypes drawn as water (swimming pools and fountains are left to the buildings' level)
 WATER = {"lake", "pond", "reservoir", "river", "stream", "canal", "water", "lagoon", "wastewater", "physical"}
 WATER_CLASSES_NOT = {"swimming_pool", "fountain", "cape", "bay", "strait", "sea", "ocean"}   # points/labels
 SAND_CLASSES = {"beach", "sand", "dune", "shingle"}
-# in a town: never paved (parks, gardens, pitches, fields)...
+# The land: woods ("forest": trees grow there whatever the picture's colour), open ground
+# ("open": fields, meadows, lawns, pitches: no trees guessed from the picture), orchards and
+# vineyards (planted in rows), other green ("green": parks, gardens, scrub). None of them is
+# paved in a town; squares and pedestrian streets ("paved") always are.
+FOREST_LAND = {"forest", "tree"}
+OPEN_LAND = {"grass", "crop", "wetland"}
+GREEN_LAND = {"shrub"}
+OPEN_USE_CLASSES = {"farmland", "meadow", "grass", "pitch", "golf_course", "farmyard", "greenhouse_horticulture"}
 GREEN_USE = {"park", "recreation", "horticulture", "agriculture", "managed", "protected", "golf"}
-GREEN_LAND = {"grass", "forest", "shrub", "tree", "wetland", "crop"}
-# ...and always paved (squares, pedestrian streets)
 PAVED_USE = {"pedestrian"}
 
 _lock = threading.Lock()
@@ -129,11 +135,20 @@ def kind_of(layer: str, tags: dict) -> Optional[str]:
         return "water" if sub in WATER or cls in WATER else None
     if layer == "land" and (sub == "sand" or cls in SAND_CLASSES):
         return "sand"
-    if layer == "land" and sub in GREEN_LAND:
-        return "green"
+    if layer == "land":
+        if sub in FOREST_LAND:
+            return "forest"
+        if sub in OPEN_LAND:
+            return "open"
+        if sub in GREEN_LAND:
+            return "green"
     if layer == "land_use":
         if sub in PAVED_USE:
             return "paved"
+        if cls in ("orchard", "vineyard"):
+            return cls
+        if cls in OPEN_USE_CLASSES or sub in ("agriculture", "managed"):
+            return "open"
         if sub in GREEN_USE:
             return "green"
     return None

@@ -163,25 +163,40 @@ async function loadSurfaceMask(z, x, y, level) {
   const px = g.getImageData(0, 0, 256, 256).data;
   for (let i = 3; i < px.length; i += 4) px[i] = 0;      // A: the town's (townDensity), none yet
   // the land's use, for the town's ground: R green (never paved), G paved (always)
-  if (a.f.some(([kk]) => kk === 'green' || kk === 'paved')) {
-    g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
-    g.fillStyle = '#000';
-    g.fillRect(0, 0, 256, 256);          // (in pixels: the map's transform stays for the shapes)
-    g.restore();
-    for (const [kind, col] of [['green', 'rgb(255,0,0)'], ['paved', 'rgb(0,255,0)']]) {
-      g.fillStyle = col;
-      for (const [kk, rings] of a.f) {
-        if (kk !== kind) continue;
-        g.beginPath();
-        for (const r of rings) {
-          g.moveTo(r[0], r[1]);
-          for (let i = 2; i < r.length; i += 2) g.lineTo(r[i], r[i + 1]);
-          g.closePath();
-        }
-        g.fill('evenodd');
+  const LAND = ['green', 'forest', 'open', 'orchard', 'vineyard'];
+  const fill = (kinds, col) => {
+    g.fillStyle = col;
+    for (const [kk, rings] of a.f) {
+      if (!kinds.includes(kk)) continue;
+      g.beginPath();
+      for (const r of rings) {
+        g.moveTo(r[0], r[1]);
+        for (let i = 2; i < r.length; i += 2) g.lineTo(r[i], r[i + 1]);
+        g.closePath();
       }
+      g.fill('evenodd');
     }
+  };
+  const black = () => { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, 256, 256); g.restore(); };
+  if (a.f.some(([kk]) => kk === 'paved' || LAND.includes(kk))) {
+    black();
+    fill(LAND, 'rgb(255,0,0)');
+    fill(['paved'], 'rgb(0,255,0)');
     px.landUse = g.getImageData(0, 0, 256, 256).data;
+    // the land's cover, for the trees: R woods, G open ground, B planted (orchards, vineyards)
+    black();
+    fill(['forest'], 'rgb(255,0,0)');
+    fill(['open'], 'rgb(0,255,0)');
+    fill(['orchard', 'vineyard'], 'rgb(0,0,255)');
+    px.cover = g.getImageData(0, 0, 256, 256).data;
+    // the orchards and vineyards themselves (rows of trees, of vines), in the tile's pixels
+    const ox = (x - ((x >> sh) << sh)) * 256, oy = (y - ((y >> sh) << sh)) * 256;
+    px.planted = [];
+    for (const [kk, rings] of a.f) {
+      if (kk !== 'orchard' && kk !== 'vineyard') continue;
+      const rr = rings.map((r) => r.map((c, i) => c * k - (i % 2 ? oy : ox)));
+      if (rr.some((r) => r.some((c) => c > -8 && c < 264))) px.planted.push([kk, rr]);
+    }
   }
   return px;
 }
@@ -234,7 +249,26 @@ export function townDensity(rings, b) {
   for (let i = 0; i < d.length; i++) d[i] = a[i * 4 + 3];
   return d;
 }
-const TOWN_MIN = 90;          // density (of 255) from which the ground is paved and no tree is guessed
+const TOWN_MIN = 90;
+// The map's cover at a point of the tile: [woods, open ground, planted], 0..255 each.
+const NO_COVER = [0, 0, 0];
+function coverAt(c, u, v) {
+  if (!c) return NO_COVER;
+  const x = Math.min(255, Math.max(0, Math.floor(u * 256))), y = Math.min(255, Math.max(0, Math.floor(v * 256)));
+  const k = (y * 256 + x) * 4;
+  return [c[k], c[k + 1], c[k + 2]];
+}
+// Whether (x, z) is inside the rings (even-odd: holes are out).
+export function inRings(rings, x, z) {
+  let inside = false;
+  for (const r of rings) {
+    for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+      const [xi, zi] = r[i], [xj, zj] = r[j];
+      if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) inside = !inside;
+    }
+  }
+  return inside;
+}          // density (of 255) from which the ground is paved and no tree is guessed
 function townAt(px, u, v) {
   if (!px) return 0;
   const x = Math.min(255, Math.max(0, Math.floor(u * 256))), y = Math.min(255, Math.max(0, Math.floor(v * 256)));
@@ -2427,7 +2461,7 @@ export class World {
       const tex = new THREE.CanvasTexture(img);
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = this.maxAniso;
-      if (isNear) { t.landUse = ov?.landUse || null; t.sea = this.withTown(t.sea, b, t.landUse); }
+      if (isNear) { t.landUse = ov?.landUse || null; t.cover = ov?.cover || null; t.planted = ov?.planted || null; t.sea = this.withTown(t.sea, b, t.landUse); }
       t.seaTex = t.sea ? surfaceTexture(t.sea) : null;
       const sea = t.seaTex || surfaceTexture(null);
       const mat = isNear ? this.nearMaterial(tex, sea) : this.farMaterial(tex, level === 1 ? this.holeU : this.holeFarU, sea);
@@ -2538,8 +2572,12 @@ export class World {
         const k = (Math.floor(v * W) * W + Math.floor(u * W)) * 4;
         const r = px[k], g = px[k + 1], bl = px[k + 2];
         const lum = 0.3 * r + 0.59 * g + 0.11 * bl;
-        // forest canopy in imagery: darkish, green-dominant (and not the sea, which can look so)
-        if (!(lum < 95 && g >= r * 0.98 && g >= bl * 0.95 && g - bl > 4)) continue;
+        // forest canopy in imagery: darkish, green-dominant (and not the sea, which can look so);
+        // the map's woods: any but bare, bright ground; its fields, lawns and plantations: none
+        const cv = coverAt(t.cover, u, v);
+        const canopy = lum < 95 && g >= r * 0.98 && g >= bl * 0.95 && g - bl > 4;
+        if (!(canopy || (cv[0] > 200 && lum < 130 && Math.random() < 0.7))) continue;
+        if (cv[0] < 200 && (cv[1] > 200 || cv[2] > 200)) continue;
         if (wetOrSand(t.sea, u, v) || townAt(t.sea, u, v) > TOWN_MIN) continue;   // (in a town: mostly shadows)
         const road = roadDist(X, Z);   // a cell far from the road needn't ask exactly how far it is
         const rd = road < 12 + CELL ? this.geo.nearest(X, Z, 12) : null;   // keep off the road (at its real width)
@@ -2561,6 +2599,7 @@ export class World {
     for (const s of spots) s[1] = surfaceY(ground, b, t.segs, s[0], s[2]);
     const town = townSpots.length ? this.mappedTrees(townSpots.map(([X, , Z]) => [X, Z, 0, 0]), t) : [];
     if (bushes.length) town.push(this.bushMesh(t, bushes, ground));
+    town.push(...this.plantations(t, roadDist, ground));
     if (!spots.length) return town;
     this.treeKit();
     // each tree's kind from the region's mix at its altitude; one group of meshes per crown shape
@@ -2575,6 +2614,64 @@ export class World {
       t.treeData.push(g); meshes.push(...g.meshes);
     }
     return [...meshes, ...town];      // updateTreeLod sorts each group's meshes
+  }
+
+  // Orchards (orange, olive, almond trees) and vineyards near the road, in rows along the
+  // field's longest side: trees 4.5 m apart in rows 6 m apart, vines 1.5 m apart in rows 2.6 m
+  // apart. Kept off the roads.
+  plantations(t, roadDist, ground) {
+    if (!t.planted?.length || !this.q.maxTrees) return [];
+    const b = t.bounds, sx = (b.x1 - b.x0) / 256, sz = (b.z1 - b.z0) / 256;
+    const trees = [], vines = [];
+    for (const [kind, rings] of t.planted) {
+      const orchard = kind === 'orchard', near = orchard ? 140 : 70;
+      const R = rings.map((r) => { const o = []; for (let i = 0; i < r.length; i += 2) o.push([b.x0 + r[i] * sx, b.z0 + r[i + 1] * sz]); return o; });
+      let ang = 0, best = 0;            // the rows run along the outline's longest side
+      const o = R[0];
+      for (let i = 0; i < o.length; i++) {
+        const [x0, z0] = o[i], [x1, z1] = o[(i + 1) % o.length], L = Math.hypot(x1 - x0, z1 - z0);
+        if (L > best) { best = L; ang = Math.atan2(z1 - z0, x1 - x0); }
+      }
+      const ca = Math.cos(ang), sa = Math.sin(ang);
+      let u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+      for (const [x, z] of o) { const u = x * ca + z * sa, v = -x * sa + z * ca; u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
+      const du = orchard ? 4.5 : 1.5, dv = orchard ? 6 : 2.6, list = orchard ? trees : vines;
+      if ((u1 - u0) * (v1 - v0) / (du * dv) > 60000) continue;      // (a huge one: not row by row)
+      for (let v = v0 + dv / 2; v < v1; v += dv) {
+        for (let u = u0 + du / 2; u < u1; u += du) {
+          const X = u * ca - v * sa, Z = u * sa + v * ca;
+          if (X < b.x0 || X >= b.x1 || Z < b.z0 || Z >= b.z1) continue;
+          if (roadDist(X, Z) > near + 20 || !inRings(R, X, Z)) continue;
+          const rd = this.geo.nearest(X, Z, near);
+          if (!rd || rd.dist < rd.half + 4) continue;
+          if (this.sideRoads && this.sideRoads.edgeDist(X, Z, 6) < 2) continue;
+          list.push([X, Z, rd.dist]);
+        }
+      }
+    }
+    const out = [];
+    const cap = (list, n) => (list.length > n ? list.sort((p, q) => p[2] - q[2]).slice(0, n) : list);
+    const tr = cap(trees, Math.min(2500, this.q.maxTrees));
+    if (tr.length) out.push(...this.mappedTrees(tr.map(([X, Z]) => [X, Z, 3 + Math.random() * 1.2, 0]), t));
+    const vn = cap(vines, 3000);
+    if (vn.length) {
+      this.treeKit();
+      const n = vn.length, m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
+      const col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+      const mesh = new THREE.InstancedMesh(this.crownsLo.eucalypt, this.treeMats.crown, n);
+      mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3);
+      vn.forEach(([X, Z], i) => {
+        const Y = surfaceY(ground, b, t.segs, X, Z);
+        q.setFromAxisAngle(up, Math.random() * 6.28);
+        m.compose(p.set(X, Y + 0.5, Z), q, s.set(0.65, 0.75, 0.65));
+        mesh.setMatrixAt(i, m);
+        mesh.setColorAt(i, col.setHSL(0.2 + Math.random() * 0.04, 0.45, 0.26 + Math.random() * 0.06));
+      });
+      mesh.computeBoundingSphere();
+      mesh.receiveShadow = true;
+      out.push(mesh);
+    }
+    return out;
   }
 
   // Bushes by the road: where the imagery is green but lighter than canopy (scrub, a forest's
@@ -2593,6 +2690,8 @@ export class World {
         const r = px[k], g = px[k + 1], bl = px[k + 2], lum = 0.3 * r + 0.59 * g + 0.11 * bl;
         if (!(lum >= 45 && lum < 140 && g >= r * 0.95 && g > bl + 6)) continue;   // greenish, not bare
         if (wetOrSand(t.sea, u, v) || townAt(t.sea, u, v) > TOWN_MIN) continue;
+        const cv = coverAt(t.cover, u, v);
+        if (cv[1] > 200 || cv[2] > 200) continue;      // a field, a lawn, a plantation: not scrub
         // the cell's distance is within ~14 m of the spot's: only near the band's edges ask exactly
         let edge = road - 4;
         if (road < inner + 22 || road > outer - 10) {
