@@ -1686,7 +1686,8 @@ export class World {
     if (!cap || !this.geo) return;
     const geo = this.geo;
     loadFarBuildings(t.x, t.y).then((a) => {
-      if (!a?.b?.length || t.dead || !t.mesh || this.geo !== geo) return;
+      if (!a || t.dead || !t.mesh || this.geo !== geo) return;
+      a.b ??= [];
       const b = t.bounds, e = a.extent || 4096, sx = (b.x1 - b.x0) / e, sz = (b.z1 - b.z0) / e;
       const ground = t.mesh.geometry.attributes.position.array;
       const W = t.img.width, pic = t.img.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, W).data;
@@ -1747,6 +1748,7 @@ export class World {
         }
         n++;
       }
+      this.farRoads(t, a, dist, NX, NZ, C);
       if (!n) return;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -1759,6 +1761,67 @@ export class World {
       t.farBld = m;
       this.farBlockCount = (this.farBlockCount || 0) + n;
     });
+  }
+
+  // The streets beyond the side roads (osm.py: 150 m), on to 1.5 km: Overture's roads of the
+  // tile, drawn as the side roads are, leaving out the bits near the ridden road or on a side
+  // road already drawn.
+  farRoads(t, a, dist, NX, NZ, C) {
+    if (!Array.isArray(a.r) || !a.r.length || !this.road) return;
+    this.sideMats ??= sideRoadMaterials(this.road.material.map);
+    const b = t.bounds, e = a.extent || 4096, sx = (b.x1 - b.x0) / e, sz = (b.z1 - b.z0) / e;
+    const roads = [];
+    const keep = (x, z) => {
+      const dc = dist[Math.max(0, Math.min(NZ - 1, Math.floor((z - b.z0) / C))) * NX + Math.max(0, Math.min(NX - 1, Math.floor((x - b.x0) / C)))];
+      if (dc > 1540) return false;
+      if (dc < 230) {
+        const near = this.geo.nearest(x, z, 122);
+        if (near && near.dist < 120) return false;
+      }
+      return !this.sideRoads || this.sideRoads.edgeDist(x, z, 3) === Infinity;
+    };
+    for (const [kind, width, flat] of a.r) {
+      const look = SIDE_LOOKS.indexOf(kind);
+      if (look < 0 || !Array.isArray(flat)) continue;
+      let px = [], pz = [];
+      const flush = () => {
+        if (px.length >= 2) {
+          const x = Float64Array.from(px), z = Float64Array.from(pz);
+          roads.push({ look, half: Math.max(1.1, Math.min(7, width / 2)), n: x.length, x, z,
+            box: [Math.min(...px), Math.min(...pz), Math.max(...px), Math.max(...pz)] });
+        }
+        px = []; pz = [];
+      };
+      for (let i = 0; i + 3 < flat.length; i += 2) {
+        const ax = b.x0 + flat[i] * sx, az = b.z0 + flat[i + 1] * sz, bx = b.x0 + flat[i + 2] * sx, bz = b.z0 + flat[i + 3] * sz;
+        const m = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 10));
+        for (let q = 0; q < m; q++) {
+          const f0 = q / m, f1 = (q + 1) / m;
+          if (!keep(ax + (bx - ax) * (f0 + f1) / 2, az + (bz - az) * (f0 + f1) / 2)) { flush(); continue; }
+          if (!px.length) { px.push(ax + (bx - ax) * f0); pz.push(az + (bz - az) * f0); }
+          px.push(ax + (bx - ax) * f1); pz.push(az + (bz - az) * f1);
+        }
+      }
+      flush();
+    }
+    if (!roads.length) return;
+    const ground = t.mesh.geometry.attributes.position.array;
+    const grid = { x0: b.x0, z0: b.z0, cw: (b.x1 - b.x0) / t.segs, ch: (b.z1 - b.z0) / t.segs };
+    t.farRoads = [];
+    for (let look = 0; look < SIDE_LOOKS.length; look++) {
+      const arr = sideRoadArrays({ roads }, look, b, (x, z) => this.groundAt(x, z, t), this.geo, 8, grid);
+      if (!arr) continue;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(arr.pos, 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(arr.uv, 2));
+      g.setAttribute('road', new THREE.BufferAttribute(arr.road, 4));
+      g.setIndex(arr.idx);
+      g.computeVertexNormals();
+      const m = new THREE.Mesh(g, this.sideMats[look]);
+      m.receiveShadow = true;
+      this.scene.add(m); t.farRoads.push(m);
+    }
+    this.farRoadCount = (this.farRoadCount || 0) + roads.length;
   }
 
   leaveCoast(t) {
@@ -2486,6 +2549,8 @@ export class World {
     if (t.fieldTex) { t.fieldTex.dispose(); t.fieldTex = null; }
     if (t.coastKey) this.leaveCoast(t);
     if (t.farBld) { this.scene.remove(t.farBld); t.farBld.geometry.dispose(); t.farBld = null; }
+    for (const m of t.farRoads || []) { this.scene.remove(m); m.geometry.dispose(); }
+    t.farRoads = null;
     if (t.shoreRocks) { this.scene.remove(t.shoreRocks); t.shoreRocks.dispose(); t.shoreRocks = null; }
     this.dropTrees(t);
     this.dropTileRoads(t);

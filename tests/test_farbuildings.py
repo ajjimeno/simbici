@@ -66,3 +66,21 @@ def test_the_view_gets_the_blocks_unless_overture_or_osm_buildings_are_off(tmp_p
         finally:
             await c.close()
     asyncio.run(go())
+
+
+def test_roads_by_look_without_paths_driveways_or_bridges():
+    x, y = overture.tile_xy(*at(0))
+    line = [at(0, 0), at(0, 300), at(40, 500)]
+    mvt = _mvt([
+        ({"subtype": "road", "class": "primary"}, line),
+        ({"subtype": "road", "class": "residential", "road_surface": '[{"value":"gravel"}]'}, line),
+        ({"subtype": "road", "class": "footway"}, line),
+        ({"subtype": "road", "class": "service", "subclass": "driveway"}, line),
+        ({"subtype": "road", "class": "secondary", "road_flags": '[{"values":["is_bridge"]}]'}, line),
+        ({"subtype": "road", "class": "tertiary", "level_rules": '[{"value":1}]'}, line),
+        ({"subtype": "rail", "class": "standard_gauge"}, line),
+        ({"subtype": "road", "class": "track"}, line),
+    ], overture.ZOOM, x, y, name="segment", lines=True)
+    r = farbuildings.roads(mvt)
+    assert [(k, w) for k, w, _ in r] == [("painted", 9), ("gravel", 6), ("gravel", 3)]
+    assert all(len(ln) == 6 for _, _, ln in r)

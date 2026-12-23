@@ -866,8 +866,8 @@ The servers, with all their options, are described in [docs/race-server.md](docs
   (CDLA Permissive 2.0 / ODbL; national cadastres such as Spain's, footprints traced from imagery
   by Microsoft and Google, Microsoft and Esri building heights), read once per route from
   Overture's public buildings PMTiles archive (only the few tiles under the route) and cached;
-  beyond 250 m, every building out to 1.5 km is drawn as a plain block, so the towns around
-  look built up.
+  beyond 250 m, every building out to 1.5 km is drawn as a plain block and the streets go on
+  past the side roads, so the towns around look built up.
   Turn it off under Rider (*Buildings and heights that OpenStreetMap lacks, from Overture Maps*);
   offline, the route shows OpenStreetMap's buildings with their mapped or typical heights.
 - Route areas (country and region): © OpenStreetMap contributors, from

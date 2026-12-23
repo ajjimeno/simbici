@@ -1,9 +1,11 @@
-"""Buildings further from the route (250 m to ~1.5 km), drawn as plain blocks so the towns seen
-from a hill or across a bay look built up: every building in one Overture Maps buildings tile
-(zoom 14, the 3D view's near terrain tiles), OpenStreetMap's and the others (national cadastres,
-footprints traced from imagery), as compact footprints with their height or floor count.
+"""Buildings and roads further from the route (to ~1.5 km), so the towns seen from a hill or
+across a bay look built up and their streets go on: every building in one Overture Maps
+buildings tile (zoom 14, the 3D view's near terrain tiles), OpenStreetMap's and the others
+(national cadastres, footprints traced from imagery), as compact footprints with their height
+or floor count; and the roads of the same transportation tile, by look and width.
 
-    {"extent": 4096, "b": [[height dm or 0, floors or 0, [x0, y0, x1, y1, ...]], ...]}
+    {"extent": 4096, "b": [[height dm or 0, floors or 0, [x0, y0, x1, y1, ...]], ...],
+     "r": [["painted" | "plain" | "gravel", width m, [x0, y0, x1, y1, ...]], ...]}
 
 Rings are in the tile's own units (0..extent, y down), simplified to at most MAX_POINTS corners.
 Cached per tile like the surface tiles; None when the archive can't be read now.
@@ -25,13 +27,25 @@ from .config import write_private
 log = logging.getLogger("simbici.farbuildings")
 
 ZOOM = overture.ZOOM
-VERSION = 1
+VERSION = 2
+ROADS_URL = "https://tiles.overturemaps.org/{release}/transportation.pmtiles"
+# Overture's road classes: the side roads' looks (web/side-roads.js) and widths in metres
+ROAD_LOOKS = {
+    "motorway": ("painted", 14), "trunk": ("painted", 10), "primary": ("painted", 9),
+    "secondary": ("painted", 8), "tertiary": ("painted", 7), "residential": ("plain", 6),
+    "living_street": ("plain", 5), "unclassified": ("plain", 5.5), "service": ("plain", 4),
+    "pedestrian": ("plain", 4), "cycleway": ("plain", 2.5), "track": ("gravel", 3),
+}
+NOT_DRAWN = {"driveway", "parking_aisle", "drive_through", "emergency_access"}
+UNPAVED = ("unpaved", "gravel", "dirt", "ground", "compacted", "fine_gravel", "grass", "sand")
+MAX_ROADS = 6000
 RETRY_S = 600
 MAX_PER_TILE = 25000        # a city centre's tile: the rest go without
 MAX_POINTS = 12             # corners kept of a footprint (blocks seen from afar)
 MIN_AREA = 12.0             # in the tile's units squared, ~2 m²: sheds and slivers left out
 
 _lock = threading.Lock()
+_roads: Optional[overture.Archive] = None
 _archive: Optional[overture.Archive] = None
 _release = ""
 _failed_until = 0.0
@@ -54,6 +68,98 @@ def _open() -> Optional[overture.Archive]:
             log.info("Overture buildings unavailable: %s", e)
             _failed_until = time.time() + RETRY_S
             return None
+
+
+def _roads_archive() -> Optional[overture.Archive]:
+    """The transportation archive of the same release as the buildings' (None: no roads)."""
+    global _roads
+    with _lock:
+        if _roads is None and _release and _release != "unknown":
+            try:
+                _roads = overture.Archive(ROADS_URL.format(release=_release))
+            except Exception as e:
+                log.info("Overture roads unavailable: %s", e)
+                return None
+        return _roads
+
+
+def roads(data: bytes) -> list:
+    """[[look, width, flat line], ...] of a transportation tile's roads in a 4096 extent:
+    not footways, paths and steps, driveways and parking aisles, bridges and tunnels."""
+    out = []
+    for f, layer in overture._fields(data):
+        if f != 3:
+            continue
+        name, keys, vals, feats, ext = None, [], [], [], 4096
+        for f2, v2 in overture._fields(layer):
+            if f2 == 1:
+                name = v2.decode()
+            elif f2 == 2:
+                feats.append(v2)
+            elif f2 == 3:
+                keys.append(v2.decode())
+            elif f2 == 4:
+                vals.append(overture._value(v2))
+            elif f2 == 5:
+                ext = v2
+        if name != "segment":
+            continue
+        scale = 4096 / ext if ext else 1.0
+        for fb in feats:
+            tags, geom, gtype = {}, [], 0
+            for f3, v3 in overture._fields(fb):
+                if f3 == 2:
+                    arr = overture._packed(v3)
+                    for k in range(0, len(arr) - 1, 2):
+                        if arr[k] < len(keys) and arr[k + 1] < len(vals):
+                            tags[keys[arr[k]]] = vals[arr[k + 1]]
+                elif f3 == 3:
+                    gtype = v3
+                elif f3 == 4:
+                    geom = overture._packed(v3)
+            look = ROAD_LOOKS.get(tags.get("class"))
+            if gtype != 2 or tags.get("subtype") != "road" or look is None or tags.get("subclass") in NOT_DRAWN:
+                continue
+            flags, level = str(tags.get("road_flags") or ""), str(tags.get("level_rules") or "")
+            if any(w in flags for w in ("is_bridge", "is_tunnel", "is_covered")) or re.search(r'"value":\s*-?[1-9]', level):
+                continue
+            kind, width = look
+            if any(f'"{s}"' in str(tags.get("road_surface") or "") for s in UNPAVED):
+                kind = "gravel"
+            for line in _lines(geom):
+                if scale != 1.0:
+                    line = [round(c * scale) for c in line]
+                if len(line) >= 4:
+                    out.append([kind, width, line])
+                    if len(out) >= MAX_ROADS:
+                        return out
+    return out
+
+
+def _lines(geom: list) -> list:
+    """The lines of a vector tile line geometry, each flat [x0, y0, x1, y1, ...]."""
+    out, cur, x, y, i = [], None, 0, 0, 0
+    while i < len(geom):
+        cmd, n = geom[i] & 7, geom[i] >> 3
+        i += 1
+        if cmd == 1 or cmd == 2:
+            for _ in range(n):
+                x += (geom[i] >> 1) ^ -(geom[i] & 1)
+                y += (geom[i + 1] >> 1) ^ -(geom[i + 1] & 1)
+                i += 2
+                if cmd == 1:
+                    if cur and len(cur) >= 4:
+                        out.append(cur)
+                    cur = [x, y]
+                else:
+                    cur.extend((x, y))
+        else:
+            if cur and len(cur) >= 4:
+                out.append(cur)
+            cur = None
+    if cur and len(cur) >= 4:
+        out.append(cur)
+    return out
 
 
 def _area(r: list) -> float:
@@ -152,7 +258,18 @@ def tile(x: int, y: int, cache_dir: Path) -> Optional[dict]:
         log.info("Overture buildings tile %d/%d: %s", x, y, e)
         return None
     extent, b = blocks(data) if data else (4096, [])
-    out = {"x": x, "y": y, "extent": extent, "b": b}
+    r = []
+    rarc = _roads_archive()
+    if rarc is not None:
+        try:
+            rd = rarc.tile(ZOOM, x, y)
+            r = roads(rd) if rd else []
+            if extent != 4096:
+                r = [[k, w, [round(c * extent / 4096) for c in ln]] for k, w, ln in r]
+        except Exception as e:
+            log.info("Overture roads tile %d/%d: %s", x, y, e)
+            return None
+    out = {"x": x, "y": y, "extent": extent, "b": b, "r": r}
     try:
         p.parent.mkdir(parents=True, exist_ok=True)
         write_private(p, json.dumps(out, separators=(",", ":")))
