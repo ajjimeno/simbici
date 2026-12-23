@@ -340,3 +340,26 @@ def test_road_name():
     assert osm.road_name({"ref": "N-340;E-15"}) == "N-340 / E-15"
     assert osm.road_name({"name": "Route 123", "ref": "12"}) == "Route 123 · 12"
     assert osm.road_name({}) is None
+
+
+def test_side_roads_keep_the_main_road_beside_the_cycle_path_ridden():
+    """Riding a cycle path, the road running beside it 10 m away is drawn; a way the route
+    doesn't take but that would lie on the ridden road (3 m away) is not."""
+    els = [
+        way([north(-5), north(1005)], highway="cycleway", width="2.5"),          # ridden
+        way([north(-5, 10), north(1005, 10)], highway="primary", width="7"),     # beside it
+        way([north(200, -3), north(600, -3)], highway="service"),                # on it
+    ]
+    roads = osm.build(route(), {"elements": els}, None)["roads"]
+    assert [(r[0], r[1]) for r in roads] == [("painted", 7.0)]
+    assert len(roads[0][2]) >= 2
+
+
+def test_side_roads_keep_the_other_carriageway():
+    """A dual carriageway: riding one, the other (12 m away, the other way) is drawn."""
+    els = [
+        way([north(-5), north(1005)], highway="primary", oneway="yes", lanes="2"),
+        way([north(1005, 12), north(-5, 12)], highway="primary", oneway="yes", lanes="2"),
+    ]
+    roads = osm.build(route(), {"elements": els}, None)["roads"]
+    assert len(roads) == 1 and roads[0][0] == "painted"
