@@ -65,6 +65,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - README pictures: the routes, look and activity screenshots show the simbici name (they still showed the old name). The screenshot script's saved ride is whole again: it was ridden on the script's event loop, where a checkpoint written after the final save replaced it with its first minute.
 - Local riders: the route builder remembers each rider's last map view separately, and never a guest's.
 - Remove copies removes nothing when a rider's race list can't be read, instead of risking a route copy a race still needs.
+- Riding a cycle path beside a road, the road is drawn again: a road running alongside the route was taken for the road being ridden and left out, showing only the aerial photo there.
 - When OpenStreetMap's servers were busy the first time a route was opened, the ride had no buildings for the rest of the session; the 3D view now asks again a few minutes later.
 - The project website shows its share picture when a link to it is posted.
 - A building whose ground falls away behind it stands on the ground at its street side: shop fronts and doors are no longer sunk below the street (the walls reach down to the lowest corner).
