@@ -12,6 +12,7 @@ import { CELL as SIGN_CELL, drawSign, drawPaint } from './climb-signs.js';
 import { SideRoads, SIDE_LOOKS, sideRoadArrays } from './side-roads.js';
 import { rideArrays } from './rides.js';
 import { powerArrays } from './power.js';
+import { railwayArrays } from './railways.js';
 import { levelRevisits } from './revisits.js';
 import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } from './uturn.js';
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
@@ -43,10 +44,10 @@ export const QUALITY = {
   // budget tablets (Amazon Fire, entry Android): coarser terrain and imagery, few trees,
   // no antialiasing, 30 fps
   tablet: { maxBuildings: 2500, buildingGlass: false, nearRadius: 1, farRadius: 1, horizonRadius: 0, coreRadius: -1, treeRadius: 0, shadows: 0, pixelRatio: 0.85,
-            maxTrees: 500, maxBushes: 0, farBlocks: 0, clouds: false, nearSegs: 64, nearImgZ: 15, antialias: false, maxFps: 30, rider: 'medium', signRange: 350, signRes: 0.5 },
-  low:    { nearRadius: 1, farRadius: 1, horizonRadius: 0, coreRadius: -1, treeRadius: 0, shadows: 0,    pixelRatio: 1, maxTrees: 1500, maxBushes: 300, farBlocks: 2500, clouds: false, rider: 'medium', signRange: 500, signRes: 0.5 },
-  medium: { nearRadius: 2, farRadius: 2, horizonRadius: 2, coreRadius: 0,  treeRadius: 1, shadows: 1024, pixelRatio: 1.5, maxTrees: 2500, maxBushes: 800, farBlocks: 6000, clouds: true, signRange: 900, signRes: 1 },
-  high:   { nearRadius: 2, farRadius: 3, horizonRadius: 2, coreRadius: 1,  treeRadius: 1, shadows: 2048, pixelRatio: 2, maxTrees: 3500, maxBushes: 1500, farBlocks: 12000, clouds: true, signRange: 1400, signRes: 1 },
+            maxTrees: 500, maxBushes: 0, farBlocks: 0, clouds: false, nearSegs: 64, nearImgZ: 15, antialias: false, maxFps: 30, rider: 'medium', signRange: 350, signRes: 0.5 , sleepers: 0 },
+  low:    { nearRadius: 1, farRadius: 1, horizonRadius: 0, coreRadius: -1, treeRadius: 0, shadows: 0,    pixelRatio: 1, maxTrees: 1500, maxBushes: 300, farBlocks: 2500, clouds: false, rider: 'medium', signRange: 500, signRes: 0.5 , sleepers: 0 },
+  medium: { nearRadius: 2, farRadius: 2, horizonRadius: 2, coreRadius: 0,  treeRadius: 1, shadows: 1024, pixelRatio: 1.5, maxTrees: 2500, maxBushes: 800, farBlocks: 6000, clouds: true, signRange: 900, signRes: 1 , sleepers: 2.4 },
+  high:   { nearRadius: 2, farRadius: 3, horizonRadius: 2, coreRadius: 1,  treeRadius: 1, shadows: 2048, pixelRatio: 2, maxTrees: 3500, maxBushes: 1500, farBlocks: 12000, clouds: true, signRange: 1400, signRes: 1 , sleepers: 1.6 },
 };
 const ROAD_HALF = 3.2;
 // competitions: instanced figures and name tags at most; how many rider models depends on the
@@ -1693,6 +1694,14 @@ export class World {
     this.uturns = null;
     this.geo.applyScenery(sc);
     this.sideRoads = Array.isArray(sc.roads) && sc.roads.length ? new SideRoads(sc.roads, this.origin) : null;
+    // the railway tracks' points (10 m apart) in 20 m cells: no tree grows on a track
+    this.railCells = null;
+    for (const r of Array.isArray(sc.railways) ? sc.railways : []) for (const p of r?.p || []) {
+      if (!Array.isArray(p)) continue;
+      const [x, z] = this.origin.toLocal(p[1], p[0]), k = Math.floor(x / 20) + ',' + Math.floor(z / 20);
+      (this.railCells ??= new Map()).has(k) || this.railCells.set(k, []);
+      this.railCells.get(k).push(x, z);
+    }
     this.setRoadside(sc);
     this.town = townCells(sc, this.origin);
     this.makeTunnels(sc.tunnels);
@@ -2368,7 +2377,7 @@ export class World {
     mk(poles, tipG, new THREE.MeshLambertMaterial({ color: 0xf5c400 }));
     this.buildingMesh = null; this.roofJobs = null;     // (makeBuildings sets them again)
     if (this.roadsideCrossings?.length) out.push(this.makeCrossings(this.roadsideCrossings));
-    if (this.scenery) out.push(...this.makeRails(), ...this.makeBridges(), ...this.makeBuildings(), ...this.makeRides(), ...this.makePower());
+    if (this.scenery) out.push(...this.makeRails(), ...this.makeBridges(), ...this.makeBuildings(), ...this.makeRides(), ...this.makePower(), ...this.makeRailways());
     return out;
   }
 
@@ -2616,6 +2625,36 @@ export class World {
     const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     m.castShadow = true; m.receiveShadow = true;
     this.rideStats = { rides: list.length, triangles: a.pos.length / 9 };
+    return [m];
+  }
+
+  // Is a railway track's point within r m (r <= 20)?
+  nearRail(x, z, r) {
+    const cx = Math.floor(x / 20), cz = Math.floor(z / 20);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+      const l = this.railCells.get((cx + i) + ',' + (cz + j));
+      if (!l) continue;
+      for (let k = 0; k < l.length; k += 2) if (Math.abs(l[k] - x) < r && Math.abs(l[k + 1] - z) < r && Math.hypot(l[k] - x, l[k + 1] - z) < r) return true;
+    }
+    return false;
+  }
+
+  // Railway tracks near the route (railways.js): one mesh, sleepers by the quality.
+  makeRailways() {
+    const list = this.scenery.railways;
+    if (!Array.isArray(list) || !list.length) return [];
+    const a = railwayArrays(list, (la, lo) => this.origin.toLocal(lo, la), (x, z) => {
+      const r = this.geo.nearest(x, z, 700);
+      return r ? r.y : NaN;
+    }, (x, z) => this.geo.nearest(x, z, 12), this.q.sleepers ?? 1.6);
+    if (!a) return [];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(a.pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(a.col, 3));
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    m.castShadow = true; m.receiveShadow = true;
+    this.railStats = { tracks: a.tracks, triangles: a.pos.length / 9 };
     return [m];
   }
 
@@ -3289,6 +3328,7 @@ export class World {
         const rd = road < 12 + CELL ? this.geo.nearest(X, Z, 12) : null;   // keep off the road (at its real width)
         if (rd && rd.dist < rd.half + 7) continue;
         if (this.sideRoads && this.sideRoads.edgeDist(X, Z, 8) < 3) continue;   // nor on the other roads
+        if (this.railCells && this.nearRail(X, Z, 7)) continue;                 // nor on a railway
         const s = [X, 0, Z, lum]; s.road = road;
         if (cv[0] > 60 && cv[0] < 170) s.scrub = true;      // the map's scrub: shrubs, not trees
         s.sea = seaDistance(t.sea, u, v, w / 256);
@@ -3361,6 +3401,7 @@ export class World {
           const rd = this.geo.nearest(X, Z, near);
           if (!rd || rd.dist < rd.half + 4) continue;
           if (this.sideRoads && this.sideRoads.edgeDist(X, Z, 6) < 2) continue;
+          if (this.railCells && this.nearRail(X, Z, 6)) continue;
           list.push([X, Z, rd.dist]);
         }
       }
@@ -3417,6 +3458,7 @@ export class World {
         }
         if (edge < inner || edge > outer) continue;
         if (this.sideRoads && this.sideRoads.edgeDist(X, Z, 6) < 2.5) continue;
+        if (this.railCells && this.nearRail(X, Z, 6)) continue;
         if (this.town?.has(X, Z)) continue;    // a town's lawns and yards: not wild scrub (and the houses)
         const s = [X, 0, Z, lum / 255]; s.road = edge;
         out.push(s);

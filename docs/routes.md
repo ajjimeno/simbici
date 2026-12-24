@@ -25,7 +25,7 @@ width**, **bridges** with parapets and piers over open valleys, and **guardrails
 are mapped or wherever the mountainside drops away. In amusement parks, the **rides** OpenStreetMap
 maps: roller coasters on their wooden trestles or steel columns, spinning and umbrella rides,
 swing and drop towers, big wheels, carousels and swinging ships. Overhead **power lines** within 600 m:
-steel lattice pylons (taller for a higher voltage) or wooden poles, with the wires sagging between them. Beyond everything, the **skyline**:
+steel lattice pylons (taller for a higher voltage) or wooden poles, with the wires sagging between them. **Railways** within 400 m (main lines, light rail and metro above ground, such as BART): rails on sleepers on a ballast bed, flush with the road at a level crossing, viaducts on piers, masts where the line has overhead wires. Beyond everything, the **skyline**:
 every building of 60 m or 20 storeys and more within 25 km, as plain towers in the haze. The sun sits where it would at mid-morning
 on that day at that latitude. Distant ranges 60–80 km away fade into the
 horizon haze, following the Earth's curvature, under a drifting cloud deck. A modelled road
