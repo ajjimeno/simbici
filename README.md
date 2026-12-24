@@ -78,7 +78,7 @@ It's a small, portable **Python core with a CLI** (Bluetooth, physics, routes, r
 - **Climbs**: found and categorised on any route, with km signs by the road, a climb panel
   and your time against your best. See [Routes](#routes).
 - **Route builder, links and famous climbs**: draw a route on a map, paste a Strava, Komoot or
-  RideWithGPS link, or pick one of 43 famous climbs. See [Route builder](#route-builder-links-and-famous-climbs).
+  RideWithGPS link, or pick one of 44 famous climbs. See [Route builder](#route-builder-links-and-famous-climbs).
 - **Smart trainer control (FTMS)**: the real gradient, a difficulty slider and 24 virtual gears,
   or ERG that eases off when your cadence drops. See [Trainers and sensors](#trainers-and-sensors).
 - **Heart rate, power meters and ANT+.** See [Hardware](#hardware).
@@ -453,8 +453,8 @@ In the Routes tab:
   GPX file.
 - **Import from link**: paste a RideWithGPS route or ride, a Strava route or activity (needs
   *Connect Strava*), a public Komoot tour, or any link to a GPX / TCX file.
-- **Famous climbs**: 43 climbs (Alpe d'Huez, Ventoux from all three sides, Stelvio, Tourmalet,
-  Angliru, Mortirolo, Zoncolan, Sa Calobra, the Flemish and Ardennes walls, Hardknott,
+- **Famous climbs**: 44 climbs (Alpe d'Huez, Ventoux from all three sides, Stelvio, Tourmalet,
+  Angliru, Mortirolo, Zoncolan, Sa Calobra, Rocacorba, the Flemish and Ardennes walls, Hardknott,
   Haleakalā, Mt Washington, the Victorian Alps…), searchable and filtered by country, with their
   published length, climbing and average grade. *Add* routes the climb from its start to the
   summit and imports it.

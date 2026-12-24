@@ -48,8 +48,8 @@ Routes tab:
   version, so Strava asks to let simbici read your routes and activities), a public Komoot tour,
   or any link to a GPX / TCX file. Komoot tours that need a sign-in can't be fetched: on
   komoot.com choose *Download → GPX file* and import the file.
-- **Famous climbs**: 43 climbs (Alpe d'Huez, Ventoux from all three sides, Stelvio, Tourmalet,
-  Angliru, Mortirolo, Zoncolan, Sa Calobra, the Flemish and Ardennes walls, Hardknott,
+- **Famous climbs**: 44 climbs (Alpe d'Huez, Ventoux from all three sides, Stelvio, Tourmalet,
+  Angliru, Mortirolo, Zoncolan, Sa Calobra, Rocacorba, the Flemish and Ardennes walls, Hardknott,
   Haleakalā, Mt Washington, the Victorian Alps…), searchable and filtered by country, with their
   published length, climbing and average grade. *Add* routes the climb from its start to the
   summit and imports it. Each entry was checked against the road (`scripts/check_climbs.py`: the

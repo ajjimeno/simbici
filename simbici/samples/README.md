@@ -48,6 +48,11 @@ recovery or zone 2 ride. Choose *Out and back* (Repeat) for 45 km, about an hour
 easy pace. Routed with the OSRM road profile, which keeps to the road (the bike profile takes the
 Bay Trail path beside it and cuts inland at Beaumaris).
 
+And a coastal one, `great-ocean-road.gpx`: the Great Ocean Road (B100) from Lorne past Cumberland
+River, Wye River and Kennett River to Apollo Bay, between the Otway Ranges and Bass Strait the
+whole way. 45.2 km and 237 m of climbing, from 3 m to 69 m: a long rolling ride on a ledge above
+the sea. Routed with BRouter's fast-bike profile.
+
 ## Desierto de las Palmas (Castellón, Spain)
 
 Both sides of the CV-147, which crosses the Desert de les Palmes natural park between
@@ -100,6 +105,24 @@ Orpesa), the old railway along the cliffs and coves. 16.2 km and 33 m of climbin
 the old railway tunnel near the Orpesa viewpoint: the terrain model measures the hill above the
 tunnel (77 m), not the track through it, which would put a false 13% climb in the profile.
 Routed with the OSRM bike profile.
+
+## Mallorca and Catalonia (Spain)
+
+| File | Climb | Distance | Climbing | Start → top |
+| --- | --- | --- | --- | --- |
+| `sa-calobra.gpx` | Sa Calobra: Port de sa Calobra → Coll dels Reis (Ma-2141), the hairpins and the Nus de sa Corbata | 10.2 km | 655 m | 43 → 693 m |
+| `rocacorba.gpx` | Rocacorba: from Pujarnol (GIV-5247 west of Banyoles) → Camí de Pujarnol a Rocacorba → the summit masts, Girona's benchmark climb | 10.0 km | 693 m | 233 → 927 m |
+
+Published: Sa Calobra 9.4 km and 682 m to Coll dels Reis (682 m); this file's start, at the port,
+makes it 0.8 km longer. Rocacorba 9.9 km at 6.5%; the masts stand near 970 m, the
+terrain model rounding the narrow summit ridge down about 40 m.
+
+And a ride along the cliffs, `cap-de-formentor.gpx`: from Port de Pollença up the Ma-2210 to the
+Mirador des Colomer, over the ridge and through the tunnel under the Fumat, past Formentor beach
+to the lighthouse at the cape. 21.5 km and 518 m of climbing, never more than 219 m up. The
+lighthouse stands on a cliff about 200 m above the sea; the terrain model, coarser than the
+cape is narrow, puts the road's end at 114 m. The road to the lighthouse is closed to cars in
+summer (bicycles may pass). Routed with BRouter's fast-bike profile.
 
 ## Col de la Faucille (Pays de Gex, Ain, France)
 
