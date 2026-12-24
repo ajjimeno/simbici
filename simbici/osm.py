@@ -28,7 +28,7 @@ OVERPASS = [
     "https://overpass.private.coffee/api/interpreter",
 ]
 USER_AGENT = "simbici/0.1 (source-available indoor cycling; route scenery)"
-VERSION = 12                # bump when the cached format changes (3: side roads, 4: shop fronts, 5: roadside, 6: trees, 7: names, 8: roads beside a path, 9: rides, 10: theatres, 11: power lines, 12: crossings 12 m apart)
+VERSION = 13                # bump when the cached format changes (3: side roads, 4: shop fronts, 5: roadside, 6: trees, 7: names, 8: roads beside a path, 9: rides, 10: theatres, 11: power lines, 12: crossings 12 m apart, 13: railways)
 BUILDING_RADIUS = 250       # m either side of the route
 # one marked crossing per this many metres of road: a crossing mapped twice, or seen in several
 # street photos a few metres apart (mapillary.py), is one (a junction's two are 15 m and more apart)
@@ -281,11 +281,82 @@ def power_lines(elements: list, frame: "Frame", idx: "RouteIndex", dem: Optional
     return out
 
 
+# --------------------------------------------------------------- railways --
+RAIL_RADIUS = 400           # m: the tracks drawn come this close to the route
+RAIL_KINDS = {"rail", "light_rail", "subway", "narrow_gauge"}
+RAIL_STEP = 10.0            # m: a track's points, each with the ground under it
+MAX_RAIL_POINTS = 30000
+
+
+def _densify(pts: list, frame: "Frame", step: float) -> list:
+    out = [pts[0]]
+    for (a, b), (c, d) in zip(pts, pts[1:]):
+        (x0, y0), (x1, y1) = frame.xy(a, b), frame.xy(c, d)
+        k = max(1, math.ceil(math.hypot(x1 - x0, y1 - y0) / step))
+        for j in range(1, k + 1):
+            out.append([round(a + (c - a) * j / k, 7), round(b + (d - b) * j / k, 7)])
+    return out
+
+
+def railways(elements: list, frame: "Frame", idx: "RouteIndex", dem: Optional[Callable] = None) -> list:
+    """The railway tracks near the route: {"k": "rail" | "light_rail" | "subway" | "narrow_gauge",
+    "p": [[lat, lon], ...] (a point every RAIL_STEP m), "g": [ground m, ...]?, "b": 1 (a bridge
+    or viaduct: its deck runs straight from end to end)?, "e": 1 (overhead wires)?}. Tunnels,
+    yards and sidings are left out; a track's stretch near the route only, 100 m past it."""
+    out, n = [], 0
+    for e in elements:
+        t = e.get("tags", {})
+        kind = t.get("railway")
+        if kind not in RAIL_KINDS or e.get("type") != "way" or t.get("tunnel") not in (None, "no") \
+                or t.get("service") in ("yard", "siding", "spur") or t.get("location") == "underground":
+            continue
+        pts = [[round(g["lat"], 7), round(g["lon"], 7)] for g in e.get("geometry") or [] if g]
+        if len(pts) < 2:
+            continue
+        pts = _densify(pts, frame, RAIL_STEP)
+        near = [idx.nearest(*frame.xy(la, lo), RAIL_RADIUS) is not None for la, lo in pts]
+        if not any(near):
+            continue
+        first = near.index(True)
+        last = len(near) - 1 - near[::-1].index(True)
+        pad = int(100 / RAIL_STEP)
+        bridge = t.get("bridge") not in (None, "no")
+        a, b = max(0, first - pad), min(len(pts) - 1, last + pad)
+        if bridge:
+            a, b = 0, len(pts) - 1            # a deck is drawn whole, end to end
+        run = pts[a:b + 1]
+        if n + len(run) > MAX_RAIL_POINTS:
+            break
+        rec = {"k": kind, "p": run}
+        if bridge:
+            rec["b"] = 1
+        if t.get("electrified") == "contact_line":
+            rec["e"] = 1
+        out.append(rec)
+        n += len(run)
+    if dem is not None and out:
+        lats = [la for r in out for la, _ in r["p"]]
+        lons = [lo for r in out for _, lo in r["p"]]
+        try:
+            hs = dem(lats, lons)
+        except Exception:
+            hs = None
+        if hs and len(hs) == len(lats):
+            k = 0
+            for r in out:
+                g = hs[k:k + len(r["p"])]
+                k += len(r["p"])
+                if all(h is not None for h in g):
+                    r["g"] = [round(h, 1) for h in g]
+    return out
+
+
 def query_text(points: list) -> str:
     poly = ",".join(f"{lat:.6f},{lon:.6f}" for lat, lon in _corridor(points))
     return (f"[out:json][timeout:120];("
             f"way[building](around:{BUILDING_RADIUS},{poly});"
             f"way[\"building:part\"](around:{BUILDING_RADIUS},{poly});"
+            f"way[railway~\"^({'|'.join(sorted(RAIL_KINDS))})$\"](around:{RAIL_RADIUS},{poly});"
             f"way[power~\"^(line|minor_line)$\"](around:{POWER_RADIUS},{poly});"
             f"nwr[attraction~\"^({'|'.join(sorted(RIDE_ATTRACTIONS))})$\"](around:{BUILDING_RADIUS},{poly});"
             f"node[shop](around:{BUILDING_RADIUS},{poly});"
@@ -963,6 +1034,7 @@ def build(route: dict, osm: dict, dem: Optional[Callable] = None) -> dict:
         "roads": side_roads(ways, frame, idx, ridden, width),
         "rides": rides(osm.get("elements", []), frame, idx, dem),
         "power": power_lines(osm.get("elements", []), frame, idx, dem),
+        "railways": railways(osm.get("elements", []), frame, idx, dem),
         **roadside(osm.get("elements", []), ways, frame, idx),
     }
 
