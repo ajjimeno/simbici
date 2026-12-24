@@ -301,7 +301,7 @@ function loadScenery(id, tries, ask = ++sceneryAsk) {
 function loadSkyline(id, ask) {
   fetch(`/api/routes/${id}/skyline`).then(x => x.ok ? x.json() : null).then(s => {
     if (world.routeId !== id || ask !== sceneryAsk || !s) return;
-    if (Array.isArray(s.towers)) world.setSkyline(s.towers);
+    if (Array.isArray(s.towers)) { world.setSkyline(s.towers); world.setFarBridges(s.bridges, s.cables); }
     else if (s.retry) setTimeout(() => { if (world.routeId === id && ask === sceneryAsk) loadSkyline(id, ask); }, 300000);
   }).catch(() => {});
 }

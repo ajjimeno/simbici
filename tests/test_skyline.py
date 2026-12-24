@@ -89,3 +89,107 @@ def test_the_endpoint_answers_off_404_or_retry(tmp_path, monkeypatch):
         finally:
             await c.close()
     asyncio.run(go())
+
+
+# --- the long bridges (build_bridges) ----------------------------------------------------------
+
+M = 1 / 111320.0                       # a metre in degrees of latitude
+
+
+def north(m):                          # a point m metres north of (0, 0)
+    return (m * M, 0.0)
+
+
+def deck(m0, m1, step=100, **tags):
+    pts = [north(m) for m in range(m0, m1 + 1, step)]
+    return {"type": "way", "tags": {"highway": "motorway", "bridge": "yes", **tags},
+            "geometry": [{"lat": a, "lon": b} for a, b in pts]}
+
+
+def box(m0, m1, half=30):              # an outline round the deck from m0 to m1 north
+    pts = [(m0 * M, -half * M), (m0 * M, half * M), (m1 * M, half * M), (m1 * M, -half * M)]
+    return pts + [pts[0]]
+
+
+def test_the_query_asks_for_bridges_their_outlines_and_towers():
+    q = skyline.query_text([(-37.9, 145.0)])
+    assert '"bridge:support"][height]' in q and "way[man_made=bridge][height]" in q
+    assert '[bridge]["bridge:name"]' in q and "[Bb]ridge" in q and "suspension" in q
+
+
+def test_a_plain_long_bridge_rises_to_its_clearance_and_stands_on_piers():
+    raw = {"elements": [
+        deck(0, 3000, name="Long Bridge", lanes="3"),
+        deck(0, 300, name="Short Bridge"),                       # under MIN_BRIDGE_M
+        deck(0, 3000, highway="residential", name="Lane Bridge"),
+        deck(0, 3000),                                           # no name
+    ]}
+    d = skyline.build(raw, lambda la, lo: [0.0] * len(la))
+    assert len(d["bridges"]) == 1 and d["cables"] == []
+    w, col, pts = d["bridges"][0]
+    assert w == 12.5 and col is None
+    ys = [p[2] for p in pts]
+    assert ys[0] == 4.0 and max(ys) == skyline.CLEAR_M        # 4 m over the ground at its ends
+    assert all(p[3] == 0.0 for p in pts)                       # on piers all the way
+    # an outline with a height (West Gate's 60 m) raises the deck inside it
+    raw["elements"].append({"type": "way", "tags": {"man_made": "bridge", "height": "60 m"},
+                            "geometry": [{"lat": a, "lon": b} for a, b in box(1000, 2000)]})
+    d = skyline.build(raw, lambda la, lo: [0.0] * len(la))
+    ys = {round(p[0] / M): p[2] for p in d["bridges"][0][2]}
+    assert ys[1500] == 60.0 and ys[500] == skyline.CLEAR_M and ys[0] == 4.0
+    assert len(d["towers"]) == 0                               # an outline isn't a tower
+
+
+def test_a_suspension_bridge_hangs_between_its_towers_from_cables_in_its_colour():
+    tower = lambda m: {"type": "way", "geometry": [{"lat": a, "lon": b} for a, b in box(m - 5, m + 5, 8)],
+                       "tags": {"man_made": "tower", "bridge:support": "pier", "height": "200",
+                                "building:colour": "#bf4e3b"}}
+    raw = {"elements": [deck(0, 2400, step=50, name="Gate Bridge", **{"bridge:structure": "suspension", "colour": "orange"}),
+                        tower(600), tower(1800)]}
+    d = skyline.build(raw, lambda la, lo: [0.0] * len(la))
+    assert [t[4] for t in d["towers"]] == ["#bf4e3b", "#bf4e3b"] and d["towers"][0][0] == 200
+    w, col, pts = d["bridges"][0]
+    assert col == skyline.COLOURS["orange"]
+    at = {round(p[0] / M): p for p in pts}
+    assert at[1200][2] == 60.0 and at[1200][3] is None         # a third of the towers, hanging free
+    assert at[300][3] == 0.0 and at[0][2] == 4.0               # on piers beyond the towers
+    # two cables each side: the side spans down to the deck, the main span tower to tower
+    assert len(d["cables"]) == 6 and all(c[0] == col for c in d["cables"])
+    main = max((c[1] for c in d["cables"]), key=len)
+    hs = [p[2] for p in main]
+    assert hs[0] == 200.0 and hs[-1] == 200.0 and 60 < min(hs) < 66
+    assert [p[3] is not None for p in main[1:-1]] == [i % 2 == 0 for i in range(1, len(main) - 1)]   # hangers every 40 m
+    json.dumps(d)
+
+
+def test_towers_of_different_suspension_outlines_are_not_one_span():
+    # a self-anchored span's lone tower and a suspension span's two: the gap between isn't hung
+    tower = lambda m: {"type": "way", "geometry": [{"lat": a, "lon": b} for a, b in box(m - 5, m + 5, 8)],
+                       "tags": {"man_made": "tower", "bridge:support": "pylon", "height": "160"}}
+    out = lambda m0, m1, st: {"type": "way", "tags": {"man_made": "bridge", "bridge:structure": st},
+                              "geometry": [{"lat": a, "lon": b} for a, b in box(m0, m1)]}
+    raw = {"elements": [deck(0, 4000, step=50, name="Bay Bridge"), tower(500), tower(1700), tower(2700),
+                        out(0, 900, "self-anchored_suspension"), out(1400, 3200, "suspension")]}
+    captured = []
+    orig = skyline._cables
+    skyline._cables = lambda f, spans, frame, deck_y: captured.extend(spans) or orig(f, spans, frame, deck_y)
+    try:
+        skyline.build(raw, lambda la, lo: [0.0] * len(la))
+    finally:
+        skyline._cables = orig
+    mains = sorted((round(a), round(b)) for a, ta, b, tb in captured if ta and tb)
+    assert mains == [(1700, 2700)]
+    lone = sorted((round(a), round(b)) for a, ta, b, tb in captured if (ta is None) != (tb is None) and 0 <= a < 1000)
+    assert lone == [(320, 500), (500, 680)]
+
+
+def test_far_bridges_under_node():
+    import shutil
+    import subprocess
+    from pathlib import Path
+    import pytest
+    if not shutil.which("node"):
+        pytest.skip("no node")
+    root = Path(__file__).resolve().parents[1]
+    r = subprocess.run(["node", str(root / "tests/js/farbridges.test.mjs")], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    assert r.returncode == 0, r.stderr + r.stdout

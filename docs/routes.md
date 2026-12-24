@@ -26,7 +26,7 @@ are mapped or wherever the mountainside drops away. In amusement parks, the **ri
 maps: roller coasters on their wooden trestles or steel columns, spinning and umbrella rides,
 swing and drop towers, big wheels, carousels and swinging ships. Overhead **power lines** within 600 m:
 steel lattice pylons (taller for a higher voltage) or wooden poles, with the wires sagging between them. **Railways** within 400 m (main lines, light rail and metro above ground, such as BART): rails on sleepers on a ballast bed, flush with the road at a level crossing, viaducts on piers, masts where the line has overhead wires. Beyond everything, the **skyline**:
-every building of 60 m or 20 storeys and more within 25 km, as plain towers in the haze. The sun sits where it would at mid-morning
+every building of 60 m or 20 storeys and more within 25 km, as plain towers in the haze, and the long bridges in the same 25 km (a motorway, trunk or primary road named as a bridge, 400 m and longer): their decks on piers, a bridge's towers in their own colour, and a suspension bridge's cables and hangers. OpenStreetMap has no deck heights, so a deck rises at 5% from its ends to a bridge outline's height where one is mapped (West Gate's 60 m), to a third of its towers' height between them (the Golden Gate's 67 m), or to 12 m. The sun sits where it would at mid-morning
 on that day at that latitude. Distant ranges 60–80 km away fade into the
 horizon haze, following the Earth's curvature, under a drifting cloud deck. A modelled road
 cyclist pedals at your real cadence, with feet that stay on the pedals, in jersey colours you
