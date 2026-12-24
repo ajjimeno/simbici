@@ -11,6 +11,7 @@ import { lodBands, budgetBands, pickDetail, pickShadow, animStep, roadGap } from
 import { CELL as SIGN_CELL, drawSign, drawPaint } from './climb-signs.js';
 import { SideRoads, SIDE_LOOKS, sideRoadArrays } from './side-roads.js';
 import { rideArrays } from './rides.js';
+import { powerArrays } from './power.js';
 import { levelRevisits } from './revisits.js';
 import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } from './uturn.js';
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
@@ -2315,7 +2316,7 @@ export class World {
     mk(poles, tipG, new THREE.MeshLambertMaterial({ color: 0xf5c400 }));
     this.buildingMesh = null; this.roofJobs = null;     // (makeBuildings sets them again)
     if (this.roadsideCrossings?.length) out.push(this.makeCrossings(this.roadsideCrossings));
-    if (this.scenery) out.push(...this.makeRails(), ...this.makeBridges(), ...this.makeBuildings(), ...this.makeRides());
+    if (this.scenery) out.push(...this.makeRails(), ...this.makeBridges(), ...this.makeBuildings(), ...this.makeRides(), ...this.makePower());
     return out;
   }
 
@@ -2564,6 +2565,31 @@ export class World {
     m.castShadow = true; m.receiveShadow = true;
     this.rideStats = { rides: list.length, triangles: a.pos.length / 9 };
     return [m];
+  }
+
+  // Overhead power lines: the pylons and poles as one mesh, the wires as thin dark lines.
+  makePower() {
+    const list = this.scenery.power;
+    if (!Array.isArray(list) || !list.length) return [];
+    const a = powerArrays(list, (la, lo) => this.origin.toLocal(lo, la), (x, z) => {
+      const r = this.geo.nearest(x, z, 700);
+      return r ? r.y : NaN;
+    });
+    if (!a) return [];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(a.pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(a.col, 3));
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    m.castShadow = true; m.receiveShadow = true;
+    const out = [m];
+    if (a.wires.length) {
+      const wg = new THREE.BufferGeometry();
+      wg.setAttribute('position', new THREE.BufferAttribute(a.wires, 3));
+      out.push(new THREE.LineSegments(wg, new THREE.LineBasicMaterial({ color: 0x2b2d30, transparent: true, opacity: 0.85 })));
+    }
+    this.powerStats = { lines: list.length, supports: a.supports, triangles: a.pos.length / 9, wires: a.wires.length / 6 };
+    return out;
   }
 
   makeBuildings() {
