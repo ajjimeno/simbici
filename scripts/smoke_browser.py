@@ -403,14 +403,7 @@ async def smoke(chrome: str, workdir: Path, shots: Path | None, quality: str = "
         await b.until("/30% · 2.1 km to go/.test(document.querySelector('#climb-panel .cm-badge.show').textContent)"
                       " && !document.querySelector('#climb-panel').classList.contains('hidden')", 10, "climb milestone badge")
         print(f"  climb milestone badge shown{'' if ticks is None else ', 9 ticks on the climb bar'}")
-        # a handlebar controller button, injected the way the server receives presses. Building
-        # tiles holds the page's main thread for seconds under software rendering; the server
-        # then drops a page that stops reading for 3 s (SEND_TIMEOUT_S) and the press is lost,
-        # so press it once the tiles are in (best effort: the press is checked either way)
-        try:
-            await b.until("window.simbici.world.loading === 0", 90, "the tiles around the rider")
-        except AssertionError:
-            pass
+        # a handlebar controller button, injected the way the server receives presses
         await b.js("""const w = new WebSocket(`ws://${location.host}/ws`);
           await new Promise(r => w.onopen = r);
           w.send(JSON.stringify({ cmd: 'button', button: 'shift_up_right' }));
