@@ -969,6 +969,8 @@ async def handlebar_step(b: Browser, shots: Path | None) -> None:
     await b.until("document.querySelector('#summary').classList.contains('hidden') && !document.querySelector('#menu').classList.contains('hidden')", 10, "B closes the summary")
 
     # a list: A opens it, down changes it, B puts it back
+    # (back in the menu the route is picked again: Y finds Ride once it is enabled)
+    await b.until("!document.querySelector('#btn-ride').disabled", 60, "Ride ready again in the menu")
     await press("y", "up")                   # the footer has two rows
     await to("#repeat", "left")
     was = await b.js("return document.querySelector('#repeat').value;")
