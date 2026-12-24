@@ -357,3 +357,26 @@ def test_theatres_and_cinemas_get_their_front_over_a_cafe_in_them():
     by_n = {round((b["p"][0][0] - LAT0) * M_LAT): b for b in s["buildings"]}
     assert [by_n[n].get("sh") for n in (100, 200, 300)] == ["theatre"] * 3
     assert "theatre" in osm.query_text(route()["points"])
+
+
+def test_side_roads_keep_the_main_road_beside_the_cycle_path_ridden():
+    """Riding a cycle path, the road running beside it 10 m away is drawn; a way the route
+    doesn't take but that would lie on the ridden road (3 m away) is not."""
+    els = [
+        way([north(-5), north(1005)], highway="cycleway", width="2.5"),          # ridden
+        way([north(-5, 10), north(1005, 10)], highway="primary", width="7"),     # beside it
+        way([north(200, -3), north(600, -3)], highway="service"),                # on it
+    ]
+    roads = osm.build(route(), {"elements": els}, None)["roads"]
+    assert [(r[0], r[1]) for r in roads] == [("painted", 7.0)]
+    assert len(roads[0][2]) >= 2
+
+
+def test_side_roads_keep_the_other_carriageway():
+    """A dual carriageway: riding one, the other (12 m away, the other way) is drawn."""
+    els = [
+        way([north(-5), north(1005)], highway="primary", oneway="yes", lanes="2"),
+        way([north(1005, 12), north(-5, 12)], highway="primary", oneway="yes", lanes="2"),
+    ]
+    roads = osm.build(route(), {"elements": els}, None)["roads"]
+    assert len(roads) == 1 and roads[0][0] == "painted"
