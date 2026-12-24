@@ -28,7 +28,7 @@ OVERPASS = [
     "https://overpass.private.coffee/api/interpreter",
 ]
 USER_AGENT = "simbici/0.1 (source-available indoor cycling; route scenery)"
-VERSION = 10                # bump when the cached format changes (3: side roads, 4: shop fronts, 5: roadside, 6: trees, 7: names, 8: roads beside a path, 9: rides, 10: theatres)
+VERSION = 11                # bump when the cached format changes (3: side roads, 4: shop fronts, 5: roadside, 6: trees, 7: names, 8: roads beside a path, 9: rides, 10: theatres, 11: power lines)
 BUILDING_RADIUS = 250       # m either side of the route
 SIDE_ROAD_RADIUS = 150      # m: the other roads drawn beside the route
 MAX_SIDE_ROAD_POINTS = 60000
@@ -211,11 +211,79 @@ def rides(elements: list, frame: "Frame", idx: "RouteIndex", dem: Optional[Calla
     return out
 
 
+# ------------------------------------------------------------ power lines --
+POWER_RADIUS = 600          # m: the supports drawn stand this close to the route
+MAX_POWER_SUPPORTS = 3000
+
+
+def _kv(v) -> Optional[float]:
+    """The highest voltage of a line's "voltage" tag, in kV ("132000;66000" -> 132)."""
+    best = None
+    for part in str(v or "").split(";"):
+        n = _num(part.strip())
+        if n and n > 0:
+            best = max(best or 0.0, n / 1000)
+    return best
+
+
+def power_lines(elements: list, frame: "Frame", idx: "RouteIndex", dem: Optional[Callable] = None) -> list:
+    """The overhead power lines near the route: {"k": "line" (steel pylons) or "minor" (wooden
+    poles), "p": [[lat, lon], ...] its supports (a line's nodes in OpenStreetMap stand at its
+    towers and poles), "g": [ground m, ...]?, "v": kV?}. Only the stretches whose supports stand
+    within POWER_RADIUS of the route, each with one support more at either end so the wires
+    run on out of sight; cables underground and a substation's busbars are left out."""
+    out, n = [], 0
+    for e in elements:
+        t = e.get("tags", {})
+        kind = {"line": "line", "minor_line": "minor"}.get(t.get("power"))
+        if kind is None or e.get("type") != "way" or t.get("line") in ("busbar", "bay") \
+                or t.get("location") in ("underground", "underwater") or t.get("tunnel"):
+            continue
+        pts = [[round(g["lat"], 7), round(g["lon"], 7)] for g in e.get("geometry") or [] if g]
+        if len(pts) < 2:
+            continue
+        near = [idx.nearest(*frame.xy(la, lo), POWER_RADIUS) is not None for la, lo in pts]
+        i = 0
+        while i < len(pts) and n < MAX_POWER_SUPPORTS:
+            if not near[i]:
+                i += 1
+                continue
+            j = i
+            while j + 1 < len(pts) and near[j + 1]:
+                j += 1
+            a, b = max(0, i - 1), min(len(pts) - 1, j + 1)
+            run = pts[a:b + 1][:MAX_POWER_SUPPORTS - n]
+            if len(run) >= 2:
+                rec = {"k": kind, "p": run}
+                kv = _kv(t.get("voltage"))
+                if kv:
+                    rec["v"] = round(kv, 1)
+                out.append(rec)
+                n += len(run)
+            i = j + 1
+    if dem is not None and out:
+        lats = [la for r in out for la, _ in r["p"]]
+        lons = [lo for r in out for _, lo in r["p"]]
+        try:
+            hs = dem(lats, lons)
+        except Exception:
+            hs = None
+        if hs and len(hs) == len(lats):
+            k = 0
+            for r in out:
+                g = hs[k:k + len(r["p"])]
+                k += len(r["p"])
+                if all(h is not None for h in g):
+                    r["g"] = [round(h, 1) for h in g]
+    return out
+
+
 def query_text(points: list) -> str:
     poly = ",".join(f"{lat:.6f},{lon:.6f}" for lat, lon in _corridor(points))
     return (f"[out:json][timeout:120];("
             f"way[building](around:{BUILDING_RADIUS},{poly});"
             f"way[\"building:part\"](around:{BUILDING_RADIUS},{poly});"
+            f"way[power~\"^(line|minor_line)$\"](around:{POWER_RADIUS},{poly});"
             f"nwr[attraction~\"^({'|'.join(sorted(RIDE_ATTRACTIONS))})$\"](around:{BUILDING_RADIUS},{poly});"
             f"node[shop](around:{BUILDING_RADIUS},{poly});"
             f"node[amenity~\"^({'|'.join(sorted(SHOP_AMENITIES | THEATRES))})$\"](around:{BUILDING_RADIUS},{poly});"
@@ -891,6 +959,7 @@ def build(route: dict, osm: dict, dem: Optional[Callable] = None) -> dict:
         "buildings": blds,
         "roads": side_roads(ways, frame, idx, ridden, width),
         "rides": rides(osm.get("elements", []), frame, idx, dem),
+        "power": power_lines(osm.get("elements", []), frame, idx, dem),
         **roadside(osm.get("elements", []), ways, frame, idx),
     }
 
