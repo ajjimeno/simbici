@@ -41,7 +41,7 @@ from .race.events import EVENT_ID, STATUSES
 from .race.hub import RaceHub
 from .race.profiles import PROFILE_ID, RiderProfile, load_store, profile_from_settings
 from .controls import GEAR_ACTIONS, PAGE_BUTTONS, UI_ACTIONS, ButtonMapper
-from .route import (through_tunnels, ROUTE_HASH, Route, RouteError, RouteStore, build_route, out_and_back, ride_plan, route_fingerprint, shareable,
+from .route import (ground_along, through_tunnels, ROUTE_HASH, Route, RouteError, RouteStore, build_route, out_and_back, ride_plan, route_fingerprint, shareable,
                     remove_copies, same_road, save_copy)
 from . import upload as uploads
 from .segments import find_climbs
@@ -108,6 +108,7 @@ class App:
         self.port = 8765
         self._ticks = 0
         self._scenery_locks: dict[str, asyncio.Lock] = {}
+        self._grounds: dict[tuple, Optional[list]] = {}     # (route id, its points' ends): ground_along
         self._places_lock = asyncio.Lock()
         # races (docs/racing.md): the race server we talk to (an in-process hub when
         # race_server_url is empty) and the event we are riding or watching
@@ -540,6 +541,18 @@ class App:
             data = await asyncio.to_thread(skyline.fetch, route, config.cache_dir(), DemSampler(self.tiles))
         return web.json_response(data if data else {"retry": True})
 
+    async def _ground(self, route: dict) -> Optional[list]:
+        """ground_along for a route, worked out once (the elevation tiles are read from disk)."""
+        pts = route.get("points") or []
+        if not pts:
+            return None
+        key = (route.get("id"), len(pts), tuple(pts[0][:2]), tuple(pts[-1][:2]))
+        if key not in self._grounds:
+            if len(self._grounds) > 50:
+                self._grounds.clear()
+            self._grounds[key] = await asyncio.to_thread(ground_along, route, DemSampler(self.tiles))
+        return self._grounds[key]
+
     async def route_scenery(self, request):
         """Buildings, guardrails, bridges and road widths along a route (OpenStreetMap), with
         building heights from Overture Maps where OpenStreetMap has none (a setting)."""
@@ -549,7 +562,11 @@ class App:
         except KeyError:
             raise web.HTTPNotFound()
         if not self.settings.scenery_from_osm:      # only the road past the route's ends
-            return web.json_response(await asyncio.to_thread(road_ends.with_ends, route, None, DemSampler(self.tiles)))
+            out = await asyncio.to_thread(road_ends.with_ends, route, None, DemSampler(self.tiles))
+            ground = await self._ground(route)
+            if ground:
+                out["ground"] = ground
+            return web.json_response(out)
         lock = self._scenery_locks.setdefault(rid, asyncio.Lock())
         async with lock:      # one download per route, however many pages ask
             data = await asyncio.to_thread(osm.fetch, route, config.cache_dir(), DemSampler(self.tiles))
@@ -572,6 +589,9 @@ class App:
             self.routes.save(route, keep_time=True)
         # the road drawn on past the route's ends (from a side road it takes out of the list)
         out = await asyncio.to_thread(road_ends.with_ends, route, data, DemSampler(self.tiles))
+        ground = await self._ground(route)
+        if ground:
+            out["ground"] = ground          # the 3D road sits on it (world.js RouteGeo.toGround)
         if changed:
             out["route_changed"] = True     # the page loads the route again (its profile and road)
         if not data and (wait := osm.retry_in(rid)) is not None:
