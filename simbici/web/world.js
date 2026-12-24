@@ -3503,6 +3503,19 @@ export class World {
   // draws with this renderer and camera. null gives the view back to the route.
   setOverride(o) { this.override = o || null; this.camPos = null; }
 
+  // Is the ground under the road's first `ahead` m loaded (its near tiles: picture, relief, the
+  // road carved)? A ride started at once after picking its route waits for it (app.js startRide),
+  // so it doesn't begin on blank ground. True with no route or no WebGL (nothing to wait for).
+  groundReady(ahead = 300) {
+    const g = this.geo;
+    if (!g || !this.renderer || !this.near) return true;
+    for (let d = 0; d <= Math.min(ahead, g.length); d += 50) {
+      const p = g.at(d), [tx, ty] = this.origin.tileAt(p.x, p.z, NEAR_Z), o = this.near.get(`${tx},${ty}`);
+      if (!o || !o.mesh) return false;
+    }
+    return true;
+  }
+
   setPreview(on) { this.preview = on; if (on) { this.dist = 0; this.targetDist = 0; this.speed = 0; this.braking = false; } }
   cycleCamera() { this.cameraMode = (this.cameraMode + 1) % 4; }
 
