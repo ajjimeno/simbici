@@ -10,6 +10,7 @@ import { kitLook } from './look.js';
 import { lodBands, budgetBands, pickDetail, pickShadow, animStep, roadGap } from './lod.js';
 import { CELL as SIGN_CELL, drawSign, drawPaint } from './climb-signs.js';
 import { SideRoads, SIDE_LOOKS, sideRoadArrays } from './side-roads.js';
+import { rideArrays } from './rides.js';
 import { levelRevisits } from './revisits.js';
 import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } from './uturn.js';
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
@@ -2209,7 +2210,7 @@ export class World {
     mk(poles, tipG, new THREE.MeshLambertMaterial({ color: 0xf5c400 }));
     this.buildingMesh = null; this.roofJobs = null;     // (makeBuildings sets them again)
     if (this.roadsideCrossings?.length) out.push(this.makeCrossings(this.roadsideCrossings));
-    if (this.scenery) out.push(...this.makeRails(), ...this.makeBridges(), ...this.makeBuildings());
+    if (this.scenery) out.push(...this.makeRails(), ...this.makeBridges(), ...this.makeBuildings(), ...this.makeRides());
     return out;
   }
 
@@ -2441,6 +2442,25 @@ export class World {
   // roofs from one atlas (windows on every storey, a door facing the road), darkens the foot of
   // the walls and under the eaves, and has the windows reflect the sky; medium and high also
   // round domes more finely.
+  // The fairground rides (rides.js): one mesh, lit from both sides.
+  makeRides() {
+    const list = this.scenery.rides;
+    if (!Array.isArray(list) || !list.length) return [];
+    const a = rideArrays(list, (la, lo) => this.origin.toLocal(lo, la), (x, z) => {
+      const r = this.geo.nearest(x, z, 600);
+      return r ? r.y - 0.3 : NaN;
+    });
+    if (!a) return [];
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(a.pos, 3));
+    g.setAttribute('color', new THREE.BufferAttribute(a.col, 3));
+    g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    m.castShadow = true; m.receiveShadow = true;
+    this.rideStats = { rides: list.length, triangles: a.pos.length / 9 };
+    return [m];
+  }
+
   makeBuildings() {
     const list = this.scenery.buildings || [];
     if (!list.length) return [];

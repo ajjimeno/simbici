@@ -23,6 +23,7 @@
   {"id": "angliru", "name": "Alto de l'Angliru", "from": "La Vega de Riosa", "country": "Spain", "region": "Asturias", "start": [43.23074, -5.88201], "end": [43.2208, -5.9378], "length_km": 12.5, "gain_m": 1266},
   {"id": "lagos-de-covadonga", "name": "Lagos de Covadonga", "from": "Covadonga", "country": "Spain", "region": "Asturias", "start": [43.30799, -5.0518], "end": [43.27, -4.985], "length_km": 12.6, "gain_m": 1000},
   {"id": "sa-calobra", "name": "Sa Calobra", "from": "Port de sa Calobra", "country": "Spain", "region": "Balearic Islands", "start": [39.85061, 2.80009], "end": [39.82754, 2.81799], "length_km": 9.4, "gain_m": 682},
+  {"id": "rocacorba", "name": "Rocacorba", "from": "Pujarnol", "country": "Spain", "region": "Catalonia", "start": [42.097, 2.73164], "end": [42.06994, 2.68558], "length_km": 9.9, "gain_m": 645},
   {"id": "coll-de-rates", "name": "Coll de Rates", "from": "Parcent", "country": "Spain", "region": "Valencia", "start": [38.74526, -0.06534], "end": [38.72361, -0.05948], "length_km": 6.5, "gain_m": 360},
   {"id": "teide-vilaflor", "name": "El Teide (Boca de Tauce)", "from": "Vilaflor", "country": "Spain", "region": "Canary Islands", "start": [28.1591, -16.63651], "end": [28.2142, -16.67832], "length_km": 15.0, "gain_m": 660},
   {"id": "hardknott-west", "name": "Hardknott Pass", "from": "Eskdale", "country": "United Kingdom", "region": "Cumbria", "start": [54.39975, -3.21521], "end": [54.40281, -3.18489], "length_km": 2.2, "gain_m": 290},

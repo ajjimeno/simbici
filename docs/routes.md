@@ -21,8 +21,10 @@ building when unmapped), roof and wall colours and materials, building parts, an
 bell towers. Facades have a row of windows per storey and a door facing the road, in brick,
 stone, plaster, timber, concrete, glass or metal (plain colours at low quality), the road at its **real
 width**, **bridges** with parapets and piers over open valleys, and **guardrails** where they
-are mapped or wherever the mountainside drops away. Beyond them, the **skyline**: every building of 60 m or 20 storeys and more within 25 km,
-as plain towers in the haze. The sun sits where it would at mid-morning
+are mapped or wherever the mountainside drops away. In amusement parks, the **rides** OpenStreetMap
+maps: roller coasters on their wooden trestles or steel columns, spinning and umbrella rides,
+swing and drop towers, big wheels, carousels and swinging ships. Beyond everything, the **skyline**:
+every building of 60 m or 20 storeys and more within 25 km, as plain towers in the haze. The sun sits where it would at mid-morning
 on that day at that latitude. Distant ranges 60–80 km away fade into the
 horizon haze, following the Earth's curvature, under a drifting cloud deck. A modelled road
 cyclist pedals at your real cadence, with feet that stay on the pedals, in jersey colours you
@@ -49,8 +51,8 @@ Routes tab:
   version, so Strava asks to let simbici read your routes and activities), a public Komoot tour,
   or any link to a GPX / TCX file. Komoot tours that need a sign-in can't be fetched: on
   komoot.com choose *Download → GPX file* and import the file.
-- **Famous climbs**: 43 climbs (Alpe d'Huez, Ventoux from all three sides, Stelvio, Tourmalet,
-  Angliru, Mortirolo, Zoncolan, Sa Calobra, the Flemish and Ardennes walls, Hardknott,
+- **Famous climbs**: 44 climbs (Alpe d'Huez, Ventoux from all three sides, Stelvio, Tourmalet,
+  Angliru, Mortirolo, Zoncolan, Sa Calobra, Rocacorba, the Flemish and Ardennes walls, Hardknott,
   Haleakalā, Mt Washington, the Victorian Alps…), searchable and filtered by country, with their
   published length, climbing and average grade. *Add* routes the climb from its start to the
   summit and imports it. Each entry was checked against the road (`scripts/check_climbs.py`: the
