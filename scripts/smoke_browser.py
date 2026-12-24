@@ -1486,7 +1486,14 @@ async def hud_text_step(b: Browser, shots: Path | None) -> None:
     try:
         for w, h in ((1366, 768), (1280, 720)):
             await b.cmd("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=1, mobile=False)
-            await asyncio.sleep(1.5)
+            # the panels follow the top bar on its ResizeObserver: on a busy computer that can
+            # run seconds after the resize (a wrong layout still fails below, with its numbers)
+            try:
+                await b.until(f"innerWidth === {w} && document.querySelector('#left-col').getBoundingClientRect().top"
+                              " >= document.querySelector('.topbar').getBoundingClientRect().bottom", 20, "the panels under the top bar")
+            except AssertionError:
+                pass
+            await asyncio.sleep(0.5)
             r = await b.js(check)
             assert r["w"] == w, r
             assert r["left"] >= 0 and r["right"] <= w + 0.5, f"the top bar leaves the {w}×{h} window at Extra large: {r}"
