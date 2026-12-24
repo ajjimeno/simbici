@@ -1,0 +1,1 @@
+Smoke test: wait for Ride to be enabled again before the handlebar's Y (a race after the summary).
