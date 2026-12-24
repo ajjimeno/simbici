@@ -77,6 +77,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - Races on the road: the riders' name tags are sized for the camera of the frame they are drawn in. When the camera jumped (a new camera mode, following another rider), one frame showed them at the wrong size, a near one filling the screen.
 - Race servers with simbici accounts: a rider who signed in again while the server was checking sign-ins at the start is no longer withdrawn because of the old sign-in, and a race cancelled or ended during that check no longer disconnects riders with an error.
 - README pictures: the routes, look and activity screenshots show the simbici name (they still showed the old name). The screenshot script's saved ride is whole again: it was ridden on the script's event loop, where a checkpoint written after the final save replaced it with its first minute.
+- No redwoods on the ocean bluffs: within 300 m of the sea they give way to coastal scrub and smaller conifers, as along CA 1 south of Half Moon Bay.
 - Local riders: the route builder remembers each rider's last map view separately, and never a guest's.
 - Remove copies removes nothing when a rider's race list can't be read, instead of risking a route copy a race still needs.
 - Roads and pavements in towns no longer stand on walls above the ground. Where the elevation data is lower than the road, the ground beside it now comes up to the road, and out to a pavement's outer edge, by up to 2.5 m (Mt Hamilton's start, Rockridge). Bridges still span open ground.
