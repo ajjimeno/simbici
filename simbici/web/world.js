@@ -13,6 +13,7 @@ import { SideRoads, SIDE_LOOKS, sideRoadArrays } from './side-roads.js';
 import { rideArrays } from './rides.js';
 import { powerArrays } from './power.js';
 import { railwayArrays } from './railways.js';
+import { farBridgeArrays, rgb } from './farbridges.js';
 import { levelRevisits } from './revisits.js';
 import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } from './uturn.js';
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
@@ -1656,12 +1657,12 @@ export class World {
       if (ring.length < 3) continue;
       let cx = 0, cz = 0, a = 0;
       for (const [x, z] of ring) { cx += x / ring.length; cz += z / ring.length; }
-      if (this.geo.nearest(cx, cz, near)) continue;            // drawn already, nearer
+      if (!t[4] && this.geo.nearest(cx, cz, near)) continue;   // drawn already, nearer (a bridge's tower, in its colour, isn't)
       for (let i = 0; i < ring.length; i++) { const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length]; a += x0 * z1 - x1 * z0; }
       if (a > 0) ring.reverse();
       const g = Number.isFinite(t[1]) ? t[1] : this.geo.y[0];
       const y0 = g + (t[3] > 0 ? t[3] : -2), y1 = g + t[0];
-      const h = hash2(cx * 0.13, cz * 0.17), k = KINDS[Math.floor(h * KINDS.length) % KINDS.length];
+      const h = hash2(cx * 0.13, cz * 0.17), k = rgb(t[4], KINDS[Math.floor(h * KINDS.length) % KINDS.length]);
       for (let i = 0; i < ring.length; i++) {
         const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
         const lo = k.map((c) => c * 0.8), hi = k;              // a little darker at the foot
@@ -1682,6 +1683,31 @@ export class World {
     this.skyline.frustumCulled = false;
     this.scene.add(this.skyline);
     this.skylineCount = n;
+  }
+
+  // The long bridges within 25 km (skyline.py, farbridges.js): their decks on piers and a
+  // suspension bridge's cables, in the haze like the skyline.
+  setFarBridges(bridges, cables) {
+    for (const m of this.farBridges || []) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); }
+    this.farBridges = [];
+    if (!this.geo || !this.origin) return;
+    const a = farBridgeArrays(bridges, cables, (la, lo) => this.origin.toLocal(lo, la), (x, z) => !!this.geo.nearest(x, z, 14));
+    if (!a) return;
+    if (a.pos.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(a.pos, 3));
+      g.setAttribute('color', new THREE.BufferAttribute(a.col, 3));
+      g.computeVertexNormals();
+      this.farBridges.push(new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+    }
+    if (a.lines.length) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(a.lines, 3));
+      g.setAttribute('color', new THREE.BufferAttribute(a.lineCol, 3));
+      this.farBridges.push(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ vertexColors: true })));
+    }
+    for (const m of this.farBridges) { m.frustumCulled = false; this.scene.add(m); }
+    this.farBridgeStats = { decks: a.decks, triangles: a.pos.length / 9, lines: a.lines.length / 6 };
   }
 
   setScenery(sc) {
