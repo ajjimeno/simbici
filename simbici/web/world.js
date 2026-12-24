@@ -962,6 +962,63 @@ function clearRoad(pos, b, segs, road, coarse) {
   }
 }
 
+// The other way round: where the ground beside the road (or a pavement's outer edge) is lower
+// than the road, the ribbon stood on a wall of its own edge, the pavements on their outer face
+// (Mt Hamilton's start, Rockridge): the triangles there are raised to just under the road bed,
+// as a town's ground or a road's embankment would be. The road's shoulder (half + 1.2) and a
+// pavement's outer edge come up; not more than FILL_MAX (a road high over a dip is on a bridge
+// or an embankment the elevation model has: it stays), never under a bridge or in a tunnel.
+const FILL_MAX = 2.5;
+function fillRoad(pos, b, segs, road) {
+  const n = segs + 1, w = b.x1 - b.x0, h = b.z1 - b.z0;
+  const step = Math.min(w, h) / segs / 3, pad = 12;
+  const raise = (x, z, y) => {
+    const gu = (x - b.x0) / w * segs, gv = (z - b.z0) / h * segs;
+    if (!(gu >= 0 && gv >= 0 && gu <= segs && gv <= segs)) return;
+    const i = Math.min(segs - 1, Math.floor(gu)), j = Math.min(segs - 1, Math.floor(gv));
+    const fu = gu - i, fv = gv - j, a = j * n + i;
+    const tri = fu + fv <= 1 ? [a, 1 - fu - fv, a + 1, fu, a + n, fv]
+      : [a + n + 1, fu + fv - 1, a + n, 1 - fu, a + 1, 1 - fv];
+    let Y = 0, S = 0;
+    for (let k = 0; k < 6; k += 2) {
+      const yk = pos[tri[k] * 3 + 1];
+      Y += yk * tri[k + 1];
+      if (yk < y && tri[k + 1] > 1e-6) S += tri[k + 1] * (y - yk);
+    }
+    if (Y >= y || S <= 0 || y - Y > FILL_MAX) return;
+    const f = (y - Y) / S;
+    for (let k = 0; k < 6; k += 2) {
+      const yk = pos[tri[k] * 3 + 1];
+      if (yk < y && tri[k + 1] > 1e-6) pos[tri[k] * 3 + 1] = yk + (y - yk) * f;
+    }
+  };
+  const pave = road.pave;
+  for (let i = 0; i < road.n - 1; i++) {
+    const ax = road.x[i], az = road.z[i], bx = road.x[i + 1], bz = road.z[i + 1];
+    if (Math.max(ax, bx) < b.x0 - pad || Math.min(ax, bx) > b.x1 + pad ||
+        Math.max(az, bz) < b.z0 - pad || Math.min(az, bz) > b.z1 + pad) continue;
+    if ((road.tunnel && (road.tunnel[i] || road.tunnel[i + 1])) || road.bridge[i] || road.bridge[i + 1]) continue;
+    const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz);
+    if (!L) continue;
+    const nx = -dz / L, nz = dx / L;
+    for (let s = 0, k = Math.ceil(L / step); s <= k; s++) {
+      const f = s / k, x = ax + dx * f, z = az + dz * f;
+      const y = road.y[i] + (road.y[i + 1] - road.y[i]) * f - 0.45;
+      const half = road.half[i] + (road.half[i + 1] - road.half[i]) * f;
+      for (const side of [1, -1]) {
+        const ws = pave ? (side > 0 ? pave.left : pave.right) : null;
+        const pw = ws && ws[i] > 0 && ws[i + 1] > 0 ? ws[i] + (ws[i + 1] - ws[i]) * f : 0;
+        // the shoulder; with a pavement, its outer edge just under the paving's top
+        raise(x + side * nx * (half + 1.2), z + side * nz * (half + 1.2), y);
+        if (pw) {
+          const e = half + pw + 0.3;
+          raise(x + side * nx * e, z + side * nz * e, y + 0.45 + 0.05);
+        }
+      }
+    }
+  }
+}
+
 // Cliffs (OpenStreetMap lines, the top on their left): the elevation model smooths a cliff into
 // a slope, so the ground just below the line is lowered to the height found a little way off
 // on that side: the drop then falls within one grid cell (steep: ROCK_GLSL draws it as rock).
@@ -1028,6 +1085,7 @@ function terrainGeometry(b, dem, segs, road, skirt, carve = true, surf = null, c
     uv[k * 2] = u; uv[k * 2 + 1] = 1 - v;
   }
   if (road) clearRoad(pos, b, segs, road, !carve);
+  if (road && carve) fillRoad(pos, b, segs, road);
   const idx = [];
   for (let j = 0; j < segs; j++) for (let i = 0; i < segs; i++) {
     const a = j * n + i, b2 = a + 1, c = a + n, d = c + 1;
@@ -1711,7 +1769,9 @@ export class World {
   makePavements() {
     if (this.pavement) { this.scene.remove(this.pavement); this.pavement.geometry.dispose(); this.pavement = null; }
     if (!this.buildingRings?.length || !this.geo) return;
-    const g = pavementGeometry(this.geo, pavementWidths(this.geo, this.buildingRings));
+    const widths = pavementWidths(this.geo, this.buildingRings);
+    this.geo.pave = widths;                  // the terrain comes up to their outer edge (fillRoad)
+    const g = pavementGeometry(this.geo, widths);
     if (!g) return;
     this.pavementMat ??= pavementMaterial();
     this.pavement = new THREE.Mesh(g, this.pavementMat);
