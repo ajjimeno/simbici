@@ -5,7 +5,8 @@
 
 import { Out } from './rides.js';
 
-const STEEL = [0.6, 0.62, 0.64], WOOD = [0.34, 0.26, 0.18], ARM = [0.27, 0.23, 0.19];
+const STEEL = [0.6, 0.62, 0.64], WOOD = [0.34, 0.26, 0.18], ARM = [0.27, 0.23, 0.19], GLASS = [0.32, 0.4, 0.38];
+const INSULATOR = 1.8;         // m: a steel pylon's insulator strings, the wires hang from their foot
 const WIRE_SEGS = 8;          // straight pieces a span's sag is drawn with
 const MAX_SPAN = 1500;        // m: wider is a mapping gap, not a span
 
@@ -15,11 +16,13 @@ export function pylonHeight(kv) {
   return kv >= 300 ? 45 : kv >= 200 ? 38 : kv >= 100 ? 30 : 22;
 }
 
-// The points the wires hang from, across the line (a: [ax, az], unit, square to it): [across m, up m].
+// The points the wires hang from, across the line (a: [ax, az], unit, square to it): [across m, up m]:
+// a steel pylon's from the foot of the insulator strings under its cross-arms' tips (the earth
+// wire from its peak), a pole's from its arm.
 function attachments(kind, H) {
   if (kind === 'minor') return [[-0.9, H - 0.6], [0.9, H - 0.6], [0, H]];
   const w = H * 0.22;
-  return [[-w, H * 0.62], [w, H * 0.62], [-w * 0.8, H * 0.8], [w * 0.8, H * 0.8], [0, H]];
+  return [[-w, H * 0.62 - INSULATOR], [w, H * 0.62 - INSULATOR], [-w * 0.8, H * 0.8 - INSULATOR], [w * 0.8, H * 0.8 - INSULATOR], [0, H]];
 }
 
 function pylon(o, x, z, g, H, a) {
@@ -37,14 +40,26 @@ function pylon(o, x, z, g, H, a) {
       o.beam(at(s * h, t * h, y), at(s2 * h, t2 * h, y), 0.18, STEEL);
     }
   }
-  const h0 = half(g), h1 = half(levels[0]);
-  for (let i = 0; i < 4; i++) {                       // a brace across each face, low down
-    const [s, t] = corners[i], [s2, t2] = corners[(i + 1) % 4];
-    o.beam(at(s * h0, t * h0, g), at(s2 * h1, t2 * h1, levels[0]), 0.18, STEEL);
+  // the lattice: a cross on each face of each section, two in the tall bottom one
+  const ys = [g, (g + levels[0]) / 2, levels[0], (levels[0] + levels[1]) / 2, levels[1], levels[2], g + yTop];
+  for (let k = 0; k + 1 < ys.length; k++) {
+    const y0 = ys[k], y1 = ys[k + 1], h0 = half(y0), h1 = half(y1);
+    for (let i = 0; i < 4; i++) {
+      const [s, t] = corners[i], [s2, t2] = corners[(i + 1) % 4];
+      o.beam(at(s * h0, t * h0, y0), at(s2 * h1, t2 * h1, y1), 0.14, STEEL);
+      o.beam(at(s2 * h0, t2 * h0, y0), at(s * h1, t * h1, y1), 0.14, STEEL);
+    }
   }
   const w = H * 0.22;
-  o.beam(at(-w, 0, g + H * 0.62), at(w, 0, g + H * 0.62), 0.4, STEEL);          // the cross-arms
-  o.beam(at(-w * 0.8, 0, g + H * 0.8), at(w * 0.8, 0, g + H * 0.8), 0.35, STEEL);
+  for (const [k, wk, t] of [[0.62, w, 0.4], [0.8, w * 0.8, 0.35]]) {
+    const y = g + H * k, up = y + H * 0.07, h = half(up);
+    o.beam(at(-wk, 0, y), at(wk, 0, y), t, STEEL);                               // the cross-arm
+    for (const sg of [-1, 1]) {
+      o.beam(at(sg * wk, 0, y), at(sg * h, -h, up), 0.14, STEEL);              // its ties up to the body
+      o.beam(at(sg * wk, 0, y), at(sg * h, h, up), 0.14, STEEL);
+      o.beam(at(sg * wk, 0, y), at(sg * wk, 0, y - INSULATOR), 0.28, GLASS);   // the insulator string
+    }
+  }
   o.beam(at(0, 0, g + yTop), at(0, 0, g + H), 0.3, STEEL);                     // the earth wire's peak
 }
 
