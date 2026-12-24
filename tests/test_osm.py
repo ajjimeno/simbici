@@ -392,3 +392,21 @@ def test_a_motorway_is_drawn_from_further_away_than_a_street():
     mw2 = dict(mw, id=7)
     assert len(osm.build(route(), {"elements": [mw2, dict(mw2)]}, None)["roads"]) == 1
     assert f"](around:{osm.BIG_ROAD_RADIUS}," in osm.query_text([[LAT0, LON0, 0, 0], [LAT0 + 0.01, LON0, 0, 1000]])
+
+
+def test_the_street_a_route_starts_in_runs_right_up_to_the_start():
+    """The route starts and ends in the middle of a street: the street going on behind the start
+    and past the finish isn't the road ridden, so it's drawn right up to them (it used to lose
+    its 14 m nearest them, a gap of bare ground at the start)."""
+    els = [
+        way([north(-200), north(0)], highway="residential", name="Behind"),      # going on behind the start
+        way([north(1000), north(1200)], highway="residential", name="Ahead"),    # and past the finish
+        way([north(0), north(1000)], highway="residential", name="Ridden"),      # the road ridden
+    ]
+    sc = osm.build(route(), {"elements": els}, None)
+    lats = sorted(round((p[0] - LAT0) * M_LAT) for r in sc["roads"] for p in r[2])
+    assert lats and min(lats) <= -150 and max(lats) >= 1150, lats
+    near_start = [v for v in lats if v <= 0]
+    near_end = [v for v in lats if v >= 1000]
+    assert max(near_start) >= -3 and min(near_end) <= 1003, (near_start[-3:], near_end[:3])
+    assert not any(0 < v < 1000 for v in lats), "the ridden road isn't drawn twice"
