@@ -1486,6 +1486,49 @@ export class World {
   // add guardrails, bridges and buildings, and re-carve the terrain near the road.
   // Without OpenStreetMap scenery (turned off, or not downloaded) the server still sends the
   // road past the route's ends.
+  // The skyline (skyline.py): the tall buildings within 25 km, as plain towers in the haze,
+  // past the route's own buildings and the far ring (or 260 m at low quality, which has none).
+  setSkyline(towers) {
+    if (this.skyline) { this.scene.remove(this.skyline); this.skyline.geometry.dispose(); this.skyline = null; }
+    if (!Array.isArray(towers) || !towers.length || !this.geo || !this.origin) return;
+    const near = (this.q.farBlocks || 0) > 0 ? 1450 : 260;
+    const KINDS = [[0.55, 0.62, 0.7], [0.72, 0.74, 0.76], [0.82, 0.79, 0.72], [0.42, 0.5, 0.58], [0.88, 0.88, 0.86]];
+    const pos = [], col = [];
+    let n = 0;
+    for (const t of towers) {
+      if (!Array.isArray(t) || !(t[0] > 0) || !Array.isArray(t[2]) || t[2].length < 3) continue;
+      const ring = t[2].filter((p) => Array.isArray(p) && Number.isFinite(p[0]) && Number.isFinite(p[1])).map(([la, lo]) => this.origin.toLocal(lo, la));
+      if (ring.length < 3) continue;
+      let cx = 0, cz = 0, a = 0;
+      for (const [x, z] of ring) { cx += x / ring.length; cz += z / ring.length; }
+      if (this.geo.nearest(cx, cz, near)) continue;            // drawn already, nearer
+      for (let i = 0; i < ring.length; i++) { const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length]; a += x0 * z1 - x1 * z0; }
+      if (a > 0) ring.reverse();
+      const g = Number.isFinite(t[1]) ? t[1] : this.geo.y[0];
+      const y0 = g + (t[3] > 0 ? t[3] : -2), y1 = g + t[0];
+      const h = hash2(cx * 0.13, cz * 0.17), k = KINDS[Math.floor(h * KINDS.length) % KINDS.length];
+      for (let i = 0; i < ring.length; i++) {
+        const [x0, z0] = ring[i], [x1, z1] = ring[(i + 1) % ring.length];
+        const lo = k.map((c) => c * 0.8), hi = k;              // a little darker at the foot
+        pos.push(x0, y0, z0, x1, y0, z1, x1, y1, z1, x0, y0, z0, x1, y1, z1, x0, y1, z0);
+        col.push(...lo, ...lo, ...hi, ...lo, ...hi, ...hi);
+      }
+      const tri = THREE.ShapeUtils.triangulateShape(ring.map(([x, z]) => new THREE.Vector2(x, z)), []);
+      const roof = k.map((c) => c * 0.7);
+      for (const [i0, i1, i2] of tri) for (const i of [i0, i2, i1]) { pos.push(ring[i][0], y1, ring[i][1]); col.push(...roof); }
+      n++;
+    }
+    if (!n) return;
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geom.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geom.computeVertexNormals();
+    this.skyline = new THREE.Mesh(geom, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+    this.skyline.frustumCulled = false;
+    this.scene.add(this.skyline);
+    this.skylineCount = n;
+  }
+
   setScenery(sc) {
     if (!this.geo || !sc) return;
     if (!sc.version) { if (sc.ends) this.setRoadEnds(sc.ends); return; }
@@ -2101,6 +2144,7 @@ export class World {
     this.scenery = null; this.sideRoads = null; this.rsTiles = null; this.roadsideCrossings = null; this.town = null;
     this.buildingRings = null;
     this.makeTunnels(null);
+    this.setSkyline(null);
     if (this.pavement) { this.scene.remove(this.pavement); this.pavement.geometry.dispose(); this.pavement = null; }
     // the road follows the elevation used for riding; terrain is carved to match
     this.geo = new RouteGeo(route, this.origin);

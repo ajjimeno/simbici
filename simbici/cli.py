@@ -49,6 +49,19 @@ def _fmt_time(s: float) -> str:
 def cmd_serve(a) -> None:
     from .riders import run
     run(a.rider, "0.0.0.0" if a.lan else a.host, a.port, sim=a.sim, open_browser=not a.no_browser)
+    _exit_now()
+
+
+def _exit_now(code: int = 0) -> None:
+    """Quit once the server has stopped (rides and settings saved by then), without Python
+    waiting at exit for its worker threads: a scenery or skyline download still running there
+    would hold Ctrl+C up for minutes."""
+    import logging
+    import os
+    sys.stdout.flush()
+    sys.stderr.flush()
+    logging.shutdown()
+    os._exit(code)
 
 
 def cmd_relay(a) -> None:

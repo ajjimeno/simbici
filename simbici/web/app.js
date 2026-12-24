@@ -285,6 +285,7 @@ function loadScenery(id, tries, ask = ++sceneryAsk) {
     if (sc && sc.route_changed && world.routeId === id && !app.riding) { loadRoutes(); selectRoute(id); return; }
     if (sc && sc.version && world.routeId === id) {
       world.setScenery(sc);
+      if (tries === 10) loadSkyline(id, ask);
       app.streetNames = { id, names: Array.isArray(sc.names) ? sc.names : [] };
       attribution.osm = true;
       if (sc.overture) attribution.overture = true;
@@ -292,6 +293,16 @@ function loadScenery(id, tries, ask = ++sceneryAsk) {
       showAttribution();
       if (sc.walls_pending && tries > 0) setTimeout(() => { if (world.routeId === id && ask === sceneryAsk) loadScenery(id, tries - 1, ask); }, 30000);
     }
+  }).catch(() => {});
+}
+
+// The skyline: a city's towers on the horizon (a query of its own, which can take a minute the
+// first time: the scenery doesn't wait for it). Asked again while it can't be read.
+function loadSkyline(id, ask) {
+  fetch(`/api/routes/${id}/skyline`).then(x => x.ok ? x.json() : null).then(s => {
+    if (world.routeId !== id || ask !== sceneryAsk || !s) return;
+    if (Array.isArray(s.towers)) world.setSkyline(s.towers);
+    else if (s.retry) setTimeout(() => { if (world.routeId === id && ask === sceneryAsk) loadSkyline(id, ask); }, 300000);
   }).catch(() => {});
 }
 
