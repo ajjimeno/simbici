@@ -98,6 +98,16 @@ export function treeShape(kind, rnd = Math.random) {
 }
 
 // How dry the open ground is (0 green .. 1 straw) on a day: where summers are dry (the
+// A tree's kind by the sea (sea: metres to the shore): the wind keeps broadleaf trees and gums
+// low, mostly scrub within 100 m; pines and firs stand tall by the shore (the Mediterranean's
+// pinewoods, cypress on the bluffs); redwoods keep back from the salt spray, scrub or a lesser
+// conifer within 300 m. rand: 0..1.
+export function seaKind(kind, sea, rand) {
+  if (kind === 'redwood') return sea < 300 ? (rand < 0.85 - sea / 400 ? 'shrub' : 'conifer') : kind;
+  if (!CONE.has(kind) && kind !== 'pine' && sea < 100 && rand < 0.85 - sea / 200) return 'shrub';
+  return kind;
+}
+
 // Mediterranean climates) the grass browns from late spring to the first autumn rains, whatever
 // season the aerial picture happened to be taken in. Elsewhere it stays as the picture shows it.
 // date: a Date; lat: for the hemisphere.

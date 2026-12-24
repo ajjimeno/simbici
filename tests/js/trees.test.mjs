@@ -110,3 +110,17 @@ console.log('ok: dryness');
   assert.ok(T.bushShape('california', fixed).hsl[1] < T.bushShape('temperate-europe', fixed).hsl[1]);   // greyer chaparral
 }
 console.log('ok: bushes');
+
+// by the sea: redwoods keep back from the spray (scrub or a lesser conifer within 300 m),
+// broadleaf trees turn to scrub within 100 m, pines and firs stand tall on the shore
+{
+  const count = (k, sea, want) => { let n = 0; for (let i = 0; i < 1000; i++) if (T.seaKind(k, sea, i / 1000) === want) n++; return n; };
+  assert.equal(count('redwood', 20, 'redwood'), 0, 'no redwood on a bluff 20 m from the sea');
+  assert.ok(count('redwood', 20, 'shrub') > 700);
+  assert.ok(count('redwood', 250, 'redwood') === 0 && count('redwood', 250, 'conifer') > 300);
+  assert.equal(count('redwood', 400, 'redwood'), 1000, 'inland, redwoods as they were');
+  assert.equal(count('conifer', 10, 'conifer'), 1000);
+  assert.equal(count('pine', 10, 'pine'), 1000);
+  assert.ok(count('broadleaf', 10, 'shrub') > 700 && count('broadleaf', 150, 'broadleaf') === 1000);
+}
+console.log('trees by the sea ok');

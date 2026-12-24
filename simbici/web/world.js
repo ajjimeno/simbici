@@ -17,7 +17,7 @@ import { farBridgeArrays, rgb } from './farbridges.js';
 import { levelRevisits } from './revisits.js';
 import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } from './uturn.js';
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
-import { treeRegion, treeMix, pickKind, treeShape, CONE, groundDryness, bushShape, BUSH_BAND } from './trees.js';
+import { treeRegion, treeMix, pickKind, seaKind, treeShape, CONE, groundDryness, bushShape, BUSH_BAND } from './trees.js';
 import { mergeGeometries } from './vendor/jsm/utils/BufferGeometryUtils.js';
 import { hash2, pierGeometry, breakwaterParts, rowAngle } from './coast.js';
 import { Mesher, addBuilding, regionOf, drawAtlas, atlasPixels, sampleRoof, ATLAS, ATLAS_GLSL, setTriangulator, hashStr } from './buildings.js';
@@ -3392,13 +3392,11 @@ export class World {
     this.treeKit();
     // each tree's kind from the region's mix at its altitude; one group of meshes per crown shape
     // (the cone or the lumpy crown), so a tile has at most two whatever the mix
-    // by the sea the wind keeps broadleaf trees and gums low: mostly scrub within 100 m, shorter
-    // trees to 200 m (pines and firs stand tall by the shore: the Mediterranean's pinewoods)
+    // by the sea (trees.js seaKind): scrub in the wind and spray; shorter trees to 200 m
     const kinds = spots.map((s) => {
       if (s.scrub) return 'shrub';
       const k = pickKind(treeMix(this.treeRegion, s[1]), Math.random());
-      if (!CONE.has(k) && k !== 'pine' && s.sea < 100 && Math.random() < 0.85 - s.sea / 200) return 'shrub';
-      return k;
+      return seaKind(k, s.sea, Math.random());
     });
     for (const s of spots) if (s.sea < 200) s.windK = 0.55 + 0.45 * Math.max(0, s.sea - 60) / 140;
     t.treeData = [];
