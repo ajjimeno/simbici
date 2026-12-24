@@ -72,6 +72,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - README pictures: the routes, look and activity screenshots show the simbici name (they still showed the old name). The screenshot script's saved ride is whole again: it was ridden on the script's event loop, where a checkpoint written after the final save replaced it with its first minute.
 - Local riders: the route builder remembers each rider's last map view separately, and never a guest's.
 - Remove copies removes nothing when a rider's race list can't be read, instead of risking a route copy a race still needs.
+- The 3D road sits on the terrain. The ridden elevation profile is smoothed over hundreds of metres to get realistic gradients, which lifted the foot of a climb several metres above its valley, so the road stood on walls (Mt Hamilton's start stood 7 m up). The drawn road now follows the elevation model under it, lightly smoothed, and keeps its height across bridges and tunnels. Distance, gradients and climbs as ridden don't change.
 - Riding a cycle path beside a road, the road is drawn again: a road running alongside the route was taken for the road being ridden and left out, showing only the aerial photo there.
 - When OpenStreetMap's servers were busy the first time a route was opened, the ride had no buildings for the rest of the session; the 3D view now asks again a few minutes later.
 - The project website shows its share picture when a link to it is posted.
