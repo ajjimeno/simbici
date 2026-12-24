@@ -196,7 +196,7 @@ def fetch(route: dict, token: str, cache_dir: Path, radius_m: float) -> Optional
 def merge(scenery: dict, objs: list, route: dict) -> int:
     """Add the detections by the road to the scenery's "objects" (and zebra crossings on it to
     its "crossings"), leaving out the ones OpenStreetMap already has. Returns how many came."""
-    from .osm import MAX_ROADSIDE_OBJECTS, ROADSIDE_RADIUS, Frame, RouteIndex
+    from .osm import CROSSING_GAP, MAX_ROADSIDE_OBJECTS, ROADSIDE_RADIUS, Frame, RouteIndex
     pts = route["points"]
     frame = Frame(pts[0][0], pts[0][1])
     idx = RouteIndex(pts, frame)
@@ -206,6 +206,7 @@ def merge(scenery: dict, objs: list, route: dict) -> int:
         if isinstance(o, list) and len(o) >= 3:
             mapped.setdefault(o[0], []).append(frame.xy(o[1], o[2]))
     crossings = list(scenery.get("crossings") or [])
+    seen: list[float] = []      # zebra crossings on the road, by distance along it
     n = 0
     for kind, lat, lon in objs:
         x, y = frame.xy(lat, lon)
@@ -213,9 +214,8 @@ def merge(scenery: dict, objs: list, route: dict) -> int:
         if near is None:
             continue
         if kind == "crossing":
-            if abs(near[1]) < 6 and all(abs(near[0] - c) > 6 for c in crossings):
-                crossings.append(round(near[0], 1))
-                n += 1
+            if abs(near[1]) < 6:
+                seen.append(near[0])
             continue
         r = MAPPED.get(kind, MAPPED_DEFAULT)
         if any(math.hypot(x - mx, y - my) < r for mx, my in mapped.get(kind, ())):
@@ -224,8 +224,30 @@ def merge(scenery: dict, objs: list, route: dict) -> int:
             continue                # (the crossings still come)
         objects.append([kind, lat, lon, 1 if near[1] > 0 else -1])
         n += 1
+    # one crossing seen from photo to photo lands a few metres apart each time: a run of them
+    # less than CROSSING_RUN apart is one, at its middle; none within CROSSING_GAP of one mapped
+    mapped_c = list(crossings)
+    for run in _runs(sorted(seen), CROSSING_RUN):
+        c = (run[0] + run[-1]) / 2
+        if all(abs(c - m) > CROSSING_GAP for m in mapped_c):
+            crossings.append(round(c, 1))
+            n += 1
     scenery["crossings"] = sorted(crossings)
     return n
+
+
+CROSSING_RUN = 8.0
+
+
+def _runs(ds: list, gap: float) -> list:
+    """Sorted numbers in runs whose neighbours are under ``gap`` apart."""
+    out: list = []
+    for d in ds:
+        if out and d - out[-1][-1] < gap:
+            out[-1].append(d)
+        else:
+            out.append([d])
+    return out
 
 
 def with_furniture(route: dict, scenery: Optional[dict], token: str, cache_dir: Path) -> Optional[dict]:
