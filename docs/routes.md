@@ -18,7 +18,8 @@ route, built from what is mapped: heights and storeys (filled from Overture Maps
 OpenStreetMap has none), roof shapes (flat, gabled, hipped, half-hipped, pyramidal,
 skillion, gambrel, mansard, round, dome, onion; guessed from the footprint and the kind of
 building when unmapped), roof and wall colours and materials, building parts, and church
-bell towers. Facades have a row of windows per storey and a door facing the road, in brick,
+bell towers. Facades have a row of windows per storey and a door facing the road (shops get shop windows
+and a sign, cafés an awning, theatres and cinemas a marquee over glass doors and a blade sign), in brick,
 stone, plaster, timber, concrete, glass or metal (plain colours at low quality), the road at its **real
 width**, **bridges** with parapets and piers over open valleys, and **guardrails** where they
 are mapped or wherever the mountainside drops away. The sun sits where it would at mid-morning

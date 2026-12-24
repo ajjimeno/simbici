@@ -306,6 +306,29 @@ console.log('ok: roof colours from the aerial picture');
   assert.ok(!none.tris.some(t => t.tile === cell.shopWindow || t.tile === cell.shopDoor));
 }
 console.log('ok: shop fronts');
+// --- a theatre (osm.py: sh 'theatre'): cream walls, doors under a marquee on the street side,
+// a blade sign and pilasters; a big one gets a domed tower at each end of its front
+{
+  const ring = rect(30, 40);
+  const th = build({ k: 'hall', h: 18, sh: 'theatre' }, ring, { gap: 8 });
+  const plain = build({ k: 'hall', h: 18 }, ring, { gap: 8 });
+  const doors = th.tris.filter(t => t.tile === cell.shopDoor);
+  assert.ok(doors.length >= 2 * 6, 'glass doors along the front');
+  for (const t of doors) assert.ok(t.n[2] < -0.99 && t.v.every(p => p[1] <= BASE + 3.4 + 1e-3), 'on the ground floor, street side');
+  const marquee = th.tris.filter(t => t.tile === -1 && t.n[1] < -0.99);
+  assert.ok(marquee.length && marquee.every(t => t.v.every(p => p[2] < 0.1 && p[2] > -3.3)), 'a lit marquee over the pavement');
+  const topOf = (res) => Math.max(...res.tris.flatMap(t => t.v.map(p => p[1])));
+  assert.ok(topOf(th) > BASE + 18 + 4, 'towers over the roof');
+  assert.ok(th.tris.length > plain.tris.length + 100);
+  assert.equal(th.tris.filter(t => B.WALLS.some(w => t.tile === cell.door(w)) && t.v.every(p => p[1] < BASE + 4)).length, 0, 'no house door');
+  // a small cinema: a front, no towers; without a street, none
+  const small = build({ k: 'yes', h: 8, sh: 'theatre' }, rect(12, 20), { gap: 5 });
+  assert.ok(small.tris.some(t => t.tile === cell.shopDoor));
+  assert.ok(Math.abs(topOf(small) - topOf(build({ k: 'yes', h: 8 }, rect(12, 20), { gap: 5 }))) < 1e-3, 'no towers');
+  const none = build({ k: 'hall', h: 18, sh: 'theatre' }, ring, { street: null });
+  assert.ok(!none.tris.some(t => t.tile === cell.shopDoor));
+}
+console.log('ok: theatres');
 // --- the awning keeps 2.2 m clear overhead and half a metre off the road
 {
   const ring = rect(12, 8);

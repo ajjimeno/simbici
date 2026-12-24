@@ -340,3 +340,20 @@ def test_road_name():
     assert osm.road_name({"ref": "N-340;E-15"}) == "N-340 / E-15"
     assert osm.road_name({"name": "Route 123", "ref": "12"}) == "Route 123 · 12"
     assert osm.road_name({}) is None
+
+
+def test_theatres_and_cinemas_get_their_front_over_a_cafe_in_them():
+    sq = lambda n, e: [north(n, e), north(n, e + 30), north(n + 40, e + 30), north(n + 40, e), north(n, e)]
+    data = {"elements": [
+        way([north(-5), north(1005)], highway="secondary"),
+        way(sq(100, 20), building="hall", height="20"),          # the theatre mapped as a point in it
+        way(sq(200, 20), building="yes", amenity="cinema"),      # on the building
+        way(sq(300, 20), building="theatre"),
+        node(north(110, 30), amenity="cafe"),
+        node(north(120, 30), amenity="theatre", name="Palais"),
+        node(north(130, 30), amenity="bar"),
+    ]}
+    s = osm.build(route(), data, None)
+    by_n = {round((b["p"][0][0] - LAT0) * M_LAT): b for b in s["buildings"]}
+    assert [by_n[n].get("sh") for n in (100, 200, 300)] == ["theatre"] * 3
+    assert "theatre" in osm.query_text(route()["points"])

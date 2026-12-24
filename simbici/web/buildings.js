@@ -502,6 +502,8 @@ export function hexRgb(c) {
 // detail: 'low' | 'high', hash }. Returns a summary used by the tests (roof shape and height,
 // storeys, eave and ridge heights), or null when the footprint is unusable.
 export function addBuilding(m, b, ring0, base, opts = {}) {
+  // a theatre or cinema: rendered walls in cream unless mapped
+  if (b.sh === 'theatre' && !b.tower) b = { ...b, wc: b.wc || '#e6d9bc', wm: b.wm || 'plaster' };
   const ring = cleanRing(ring0);
   if (ring.length < 3) return null;
   const info = analyse(ring);
@@ -544,6 +546,7 @@ export function addBuilding(m, b, ring0, base, opts = {}) {
   }
   // a shop or café (osm.py: sh) on the ground: the street side's ground floor is its front
   const shop = door >= 0 && (b.sh === 'shop' || b.sh === 'food') && lh <= 6 && lh < b.h + 1e-6;
+  const theatre = door >= 0 && b.sh === 'theatre' && b.h >= 5;
   let ridge = top;
   // occlusion: the foot of the walls (none for a part in the air) and the eaves (a flat roof's
   // parapet shades less: its line is put a little higher)
@@ -579,6 +582,7 @@ export function addBuilding(m, b, ring0, base, opts = {}) {
       m.tri(a0, b1, a1, wallRgb, winCell, uA, uB1, uA1, out);
     }
     if (shopHere) shopFront(m, A, B, len, out, bottom, base, base + lh, wallRgb, plainCell, sideOccl, b.sh, hh, opts.gap ?? Infinity);
+    if (i === door && theatre) theatreFront(m, A, B, len, out, base, top, wallRgb, sideOccl, hh, opts.gap ?? Infinity);
     m.occl = [foot, 1e4];
     // above the eaves, up to the roof line
     for (let j = 0; j < ts.length - 1; j++) {
@@ -591,7 +595,7 @@ export function addBuilding(m, b, ring0, base, opts = {}) {
       if (h0 >= 0.02) m.tri(q0, r1, r0, wallRgb, plainCell, w0, s1, s0, out);
     }
     // the door: the middle bay of the ground floor on the side nearest the road
-    if (i === door && !shop) {
+    if (i === door && !shop && !theatre) {
       const mid = Math.floor(bays / 2), d0 = P(mid / bays), d1 = P((mid + 1) / bays), off = 0.04;
       const o = (p, y) => [p[0] + out[0] * off, y, p[1] + out[2] * off];
       const dc = cell.door(INDUSTRY.has(k) || k === 'garage' || k === 'garages' ? 'metal' : FARM.has(k) ? 'barn' : look.wall);
@@ -643,6 +647,21 @@ export function addBuilding(m, b, ring0, base, opts = {}) {
     }
   }
   const roofTo = m.n;
+  // --- a big theatre: a domed tower at each end of its front
+  if (theatre && b.h >= 12 && !b.pt) {
+    const A = ring[door], B = ring[(door + 1) % ring.length], len = Math.hypot(B[0] - A[0], B[1] - A[1]);
+    if (len >= 16) {
+      const ux = (B[0] - A[0]) / len, uz = (B[1] - A[1]) / len, nx = uz, nz = -ux;   // along, and out
+      const s = Math.min(6, Math.max(4, len * 0.14)), hs = s / 2;
+      const towerH = Math.max(ridge - base + 4, b.h + 5);
+      for (const t of [hs + 0.2, len - hs - 0.2]) {
+        const cx = A[0] + ux * t - nx * (hs - 0.6), cz = A[1] + uz * t - nz * (hs - 0.6);
+        const sq = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c]) => [cx + ux * a * hs + nx * c * hs, cz + uz * a * hs + nz * c * hs]);
+        addBuilding(m, { k: 'tower', h: towerH, r: 'dome', rh: s * 0.75, wm: look.wall, wc: look.wc, rc: b.rc || '#7f8c7a',
+          rm: 'metal', tower: true, lv: Math.max(2, Math.round(towerH / 4.5)) }, sq, base, { ...opts, street: null, hash: hh + 3 });
+      }
+    }
+  }
   // --- a bell tower on a church without one mapped
   if (CHURCHES.has(k) && !b.tower && b.tw !== 'no' && (k !== 'chapel' || b.tw) && !b.pt && info.area > 60) {
     const { obb } = info, s = Math.max(3, Math.min(7, obb.W * 0.9));
@@ -698,6 +717,56 @@ function shopFront(m, A, B, len, out, bottom, y0, y1, rgb, plainCell, occl, kind
   for (let k = 0; k < n; k++) {
     const t0 = te + (1 - 2 * te) * k / n, t1 = te + (1 - 2 * te) * (k + 1) / n;
     sheet(P(t0, 0.08, ya), P(t0, reach, yb), P(t1, reach, yb), P(t1, 0.08, ya), k % 2 ? white : col, slope);
+  }
+}
+
+// A theatre's front along the side A-B (outward `out`): glass doors along the middle of the
+// ground floor, a marquee over them (lit underneath, a bright band round its edge) reaching
+// towards the road, a vertical blade sign at one end and pilasters up to the eaves. Plain
+// colours; the marquee and the sign are two-sided sheets.
+function theatreFront(m, A, B, len, out, base, top, rgb, occl, hh, gap) {
+  const P = (t, off = 0, y = base) => [A[0] + (B[0] - A[0]) * t + out[0] * off, y, A[1] + (B[1] - A[1]) * t + out[2] * off];
+  const sheet = (a, b2, c, d, col, hint) => {
+    const neg = [-hint[0], -hint[1], -hint[2]];
+    m.tri(a, b2, c, col, -1, null, null, null, hint); m.tri(a, c, d, col, -1, null, null, null, hint);
+    m.tri(a, c, b2, col, -1, null, null, null, neg); m.tri(a, d, c, col, -1, null, null, null, neg);
+  };
+  const t0 = len > 12 ? 0.2 : 0.1, t1 = 1 - t0, yDoor = base + Math.min(3.4, (top - base) * 0.5);
+  // the doors: shop-door cells, one per 2.5 m, a little in front of the wall
+  m.occl = occl;
+  const n = Math.max(1, Math.round((t1 - t0) * len / 2.5));
+  for (let k = 0; k < n; k++) {
+    const a = t0 + (t1 - t0) * k / n, c = t0 + (t1 - t0) * (k + 1) / n;
+    m.tri(P(a, 0.05), P(c, 0.05), P(c, 0.05, yDoor), rgb, cell.shopDoor, [0.002, 0.002], [0.998, 0.002], [0.998, 0.998], out);
+    m.tri(P(a, 0.05), P(c, 0.05, yDoor), P(a, 0.05, yDoor), rgb, cell.shopDoor, [0.002, 0.002], [0.998, 0.998], [0.002, 0.998], out);
+  }
+  m.occl = null;
+  // the marquee: a slab 0.7 m thick from above the doors out towards the road
+  const reach = Math.max(1.2, Math.min(3.2, gap - 0.6)), y0 = yDoor + 0.3, y1 = y0 + 0.7;
+  const lit = hexRgb('#fff1c8'), band = hexRgb(['#f4c542', '#e8e2d0', '#d94a3a'][hh % 3]), dark = hexRgb('#2b2622');
+  const UPv = [0, 1, 0], DN = [0, -1, 0];
+  sheet(P(t0 - 0.02, 0.05, y1), P(t1 + 0.02, 0.05, y1), P(t1 + 0.02, reach, y1), P(t0 - 0.02, reach, y1), dark, UPv);
+  sheet(P(t0 - 0.02, 0.05, y0), P(t0 - 0.02, reach, y0), P(t1 + 0.02, reach, y0), P(t1 + 0.02, 0.05, y0), lit, DN);
+  sheet(P(t0 - 0.02, reach, y0), P(t1 + 0.02, reach, y0), P(t1 + 0.02, reach, y1), P(t0 - 0.02, reach, y1), band, out);
+  for (const t of [t0 - 0.02, t1 + 0.02]) {
+    const side = [B[0] - A[0], 0, B[1] - A[1]];
+    sheet(P(t, 0.05, y0), P(t, reach, y0), P(t, reach, y1), P(t, 0.05, y1), band, side);
+  }
+  // the blade sign: upright, sticking out from the wall at one end of the marquee
+  const ys0 = y1 + 0.8, ys1 = Math.min(top - 0.4, ys0 + Math.max(4, (top - base) * 0.45));
+  if (ys1 - ys0 > 2.5) {
+    const ts = t0 * 0.6, w = 0.18 / len, red = hexRgb(['#a8201a', '#1d3a6a', '#7a1f4a'][(hh >>> 2) % 3]);
+    for (const dt of [-w, w]) sheet(P(ts + dt, 0.1, ys0), P(ts + dt, 1.5, ys0), P(ts + dt, 1.5, ys1), P(ts + dt, 0.1, ys1), red, [B[0] - A[0], 0, B[1] - A[1]]);
+    sheet(P(ts - w, 1.5, ys0), P(ts + w, 1.5, ys0), P(ts + w, 1.5, ys1), P(ts - w, 1.5, ys1), band, out);
+  }
+  // pilasters from the marquee to the eaves, a shade lighter than the wall
+  if (top - y1 > 3) {
+    const light = rgb.map((v) => Math.min(1, v * 1.12 + 0.04)), np = Math.max(2, Math.round(len / 4.5)), pw = 0.35 / len;
+    for (let k = 0; k <= np; k++) {
+      const t = Math.min(1 - pw, Math.max(pw, k / np));
+      sheet(P(t - pw, 0.22, y1), P(t + pw, 0.22, y1), P(t + pw, 0.22, top), P(t - pw, 0.22, top), light, out);
+      for (const dt of [-pw, pw]) sheet(P(t + dt, 0, y1), P(t + dt, 0.22, y1), P(t + dt, 0.22, top), P(t + dt, 0, top), light, [B[0] - A[0], 0, B[1] - A[1]]);
+    }
   }
 }
 
