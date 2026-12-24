@@ -114,3 +114,21 @@ console.log('side roads ok');
   for (let i = 0; i < a.pos.length; i += 3) assert.ok(a.pos[i + 1] >= bank(a.pos[i]) + 0.08 - 1e-4, `at x ${a.pos[i]}`);
   console.log('ok: above a cutting\'s bank');
 }
+
+// a side road's paint (the road attribute's 4th value) fades out into a junction: none at the
+// ridden road, none across another side road, full between
+{
+  const two = new SideRoads([['painted', 8, [[0, 0], [0, 200]]], ['painted', 8, [[-60, 100], [60, 100]]]], origin);
+  const a = sideRoadArrays(two, SIDE_LOOKS.indexOf('painted'), { x0: -50, x1: 300, z0: -100, z1: 100 }, ground, geo);
+  const paintAt = [];
+  for (let i = 0; i < a.pos.length / 3; i++) paintAt.push([a.pos[i * 3], a.pos[i * 3 + 2], a.road[i * 4 + 3]]);
+  const on = (f) => paintAt.filter(f).map((p) => p[2]);
+  assert.ok(on(([x]) => x < 1).every((v) => v === 0), 'none where it meets the ridden road');
+  // the east-west road (z = 0, x 0..200) crossing the north-south one at x = 100 (4 m half-width)
+  const across = on(([x, z]) => Math.abs(x - 100) < 3 && Math.abs(z) < 5);
+  assert.ok(across.length && across.every((v) => v === 0), `none across the other road: ${across}`);
+  const between = on(([x, z]) => x > 30 && x < 80 && Math.abs(z) < 5);
+  assert.ok(between.length && between.every((v) => v === 1), 'full between');
+  assert.ok(on(([x, z]) => Math.abs(z) > 20 && Math.abs(x - 100) < 5).every((v) => v === 1), "the other road's own paint, away from the junction");
+}
+console.log('junction paint ok');
