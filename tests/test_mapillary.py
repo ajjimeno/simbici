@@ -156,3 +156,12 @@ def test_crossings_still_come_past_the_object_cap(monkeypatch):
     sc = {"objects": [], "crossings": []}
     objs = M.detections([feat("object--street-light", 200, 5), feat("marking--discrete--crosswalk-zebra", 600, 2)])
     assert M.merge(sc, objs, route()) == 1 and len(sc["crossings"]) == 1 and not sc["objects"]
+
+
+def test_one_crossing_seen_in_several_photos_is_one():
+    # Rockridge's start: one zebra crossing detected 6-7 m apart from photo to photo drew three
+    sc = {"objects": [], "crossings": []}
+    objs = M.detections([feat("marking--discrete--crosswalk-zebra", m, 1) for m in (40, 46.5, 53)]
+                        + [feat("marking--discrete--crosswalk-zebra", 70, 1)])   # the junction's far side
+    M.merge(sc, objs, route())
+    assert len(sc["crossings"]) == 2 and abs(sc["crossings"][0] - 46.5) < 2 and abs(sc["crossings"][1] - 70) < 2

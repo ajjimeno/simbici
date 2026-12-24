@@ -28,8 +28,11 @@ OVERPASS = [
     "https://overpass.private.coffee/api/interpreter",
 ]
 USER_AGENT = "simbici/0.1 (source-available indoor cycling; route scenery)"
-VERSION = 10                # bump when the cached format changes (3: side roads, 4: shop fronts, 5: roadside, 6: trees, 7: names, 8: roads beside a path, 9: rides, 10: theatres)
+VERSION = 12                # bump when the cached format changes (3: side roads, 4: shop fronts, 5: roadside, 6: trees, 7: names, 8: roads beside a path, 9: rides, 10: theatres, 11: power lines, 12: crossings 12 m apart)
 BUILDING_RADIUS = 250       # m either side of the route
+# one marked crossing per this many metres of road: a crossing mapped twice, or seen in several
+# street photos a few metres apart (mapillary.py), is one (a junction's two are 15 m and more apart)
+CROSSING_GAP = 12.0
 SIDE_ROAD_RADIUS = 150      # m: the other roads drawn beside the route
 MAX_SIDE_ROAD_POINTS = 60000
 MAX_BUILDINGS = 12000
@@ -961,7 +964,10 @@ def roadside(elements: list, ways: list, frame: "Frame", idx: "RouteIndex") -> d
             last = None
         flush()
     crossings.sort()
-    dedup = [c for i, c in enumerate(crossings) if i == 0 or c - crossings[i - 1] > 6]
+    dedup = []
+    for c in crossings:
+        if not dedup or c - dedup[-1] > CROSSING_GAP:
+            dedup.append(c)
     return {"objects": objects, "barriers": barriers, "crossings": dedup, "trees": mapped_trees(elements, ways, frame, idx)}
 
 
