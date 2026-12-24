@@ -10,8 +10,8 @@ and the sand, lays the sea flat and keeps trees off both.
 
 A tile's answer: {"z", "x", "y", "extent", "f": [[kind, [ring, ...]], ...]}, kind "sea" (the
 ocean, laid flat at 0 m), "water" (lakes, rivers, reservoirs: coloured where they are), "sand",
-"forest", "open" (fields, meadows, lawns, pitches), "orchard", "vineyard", "green" (parks,
-gardens, scrub): a town's ground isn't paved on any of these; "paved" (squares and pedestrian
+"forest", "open" (fields, meadows, lawns, pitches), "orchard", "vineyard", "scrub" (heath,
+maquis: shrubs, not trees), "green" (parks, gardens): a town's ground isn't paved on any of these; "paved" (squares and pedestrian
 streets: paved however few buildings stand round them); a ring is a flat [x0, y0, x1, y1, ...] list in tile units (0..extent, y down), holes
 included (filled even-odd). Answers are cached on disk per release and tile; a tile that
 couldn't be read (offline, server down) is not cached, and the 3D view falls back to the
@@ -36,7 +36,7 @@ log = logging.getLogger("simbici.surface")
 
 MAX_ZOOM = 13                # the base archive's deepest tiles
 FALLBACK_URL = "https://tiles.overturemaps.org/2026-12-16.0/base.pmtiles"
-VERSION = 5                  # of the cached answers
+VERSION = 6                  # of the cached answers
 RETRY_S = 600                # after a failed read, ask again this much later
 SEA = {"ocean"}
 # water subtypes drawn as water (swimming pools and fountains are left to the buildings' level)
@@ -45,11 +45,11 @@ WATER_CLASSES_NOT = {"swimming_pool", "fountain", "cape", "bay", "strait", "sea"
 SAND_CLASSES = {"beach", "sand", "dune", "shingle"}
 # The land: woods ("forest": trees grow there whatever the picture's colour), open ground
 # ("open": fields, meadows, lawns, pitches: no trees guessed from the picture), orchards and
-# vineyards (planted in rows), other green ("green": parks, gardens, scrub). None of them is
+# vineyards (planted in rows), scrub ("scrub": shrubs, not trees), other green ("green": parks, gardens). None of them is
 # paved in a town; squares and pedestrian streets ("paved") always are.
 FOREST_LAND = {"forest", "tree"}
 OPEN_LAND = {"grass", "wetland"}
-GREEN_LAND = {"shrub"}
+SCRUB_LAND = {"shrub"}          # scrub, heath, maquis: shrubs a few metres tall, not trees
 OPEN_USE_CLASSES = {"farmland", "meadow", "grass", "pitch", "golf_course", "farmyard", "greenhouse_horticulture"}
 GREEN_USE = {"park", "recreation", "horticulture", "agriculture", "managed", "protected", "golf"}
 PAVED_USE = {"pedestrian"}
@@ -177,8 +177,8 @@ def kind_of(layer: str, tags: dict) -> Optional[str]:
             return "crop"
         if sub in OPEN_LAND:
             return "open"
-        if sub in GREEN_LAND:
-            return "green"
+        if sub in SCRUB_LAND:
+            return "scrub"
     if layer == "land_use":
         if sub in PAVED_USE:
             return "paved"

@@ -78,7 +78,7 @@ def test_rings_keep_holes_and_kinds_follow_overture():
     assert surface.kind_of("land", {"subtype": "sand", "class": "beach"}) == "sand"
     assert surface.kind_of("land", {"subtype": "forest", "class": "wood"}) == "forest"
     assert surface.kind_of("land", {"subtype": "crop", "class": "crop"}) == "crop"
-    assert surface.kind_of("land", {"subtype": "shrub", "class": "scrub"}) == "green"
+    assert surface.kind_of("land", {"subtype": "shrub", "class": "scrub"}) == "scrub"
     assert surface.kind_of("land_use", {"subtype": "horticulture", "class": "orchard"}) == "orchard"
     assert surface.kind_of("land_use", {"subtype": "horticulture", "class": "vineyard"}) == "vineyard"
     assert surface.kind_of("land_use", {"subtype": "agriculture", "class": "farmland"}) == "crop"

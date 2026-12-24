@@ -70,6 +70,10 @@ export function treeShape(kind, rnd = Math.random) {
       const hgt = 15 + u() * 13, rad = 3 + u() * 2.5;
       return { hgt, trunk: 0.6, at: 0.68, rx: rad, ry: rad * (1 + u() * 0.3), hsl: [0.24 + u() * 0.06, 0.34 + u() * 0.16, 0.19 + u() * 0.06], lumK: 1 / 1000 };
     }
+    case 'shrub': {            // scrub, heath, maquis, coastal tea-tree: low, dense, wider than tall
+      const hgt = 2.2 + u() * 2.6, rad = hgt * (0.55 + u() * 0.3);
+      return { hgt, trunk: 0.2, at: 0.5, rx: rad, ry: hgt * (0.42 + u() * 0.12), hsl: [0.18 + u() * 0.07, 0.16 + u() * 0.14, 0.12 + u() * 0.05], lumK: 1 / 1100 };
+    }
     default: {                 // eucalypt: as before
       const hgt = 9 + u() * 16, rad = 2.2 + u() * 2.8;
       return { hgt, trunk: 0.65, at: 0.72, rx: rad, ry: rad * (0.7 + u() * 0.4), hsl: [0.2 + u() * 0.09, 0.18 + u() * 0.14, 0.16 + u() * 0.05], lumK: 1 / 1000 };
