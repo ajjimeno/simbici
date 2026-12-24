@@ -28,7 +28,7 @@ OVERPASS = [
     "https://overpass.private.coffee/api/interpreter",
 ]
 USER_AGENT = "simbici/0.1 (source-available indoor cycling; route scenery)"
-VERSION = 14                # bump when the cached format changes (3: side roads, 4: shop fronts, 5: roadside, 6: trees, 7: names, 8: roads beside a path, 9: rides, 10: theatres, 11: power lines, 12: crossings 12 m apart, 13: railways, 14: motorways within 400 m)
+VERSION = 15                # bump when the cached format changes (3: side roads, 4: shop fronts, 5: roadside, 6: trees, 7: names, 8: roads beside a path, 9: rides, 10: theatres, 11: power lines, 12: crossings 12 m apart, 13: railways, 14: motorways within 400 m, 15: streets on past the route's ends)
 BUILDING_RADIUS = 250       # m either side of the route
 # one marked crossing per this many metres of road: a crossing mapped twice, or seen in several
 # street photos a few metres apart (mapillary.py), is one (a junction's two are 15 m and more apart)
@@ -115,6 +115,25 @@ class RouteIndex:
                         best_d = dist
                         best = (self.d[i] + (self.d[i + 1] - self.d[i]) * t, math.copysign(dist, side), i)
         return best
+
+    def beyond_end(self, x: float, y: float, i: int, margin: float = 2.0) -> bool:
+        """(x, y), nearest to segment i, lies more than `margin` m on past the route's first
+        point (i the first segment) or its last (i the last): the road going on there (the
+        street a route starts or ends in) isn't the road ridden."""
+        n = len(self.p)
+        if n < 2:
+            return False
+        if i == 0:
+            (ax, ay), (bx, by) = self.p[0], self.p[1]
+            L = math.hypot(bx - ax, by - ay) or 1.0
+            if ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / L < -margin:
+                return True
+        if i == n - 2:
+            (ax, ay), (bx, by) = self.p[n - 2], self.p[n - 1]
+            L = math.hypot(bx - ax, by - ay) or 1.0
+            if ((x - bx) * (bx - ax) + (y - by) * (by - ay)) / L > margin:
+                return True
+        return False
 
     def heading(self, i: int) -> tuple[float, float]:
         (ax, ay), (bx, by) = self.p[i], self.p[min(i + 1, len(self.p) - 1)]
@@ -1229,6 +1248,8 @@ def side_roads(ways: list, frame: "Frame", idx: "RouteIndex", ridden: Optional[s
                 mx, my = ax + (bx - ax) * (f0 + f1) / 2, ay + (by - ay) * (f0 + f1) / 2
                 drop = (int(math.floor(mx / idx.CELL)), int(math.floor(my / idx.CELL))) not in near
                 r = None if drop else idx.nearest(mx, my, 14.0)
+                if r is not None and idx.beyond_end(mx, my, r[2]):
+                    r = None        # on past the route's first or last point: not the road ridden
                 if r is not None and L > 0.1:
                     # running along the route, within 14°: the road ridden (a road branching off
                     # at a shallower angle than that loses its first few metres)
