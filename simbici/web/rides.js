@@ -13,7 +13,7 @@ function hash(x, z) {
   return s - Math.floor(s);
 }
 
-class Out {
+export class Out {
   constructor() { this.pos = []; this.col = []; }
   tri(a, b, c, k) {
     this.pos.push(...a, ...b, ...c);
