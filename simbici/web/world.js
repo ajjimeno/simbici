@@ -188,7 +188,7 @@ async function loadSurfaceMask(z, x, y, level) {
   const px = g.getImageData(0, 0, 256, 256).data;
   for (let i = 3; i < px.length; i += 4) px[i] = 0;      // A: the town's (townDensity), none yet
   // the land's use, for the town's ground: R green (never paved), G paved (always)
-  const LAND = ['green', 'forest', 'open', 'crop', 'orchard', 'vineyard'];
+  const LAND = ['green', 'scrub', 'forest', 'open', 'crop', 'orchard', 'vineyard'];
   const fill = (kinds, col) => {
     g.fillStyle = col;
     for (const [kk, rings] of a.f) {
@@ -208,8 +208,10 @@ async function loadSurfaceMask(z, x, y, level) {
     fill(LAND, 'rgb(255,0,0)');
     fill(['paved'], 'rgb(0,255,0)');
     px.landUse = g.getImageData(0, 0, 256, 256).data;
-    // the land's cover, for the trees: R woods, G open ground, B planted (orchards, vineyards)
+    // the land's cover, for the trees: R woods (255) or scrub (110), G open ground, B planted
+    // (orchards, vineyards)
     black();
+    fill(['scrub'], 'rgb(110,0,0)');          // R 110: scrub (shrubs, not trees), under the woods
     fill(['forest'], 'rgb(255,0,0)');
     fill(['open', 'crop', 'rock'], 'rgb(0,255,0)');
     fill(['orchard', 'vineyard'], 'rgb(0,0,255)');
@@ -306,6 +308,22 @@ export function townDensity(rings, b) {
 const TOWN_MIN = 90;
 // The map's cover at a point of the tile: [woods, open ground, planted], 0..255 each.
 const NO_COVER = [0, 0, 0];
+// How far a point of the tile (u, v) is from the sea, in metres, up to ~200 m (Infinity beyond,
+// or with no sea in the mask): the mask's B channel read in eight directions at a few distances.
+// m: metres per mask pixel.
+const SEA_RINGS = [3, 7, 13, 20, 27];
+export function seaDistance(px, u, v, m) {
+  if (!px) return Infinity;
+  const x0 = u * 256, y0 = v * 256;
+  for (const r of SEA_RINGS) {
+    for (let a = 0; a < 8; a++) {
+      const x = Math.round(x0 + Math.cos(a * 0.785) * r), y = Math.round(y0 + Math.sin(a * 0.785) * r);
+      if (x < 0 || y < 0 || x > 255 || y > 255) continue;
+      if (px[(y * 256 + x) * 4 + 2] > 128) return r * m;
+    }
+  }
+  return Infinity;
+}
 function coverAt(c, u, v) {
   if (!c) return NO_COVER;
   const x = Math.min(255, Math.max(0, Math.floor(u * 256))), y = Math.min(255, Math.max(0, Math.floor(v * 256)));
@@ -1262,12 +1280,39 @@ function sideRoadMaterials(map) {
     roadMaterial(map, { side: true, paint: false, color: 0xc9b493 })];
 }
 
-function makeArch(text, color) {
+// Where an arch goes: the first point from d0 (stepping `way`: 1 on, -1 back) within 150 m where
+// the road runs straight for 8 m either side (no 2 m piece turning 12° or more), else the straightest.
+// at(d) -> [x, z]. Returns {d, heading} (heading: the rotation about y that faces the way on).
+export function archSpot(at, length, d0, way = 1) {
+  const hd = (a, b) => { const [ax, az] = at(a), [bx, bz] = at(b); return Math.atan2(bx - ax, bz - az); };
+  const clampD = (x) => Math.max(0, Math.min(length, x));
+  let best = null;
+  for (let k = 0; k <= 150; k += 2) {
+    const d = clampD(d0 + way * k);
+    if (d - 8 < 0 || d + 8 > length) { if (k > 0 && (d <= 0 || d >= length)) break; continue; }
+    // the most any 2 m piece turns from the first (a chord across a hairpin would look straight)
+    const h0 = hd(d - 8, d - 6);
+    let turn = 0;
+    for (let x = d - 6; x < d + 8 - 1e-6; x += 2) {
+      let t = Math.abs(hd(x, x + 2) - h0);
+      if (t > Math.PI) t = 2 * Math.PI - t;
+      turn = Math.max(turn, t);
+    }
+    if (!best || turn < best.turn) best = { d, turn };
+    if (turn < 0.21) break;
+  }
+  const d = best ? best.d : clampD(d0);
+  const a = best ? d - 6 : Math.max(0, d - 5), b = best ? d + 6 : Math.min(length, Math.max(d + 5, 5));
+  return { d, heading: hd(a, b) };
+}
+
+// span: from post to post (m), the road's width and a little more
+function makeArch(text, color, span = 12) {
   const g = new THREE.Group();
   const m = new THREE.MeshStandardMaterial({ color, roughness: 0.6 });
   for (const s of [-1, 1]) {
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6, 0.5), m);
-    post.position.set(s * 6, 3, 0); g.add(post);
+    post.position.set(s * span / 2, 3, 0); g.add(post);
   }
   const c = document.createElement('canvas'); c.width = 1024; c.height = 128;
   const x = c.getContext('2d');
@@ -1275,7 +1320,7 @@ function makeArch(text, color) {
   x.fillStyle = '#fff'; x.font = 'bold 84px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillText(text, 512, 68);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const banner = new THREE.Mesh(new THREE.BoxGeometry(12.5, 1.5, 0.3),
+  const banner = new THREE.Mesh(new THREE.BoxGeometry(span + 0.5, 1.5, 0.3),
     [m, m, m, m, new THREE.MeshBasicMaterial({ map: t }), new THREE.MeshBasicMaterial({ map: t })]);
   banner.position.y = 6.2; g.add(banner);
   return g;
@@ -2629,12 +2674,16 @@ export class World {
     return mat;
   }
 
+  // The arch goes square across the road on the first straight stretch from d (back from the end
+  // for the finish): a route can begin with a turn or a short spur (Mt Donna Buang's turns back
+  // after 15 m), where an arch would stand askew across the junction.
   placeArch(text, color, d) {
-    const a = makeArch(text, color);
-    const p = this.geo.at(d), q = this.geo.at(Math.min(this.geo.length, d + 5));
-    if (d >= this.geo.length) this.geo.at(d - 5, q);
+    const g = this.geo, back = d >= g.length;
+    const spot = archSpot((x) => { const p = g.at(x); return [p.x, p.z]; }, g.length, back ? g.length - 15 : d, back ? -1 : 1);
+    const p = g.at(spot.d), r = g.nearest(p.x, p.z, 20);
+    const a = makeArch(text, color, Math.max(8, Math.min(24, 2 * ((r ? r.half : 4) + 1.4))));
     a.position.copy(p);
-    a.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+    a.rotation.y = spot.heading;
     this.scene.add(a);
     return a;
   }
@@ -3128,6 +3177,8 @@ export class World {
         if (rd && rd.dist < rd.half + 7) continue;
         if (this.sideRoads && this.sideRoads.edgeDist(X, Z, 8) < 3) continue;   // nor on the other roads
         const s = [X, 0, Z, lum]; s.road = road;
+        if (cv[0] > 60 && cv[0] < 170) s.scrub = true;      // the map's scrub: shrubs, not trees
+        s.sea = seaDistance(t.sea, u, v, w / 256);
         (inTown && inTown.has(X, Z) ? townSpots : spots).push(s);
       }
     }
@@ -3148,7 +3199,15 @@ export class World {
     this.treeKit();
     // each tree's kind from the region's mix at its altitude; one group of meshes per crown shape
     // (the cone or the lumpy crown), so a tile has at most two whatever the mix
-    const kinds = spots.map(([, Y]) => pickKind(treeMix(this.treeRegion, Y), Math.random()));
+    // by the sea the wind keeps broadleaf trees and gums low: mostly scrub within 100 m, shorter
+    // trees to 200 m (pines and firs stand tall by the shore: the Mediterranean's pinewoods)
+    const kinds = spots.map((s) => {
+      if (s.scrub) return 'shrub';
+      const k = pickKind(treeMix(this.treeRegion, s[1]), Math.random());
+      if (!CONE.has(k) && k !== 'pine' && s.sea < 100 && Math.random() < 0.85 - s.sea / 200) return 'shrub';
+      return k;
+    });
+    for (const s of spots) if (s.sea < 200) s.windK = 0.55 + 0.45 * Math.max(0, s.sea - 60) / 140;
     t.treeData = [];
     const meshes = [];
     for (const cone of [true, false]) {
@@ -3286,6 +3345,8 @@ export class World {
     spots.forEach(([X, Y, Z, lum], i) => {
       d.x[i] = X; d.y[i] = Y; d.z[i] = Z;
       const sh = treeShape(kinds[i]);
+      const wk = spots[i].windK;
+      if (wk && kinds[i] !== 'pine' && !CONE.has(kinds[i])) { sh.hgt *= wk; sh.rx *= 0.5 + wk * 0.5; sh.ry *= wk; }
       q.setFromAxisAngle(up, Math.random() * 6.28);
       m.compose(p.set(X, Y - 0.5, Z), q, s.set(1, sh.hgt * sh.trunk, 1)).toArray(d.trunk, 16 * i);
       if (cone) m.compose(p.set(X, Y + sh.hgt * sh.base, Z), q, s.set(sh.rx, sh.ry, sh.rx));
@@ -3498,6 +3559,19 @@ export class World {
   // Another scene drawn instead of the route's (track-view.js: the velodrome): its frame(dt)
   // draws with this renderer and camera. null gives the view back to the route.
   setOverride(o) { this.override = o || null; this.camPos = null; }
+
+  // Is the ground under the road's first `ahead` m loaded (its near tiles: picture, relief, the
+  // road carved)? A ride started at once after picking its route waits for it (app.js startRide),
+  // so it doesn't begin on blank ground. True with no route or no WebGL (nothing to wait for).
+  groundReady(ahead = 300) {
+    const g = this.geo;
+    if (!g || !this.renderer || !this.near) return true;
+    for (let d = 0; d <= Math.min(ahead, g.length); d += 50) {
+      const p = g.at(d), [tx, ty] = this.origin.tileAt(p.x, p.z, NEAR_Z), o = this.near.get(`${tx},${ty}`);
+      if (!o || !o.mesh) return false;
+    }
+    return true;
+  }
 
   setPreview(on) { this.preview = on; if (on) { this.dist = 0; this.targetDist = 0; this.speed = 0; this.braking = false; } }
   cycleCamera() { this.cameraMode = (this.cameraMode + 1) % 4; }

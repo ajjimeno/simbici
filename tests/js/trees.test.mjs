@@ -55,6 +55,13 @@ for (const k of T.TREE_KINDS) {
     if (k === 'oak') assert.ok(s.hgt < 15 && s.rx * 2 >= s.hgt * 0.9);
   }
 }
+// scrub: shrubs a few metres tall, wider than tall, on a short stem (not trees)
+for (let i = 0; i < 100; i++) {
+  const s = T.treeShape('shrub', rand);
+  assert.ok(s.hgt >= 2 && s.hgt <= 5 && s.trunk <= 0.25 && s.ry < s.rx * 1.1 && !T.CONE.has('shrub'), JSON.stringify(s));
+  const tree = T.treeShape('default', rand);
+  assert.ok(tree.hgt > s.hgt);
+}
 console.log('ok: shapes');
 
 // dry summers: California and the Mediterranean brown in summer, not in winter; the south's

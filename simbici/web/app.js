@@ -1382,10 +1382,29 @@ async function showActivity(id) {
 // ------------------------------------------------------------------ ride --
 $('#btn-ride').onclick = () => startRide();
 
+// Ride pressed straight after picking a route: wait (15 s at most) for the ground under the first
+// stretch of road, so the ride doesn't start on blank ground. False if the route changed meanwhile.
+const GROUND_WAIT_MS = 15000;
+async function groundUnderStart() {
+  if (world.groundReady()) return true;
+  const btn = $('#btn-ride'), id = app.routeId, until = performance.now() + GROUND_WAIT_MS;
+  btn.disabled = true; btn.textContent = t('ride.loading_ground');
+  try {
+    while (!world.groundReady() && performance.now() < until) {
+      await new Promise((r) => setTimeout(r, 200));
+      if (app.routeId !== id) return false;
+    }
+  } finally {
+    btn.textContent = t('ride.ride'); btn.disabled = !app.routeId;
+  }
+  return true;
+}
+
 async function startRide() {
   if (!app.routeId) return;
   if (!app.route || app.route.id !== app.routeId) await selectRoute(app.routeId);
   if (!app.route || app.route.id !== app.routeId) return;   // it could not be loaded (selectRoute said why)
+  if (!(await groundUnderStart())) return;     // another route was picked meanwhile
   const c = app.rideChoice = repeatChoice(app.route);
   const ghostId = $('.ghost-pick').classList.contains('hidden') ? '' : ghostSel.value;
   const tr = app.devices.find(d => d.role === 'trainer');

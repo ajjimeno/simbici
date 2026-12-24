@@ -1736,6 +1736,7 @@
       "pace_title": "Slow the ghost down: it rides at this share of its speed"
     },
     "ride": "Ride",
+    "loading_ground": "Loading the road…",
     "no_trainer": "No trainer connected: power and speed stay at 0. Connect one (or the simulator) on the Devices tab.",
     "gone": "This ride is no longer running in simbici (was it restarted?). Back to the menu.",
     "end_failed_confirm": "simbici did not end this ride (the ride may not be saved). Go back to the menu anyway?",
