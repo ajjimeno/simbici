@@ -70,6 +70,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - A place the route passes twice is drawn at one height. The elevation is smoothed along the ride, so the end of a loop could come out metres above its start (the Vilafamés loop: 5.5 m), and its road was drawn as a slab over the rider at the start. The two passes now meet, eased in over 300 m; the riding grades are unchanged.
 - Races: A on the handlebar in the waiting room no longer starts your ride before the gun (the keyboard and the Start button already waited).
 - Pacers: a quick double click on a pacer's ✕ removes that pacer only, no longer the next one too.
+- A side road's edge lines and centre dashes stop at a junction instead of running across the road they meet (the cross street at the Berkeley Hills loop's start).
 - Turning around from the handlebars (↓ twice): the U-turn now begins where the rider is, as a half circle across the road, instead of first riding on and swinging out. The rider no longer looks up to 20 % faster than the ride for the next 80 m; the turn adds about 5 % over the next 150 m.
 - One Ctrl+C quits `simbici serve` at once: it no longer waits for a map or scenery download still running in the background (which could take minutes and needed several Ctrl+C).
 - Races on the road: the riders' name tags are sized for the camera of the frame they are drawn in. When the camera jumped (a new camera mode, following another rider), one frame showed them at the wrong size, a near one filling the screen.

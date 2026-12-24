@@ -1357,10 +1357,11 @@ function roadMaterial(map, { side = false, paint = true, color = 0xffffff } = {}
         float centre = (1.0 - smoothstep(0.06 - fx, 0.06 + fx, ax)) * dash * step(2.75, hw);
         float wear = rNoise(vec2(vRoad.x * 9.0, along * 1.7)) * 0.5 + rNoise(vec2(vRoad.x * 2.0, along * 0.3)) * 0.5;
         float paint = max(edge, centre) * (0.7 + 0.3 * smoothstep(0.1, 0.45, wear));   // worn, never gone
+        ${side ? 'paint *= clamp(vRoad.w, 0.0, 1.0);    // none across a junction (side-roads.js)' : ''}
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.80, 0.76), paint * ${paint ? '0.9' : '0.0'});
       }`);
   };
-  m.customProgramCacheKey = () => 'road-' + (paint ? 1 : 0);   // the same onBeforeCompile source, another shader
+  m.customProgramCacheKey = () => 'road-' + (paint ? 1 : 0) + (side ? 's' : '');   // the same onBeforeCompile source, another shader
   return m;
 }
 

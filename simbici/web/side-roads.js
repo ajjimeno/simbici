@@ -39,13 +39,16 @@ export class SideRoads {
   }
   key(x, z) { return Math.floor(x / this.cell) + ',' + Math.floor(z / this.cell); }
   // metres from (x, z) to the edge of the nearest side road (negative: on it); Infinity past maxD
-  edgeDist(x, z, maxD) {
+  // how far (x, z) is from the nearest road's edge (m; negative inside it), or Infinity past
+  // maxD; skip: a road's index to leave out (the road asking)
+  edgeDist(x, z, maxD, skip = -1) {
     const r = Math.ceil(maxD / this.cell), cx = Math.floor(x / this.cell), cz = Math.floor(z / this.cell);
     let best = Infinity;
     for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) {
       const list = this.grid.get((cx + a) + ',' + (cz + b));
       if (!list) continue;
       for (let j = 0; j < list.length; j += 2) {
+        if (list[j] === skip) continue;
         const rd = this.roads[list[j]], i = list[j + 1];
         const ax = rd.x[i], az = rd.z[i], dx = rd.x[i + 1] - ax, dz = rd.z[i + 1] - az, L = dx * dx + dz * dz;
         const t = L > 0 ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0;
@@ -79,7 +82,7 @@ export function clipStep(px, pz, qx, qz, b) {
 // under a fold of it between two points (the edge of a cutting, a crest).
 export function sideRoadArrays(side, look, b, groundY, geo, step = SIDE_STEP, grid = null) {
   const pos = [], uv = [], road = [], idx = [];
-  const emit = (P0, lift) => {
+  const emit = (P0, lift, ri) => {
     const P = grid ? drape(P0, grid) : P0;
     const n = P.x.length, base = pos.length / 3, half = P.half;
     for (let i = 0; i < n; i++) {
@@ -107,7 +110,11 @@ export function sideRoadArrays(side, look, b, groundY, geo, step = SIDE_STEP, gr
       ys.forEach((y, k) => { const s = k ? -1 : 1; pos.push(P.x[i] + nx * half * s, y + up, P.z[i] + nz * half * s); });
       const v = P.d[i] / ASPHALT_M;
       uv.push(half / ASPHALT_M, v, -half / ASPHALT_M, v);
-      road.push(half, half, P.d[i], half, -half, half, P.d[i], half);
+      // its paint (edge lines, centre dashes) fades out over the last 3 m into a junction: on
+      // the ridden road and across another road none of its lines go on
+      const other = Math.min(r ? r.dist - r.half : Infinity, side.edgeDist ? side.edgeDist(P.x[i], P.z[i], 4, ri) : Infinity);
+      const paint = Math.max(0, Math.min(1, other / 3));
+      road.push(half, half, P.d[i], paint, -half, half, P.d[i], paint);
       if (i < n - 1) { const k = base + i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
     }
   };
@@ -116,7 +123,7 @@ export function sideRoadArrays(side, look, b, groundY, geo, step = SIDE_STEP, gr
     // where two roads of a look cross, one is a little higher (no flicker between them)
     const lift = SIDE_LIFT[look] + 0.006 * (ri % 7);
     let run = null, along = 0;
-    const flush = () => { if (run && run.x.length >= 2) emit(run, lift); run = null; };
+    const flush = () => { if (run && run.x.length >= 2) emit(run, lift, ri); run = null; };
     const add = (x, z, d, tx, tz) => { run.x.push(x); run.z.push(z); run.d.push(d); run.tx.push(tx); run.tz.push(tz); };
     const dir = (i) => {       // unit direction of segment i, or null
       if (i < 0 || i >= r.n - 1) return null;
