@@ -1279,12 +1279,39 @@ function sideRoadMaterials(map) {
     roadMaterial(map, { side: true, paint: false, color: 0xc9b493 })];
 }
 
-function makeArch(text, color) {
+// Where an arch goes: the first point from d0 (stepping `way`: 1 on, -1 back) within 150 m where
+// the road runs straight for 8 m either side (no 2 m piece turning 12° or more), else the straightest.
+// at(d) -> [x, z]. Returns {d, heading} (heading: the rotation about y that faces the way on).
+export function archSpot(at, length, d0, way = 1) {
+  const hd = (a, b) => { const [ax, az] = at(a), [bx, bz] = at(b); return Math.atan2(bx - ax, bz - az); };
+  const clampD = (x) => Math.max(0, Math.min(length, x));
+  let best = null;
+  for (let k = 0; k <= 150; k += 2) {
+    const d = clampD(d0 + way * k);
+    if (d - 8 < 0 || d + 8 > length) { if (k > 0 && (d <= 0 || d >= length)) break; continue; }
+    // the most any 2 m piece turns from the first (a chord across a hairpin would look straight)
+    const h0 = hd(d - 8, d - 6);
+    let turn = 0;
+    for (let x = d - 6; x < d + 8 - 1e-6; x += 2) {
+      let t = Math.abs(hd(x, x + 2) - h0);
+      if (t > Math.PI) t = 2 * Math.PI - t;
+      turn = Math.max(turn, t);
+    }
+    if (!best || turn < best.turn) best = { d, turn };
+    if (turn < 0.21) break;
+  }
+  const d = best ? best.d : clampD(d0);
+  const a = best ? d - 6 : Math.max(0, d - 5), b = best ? d + 6 : Math.min(length, Math.max(d + 5, 5));
+  return { d, heading: hd(a, b) };
+}
+
+// span: from post to post (m), the road's width and a little more
+function makeArch(text, color, span = 12) {
   const g = new THREE.Group();
   const m = new THREE.MeshStandardMaterial({ color, roughness: 0.6 });
   for (const s of [-1, 1]) {
     const post = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6, 0.5), m);
-    post.position.set(s * 6, 3, 0); g.add(post);
+    post.position.set(s * span / 2, 3, 0); g.add(post);
   }
   const c = document.createElement('canvas'); c.width = 1024; c.height = 128;
   const x = c.getContext('2d');
@@ -1292,7 +1319,7 @@ function makeArch(text, color) {
   x.fillStyle = '#fff'; x.font = 'bold 84px system-ui, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
   x.fillText(text, 512, 68);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-  const banner = new THREE.Mesh(new THREE.BoxGeometry(12.5, 1.5, 0.3),
+  const banner = new THREE.Mesh(new THREE.BoxGeometry(span + 0.5, 1.5, 0.3),
     [m, m, m, m, new THREE.MeshBasicMaterial({ map: t }), new THREE.MeshBasicMaterial({ map: t })]);
   banner.position.y = 6.2; g.add(banner);
   return g;
@@ -2621,12 +2648,16 @@ export class World {
     return mat;
   }
 
+  // The arch goes square across the road on the first straight stretch from d (back from the end
+  // for the finish): a route can begin with a turn or a short spur (Mt Donna Buang's turns back
+  // after 15 m), where an arch would stand askew across the junction.
   placeArch(text, color, d) {
-    const a = makeArch(text, color);
-    const p = this.geo.at(d), q = this.geo.at(Math.min(this.geo.length, d + 5));
-    if (d >= this.geo.length) this.geo.at(d - 5, q);
+    const g = this.geo, back = d >= g.length;
+    const spot = archSpot((x) => { const p = g.at(x); return [p.x, p.z]; }, g.length, back ? g.length - 15 : d, back ? -1 : 1);
+    const p = g.at(spot.d), r = g.nearest(p.x, p.z, 20);
+    const a = makeArch(text, color, Math.max(8, Math.min(24, 2 * ((r ? r.half : 4) + 1.4))));
     a.position.copy(p);
-    a.rotation.y = Math.atan2(q.x - p.x, q.z - p.z);
+    a.rotation.y = spot.heading;
     this.scene.add(a);
     return a;
   }
