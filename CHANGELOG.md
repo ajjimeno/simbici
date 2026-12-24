@@ -46,6 +46,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - "Who's riding?": several people can share one computer without the command line. The button with your jersey at the top of the menu switches rider or adds one, and simbici asks when it starts once there are two. Each rider has their own settings, rides, goals and accounts; routes are shared. `simbici serve --rider NAME` starts as one directly.
 
 ### Changed
+- California's coast ranges (the Santa Cruz Mountains west of the bay, Marin, Big Sur, the north coast) are drawn as redwood and Douglas fir forest with tanoak and madrone, not oak woodland. Redwoods are 35 to 60 m tall, with a narrow crown high on a bare trunk. Inland hills such as Diablo and Hamilton keep their oaks.
 - Race server: when closing a rider's old, refused or banned connection fails, the reason is in the log (it was dropped silently).
 - Ride screen and phone companion: each number (power, heart rate, cadence, speed, distance, time, incline, W′bal, TSS, ghost) has an icon in its own colour; on narrow screens the icons stay when the labels go.
 - The incline number and its % are larger.

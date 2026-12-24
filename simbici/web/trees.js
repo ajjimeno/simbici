@@ -6,13 +6,14 @@
 // tall bare trunk under a flat, open crown), 'oak' (a short trunk, a wide spreading crown),
 // 'broadleaf' (beech, maple: tall and rounded) and 'eucalypt' (Australia).
 
-export const TREE_KINDS = ['conifer', 'pine', 'oak', 'broadleaf', 'eucalypt'];
-export const CONE = new Set(['conifer']);   // drawn with the cone; the rest with the lumpy crown
+export const TREE_KINDS = ['conifer', 'redwood', 'pine', 'oak', 'broadleaf', 'eucalypt'];
+export const CONE = new Set(['conifer', 'redwood']);   // drawn with the cone; the rest with the lumpy crown
 
 // The region the route is in, from where it starts. Boxes, not borders: what matters is the
 // kind of forest, and that changes slowly.
 export function treeRegion(lat, lon) {
   if (lat > -45 && lat < -10 && lon > 112 && lon < 155) return 'australia';
+  if (californiaCoast(lat, lon)) return 'california-coast';
   if (lat > 32 && lat < 42 && lon > -124.6 && lon < -117) return 'california';
   if (lat >= 42 && lat < 60 && lon > -135 && lon < -116) return 'pacific-nw';
   if (lat > 30 && lat < 44.5 && lon > -10 && lon < 37) return 'mediterranean';
@@ -22,6 +23,15 @@ export function treeRegion(lat, lon) {
   return 'other';
 }
 
+// California's fog belt: the coast ranges facing the ocean, where redwood and Douglas fir grow
+// with tanoak, madrone and bay (Big Sur, the Santa Cruz Mountains west of the bay, Marin, the
+// north coast); inland of it (the East Bay hills, Diablo, Hamilton) oak woodland and grey pine.
+function californiaCoast(lat, lon) {
+  if (lon < -124.6) return false;
+  return (lat >= 35.8 && lat < 36.9 && lon < -121.4) || (lat >= 36.9 && lat < 37.82 && lon < -122.15)
+    || (lat >= 37.82 && lat < 38.3 && lon < -122.45) || (lat >= 38.3 && lat < 42 && lon < -122.9);
+}
+
 // The share of each kind at an elevation (m) in a region; the shares add up to 1.
 export function treeMix(region, elev) {
   const e = Number.isFinite(elev) ? elev : 0;
@@ -29,6 +39,8 @@ export function treeMix(region, elev) {
     case 'australia': return { eucalypt: 1 };
     case 'mediterranean':      // Aleppo and maritime pines with holm oak; firs and black pine high up
       return e < 1000 ? { pine: 0.7, oak: 0.3 } : e < 1600 ? { pine: 0.5, conifer: 0.3, oak: 0.2 } : { conifer: 0.8, pine: 0.2 };
+    case 'california-coast':   // redwood in the valleys, Douglas fir, tanoak and madrone; oaks on the dry ridges
+      return e < 700 ? { redwood: 0.35, conifer: 0.25, broadleaf: 0.25, oak: 0.15 } : { conifer: 0.55, broadleaf: 0.2, oak: 0.2, redwood: 0.05 };
     case 'california':         // oak woodland and grey pine low; Douglas fir, redwood and pines higher
       return e < 700 ? { oak: 0.65, pine: 0.2, conifer: 0.15 } : e < 1500 ? { conifer: 0.5, oak: 0.3, pine: 0.2 } : { conifer: 1 };
     case 'pacific-nw': return { conifer: 0.85, broadleaf: 0.15 };
@@ -58,6 +70,10 @@ export function treeShape(kind, rnd = Math.random) {
       const hgt = 14 + u() * 22, rad = hgt * (0.17 + u() * 0.06);
       return { hgt, trunk: 0.65, base: 0.18, rx: rad * 2, ry: hgt * 0.85, hsl: [0.3 + u() * 0.08, 0.22 + u() * 0.12, 0.1 + u() * 0.04], lumK: 1 / 1400 };
     }
+    case 'redwood': {          // coast redwood: very tall and straight, a narrow crown high up a bare red-brown trunk
+      const hgt = 35 + u() * 25, rad = hgt * (0.09 + u() * 0.03);
+      return { hgt, trunk: 0.5, base: 0.32, rx: rad * 2, ry: hgt * 0.7, hsl: [0.33 + u() * 0.06, 0.2 + u() * 0.1, 0.09 + u() * 0.03], lumK: 1 / 1500 };
+    }
     case 'pine': {             // Aleppo and stone pines: an open, flattish crown on a long bare trunk
       const hgt = 8 + u() * 8, rad = 3 + u() * 2.5;
       return { hgt, trunk: 0.62 + u() * 0.1, at: 0.76, rx: rad, ry: rad * (0.55 + u() * 0.25), hsl: [0.22 + u() * 0.05, 0.3 + u() * 0.14, 0.15 + u() * 0.05], lumK: 1 / 1100 };
@@ -86,7 +102,7 @@ export function treeShape(kind, rnd = Math.random) {
 // season the aerial picture happened to be taken in. Elsewhere it stays as the picture shows it.
 // date: a Date; lat: for the hemisphere.
 const DRY_MONTHS = [0, 0, 0, 0.15, 0.45, 0.8, 1, 1, 1, 0.8, 0.35, 0.05];   // Jan..Dec, northern hemisphere
-const DRY_SUMMER = { mediterranean: 0.45, california: 1 };   // maquis and pines stay greener than grassland
+const DRY_SUMMER = { mediterranean: 0.45, california: 1, 'california-coast': 1 };   // maquis and pines stay greener than grassland
 export function groundDryness(region, lat, date = new Date(), lon = 0) {
   let k = DRY_SUMMER[region] || 0;
   // the dry-summer lands of the south: southern Australia west of the humid east coast,
@@ -110,7 +126,7 @@ const BUSH = {
   default: { hue: [0.23, 0.3], sat: [0.35, 0.5], lit: [0.17, 0.24], w: [0.6, 1.5], h: [0.45, 0.8] },
 };
 export function bushShape(region, rand = Math.random) {
-  const b = BUSH[region] || BUSH.default, r = ([lo, hi]) => lo + (hi - lo) * rand();
+  const b = BUSH[region] || BUSH[region === 'california-coast' ? 'california' : ''] || BUSH.default, r = ([lo, hi]) => lo + (hi - lo) * rand();
   const rx = r(b.w);
   return { rx, ry: rx * r(b.h), hsl: [r(b.hue), r(b.sat), r(b.lit)] };
 }

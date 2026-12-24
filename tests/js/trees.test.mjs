@@ -7,7 +7,11 @@ const T = await import(new URL('../../simbici/web/trees.js', import.meta.url));
 const at = (lat, lon) => T.treeRegion(lat, lon);
 assert.equal(at(40.05, 0.0), 'mediterranean');          // Desierto de las Palmas, Castelló
 assert.equal(at(40.12, -0.06), 'mediterranean');        // Vilafamés
-assert.equal(at(37.39, -122.25), 'california');         // Old La Honda
+assert.equal(at(37.39, -122.25), 'california-coast');   // Old La Honda: redwoods
+assert.equal(at(37.46, -122.33), 'california-coast');   // Kings Mountain
+assert.equal(at(37.9, -122.6), 'california-coast');     // Mt Tamalpais
+assert.equal(at(37.32, -122.12), 'california');         // Montebello: oak foothills
+assert.equal(at(37.34, -121.64), 'california');         // Mt Hamilton
 assert.equal(at(37.84, -121.92), 'california');         // Mt Diablo
 assert.equal(at(37.85, -122.25), 'california');         // Rockridge
 assert.equal(at(46.36, 6.03), 'temperate-europe');      // Col de la Faucille
@@ -20,7 +24,7 @@ assert.equal(at(39.6, -105.9), 'other');                // Colorado
 console.log('ok: regions');
 
 // every mix adds up to 1 and names known kinds, at every altitude
-for (const r of ['australia', 'mediterranean', 'california', 'pacific-nw', 'temperate-europe', 'eastern-na', 'boreal', 'other']) {
+for (const r of ['australia', 'mediterranean', 'california', 'california-coast', 'pacific-nw', 'temperate-europe', 'eastern-na', 'boreal', 'other']) {
   for (const e of [0, 500, 900, 1200, 1700, 2500, NaN]) {
     const mix = T.treeMix(r, e), sum = Object.values(mix).reduce((a, b) => a + b, 0);
     assert.ok(Math.abs(sum - 1) < 1e-9, `${r} at ${e}: ${sum}`);
@@ -33,6 +37,10 @@ assert.ok(T.treeMix('mediterranean', 2000).conifer > 0.5);
 assert.ok(T.treeMix('temperate-europe', 400).broadleaf > T.treeMix('temperate-europe', 400).conifer);
 assert.ok(T.treeMix('temperate-europe', 1800).conifer > 0.8);
 assert.ok(T.treeMix('california', 300).oak > 0.5);
+const coast = T.treeMix('california-coast', 300);
+assert.ok(coast.redwood + coast.conifer > 0.5 && coast.oak < 0.2);
+{ const r = T.treeShape('redwood', () => 0.5), c = T.treeShape('conifer', () => 0.5);
+  assert.ok(r.hgt > 40 && r.hgt > c.hgt * 1.5 && r.rx / r.hgt < c.rx / c.hgt && T.CONE.has('redwood')); }
 assert.deepEqual(T.treeMix('australia', 1700), { eucalypt: 1 });
 console.log('ok: mixes');
 
