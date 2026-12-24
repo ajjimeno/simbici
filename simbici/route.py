@@ -5,8 +5,9 @@ A route is stored as JSON with points resampled every ``STEP_M`` metres:
    "ele_gpx": [...]|None, "ele_dem": [...]|None, "place": {"country", "region"}}``
 (``place`` is added by :mod:`simbici.places`).
 ``ele`` is the elevation actually used for riding (picked from GPX/DEM by
-the ``elevation_source`` setting); ``ele_dem`` (if available) is what the 3D
-renderer uses so the road sits exactly on the terrain mesh.
+the ``elevation_source`` setting); ``ele_dem`` is the elevation model's, smoothed the same way.
+The 3D road is drawn on the model's ground itself, only a little smoothed (``ground_along``,
+sent with the scenery), so it sits on the terrain mesh.
 
 Two simbicis ride the same road when their routes have the same ``route_fingerprint``
 (races and group rides check it; docs/racing.md, "Same road for everyone").
@@ -394,6 +395,32 @@ def build_route(data: bytes | str, name: str = "", elevation_source: str = "auto
     if g:
         route["ghosts"] = [g]         # the recorded ride itself, to race (ghost.py)
     return route
+
+
+def ground_along(route: dict, dem: Callable) -> Optional[list]:
+    """The elevation model's ground under each of a route's points, only a little smoothed
+    (a 3-point median: 30 m), for the 3D road to sit on (world.js RouteGeo.toGround): the
+    ridden profile is smoothed over hundreds of metres for its gradients, which lifts a
+    climb's foot several metres over its valley (Mt Hamilton's start stood 7 m up). None
+    where the model can't be read; a point without a height is None."""
+    pts = route.get("points") or []
+    if not pts:
+        return None
+    try:
+        hs = dem([p[0] for p in pts], [p[1] for p in pts])
+    except Exception:
+        return None
+    if not hs or len(hs) != len(pts):
+        return None
+    ok = [h for h in hs if h is not None and math.isfinite(h) and h > -500]
+    if len(ok) < len(hs) * 0.9:
+        return None                      # too much of it missing: the profile as it is
+    filled, last = [], ok[0]
+    for h in hs:
+        last = h if h is not None and math.isfinite(h) and h > -500 else last
+        filled.append(last)
+    sm = median_filter(filled, 3)
+    return [round(v, 1) if h is not None else None for v, h in zip(sm, hs)]
 
 
 TUNNEL_PAD_M = 200.0     # the smoothed elevation model's bump over a tunnel spreads this far past it
