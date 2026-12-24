@@ -28,7 +28,7 @@ OVERPASS = [
     "https://overpass.private.coffee/api/interpreter",
 ]
 USER_AGENT = "simbici/0.1 (source-available indoor cycling; route scenery)"
-VERSION = 9                 # bump when the cached format changes (3: side roads, 4: shop fronts, 5: roadside, 6: trees, 7: names, 8: roads beside a path, 9: rides)
+VERSION = 10                # bump when the cached format changes (3: side roads, 4: shop fronts, 5: roadside, 6: trees, 7: names, 8: roads beside a path, 9: rides, 10: theatres)
 BUILDING_RADIUS = 250       # m either side of the route
 SIDE_ROAD_RADIUS = 150      # m: the other roads drawn beside the route
 MAX_SIDE_ROAD_POINTS = 60000
@@ -38,6 +38,9 @@ MAX_BUILDINGS = 12000
 FOOD = {"cafe", "restaurant", "bar", "pub", "fast_food", "ice_cream", "biergarten",
         "bakery", "pastry", "butcher", "deli", "confectionery"}
 SHOP_AMENITIES = FOOD | {"bank", "pharmacy", "post_office"}
+# Theatres and cinemas: a grand front (a marquee over the doors, a blade sign, pilasters; towers
+# on a big one), whatever else is in them.
+THEATRES = {"theatre", "cinema"}
 SHOP_NEAR_M = 6.0           # a point mapped just outside its building (on the pavement) still counts
 # Things by the road (web/roadside.js draws them): points within ROADSIDE_RADIUS of the route,
 # fences, walls and hedges within it, and the marked crossings on the road ridden.
@@ -215,7 +218,7 @@ def query_text(points: list) -> str:
             f"way[\"building:part\"](around:{BUILDING_RADIUS},{poly});"
             f"nwr[attraction~\"^({'|'.join(sorted(RIDE_ATTRACTIONS))})$\"](around:{BUILDING_RADIUS},{poly});"
             f"node[shop](around:{BUILDING_RADIUS},{poly});"
-            f"node[amenity~\"^({'|'.join(sorted(SHOP_AMENITIES))})$\"](around:{BUILDING_RADIUS},{poly});"
+            f"node[amenity~\"^({'|'.join(sorted(SHOP_AMENITIES | THEATRES))})$\"](around:{BUILDING_RADIUS},{poly});"
             f"way[barrier=guard_rail](around:30,{poly});"
             f"node[highway~\"^(street_lamp|traffic_signals|stop|give_way|crossing|bus_stop)$\"](around:{ROADSIDE_RADIUS},{poly});"
             f"node[amenity~\"^(bench|shelter)$\"](around:{ROADSIDE_RADIUS},{poly});"
@@ -419,8 +422,11 @@ def building_height(tags: dict) -> tuple[float, str]:
 
 
 def shop_kind(tags: dict) -> Optional[str]:
-    """"food" (an awning), "shop", or None: what a shop or amenity tag makes of a ground floor."""
+    """"theatre", "food" (an awning), "shop", or None: what a shop or amenity tag makes of a
+    ground floor."""
     shop, amenity = tags.get("shop"), tags.get("amenity")
+    if amenity in THEATRES or tags.get("building") in THEATRES:
+        return "theatre"
     if amenity in FOOD or shop in FOOD:
         return "food"
     if amenity in SHOP_AMENITIES or (shop and shop not in ("no", "vacant", "yes;no")):
@@ -800,7 +806,7 @@ def build(route: dict, osm: dict, dem: Optional[Callable] = None) -> dict:
     for o in outlines:
         if o.get("_drop") and o.get("sh"):
             for p in parts:
-                if p.get("_parent") is o and not p.get("mh") and p.get("sh") != "food":
+                if p.get("_parent") is o and not p.get("mh") and p.get("sh") not in ("food", "theatre"):
                     p["sh"] = o["sh"]
     if ground:
         # parts first: a point inside a part belongs to that part, not to its whole outline
@@ -822,7 +828,8 @@ def build(route: dict, osm: dict, dem: Optional[Callable] = None) -> dict:
                 kids = [p for p in parts if p.get("_parent") is b and not p.get("mh")]
                 if kids:
                     b = min(kids, key=lambda p: math.hypot(_centre(p["_xy"])[0] - x, _centre(p["_xy"])[1] - y))
-            if b.get("sh") != "food":   # a café in it wins: the awning
+            # a theatre in it wins (its front), then a café (the awning)
+            if sh == "theatre" or b.get("sh") not in ("food", "theatre"):
                 b["sh"] = sh
     # a church with its tower mapped beside it gets no tower of its own
     towers = [_centre(b["_xy"]) for b in blds if b["k"] in TOWER_KINDS]

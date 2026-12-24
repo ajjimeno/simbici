@@ -2497,6 +2497,12 @@ export class World {
         }
       }
       if (onRoad || low == null) continue;
+      if (!street && b.sh === 'theatre') {             // a theatre set back from the road still faces it
+        let cx = 0, cz = 0;
+        for (const [x, z] of ring) { cx += x / ring.length; cz += z / ring.length; }
+        const r = this.geo.nearest(cx, cz, 200);
+        if (r) street = [r.x, r.z];
+      }
       let base = Infinity, near = Infinity;          // (corners by a bridge have no ground: not the front)
       for (const [d] of ys) near = Math.min(near, d);
       for (const [d, y] of ys) if (!b.pt && d <= near + FRONT_DEPTH) base = Math.min(base, y);
