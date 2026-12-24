@@ -626,6 +626,18 @@ const DRY_GLSL = `{ float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))
   float w = dry * smoothstep(0.0, 0.035, green) * smoothstep(0.07, 0.15, lum);
   diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.36, 0.94, 0.37) * lum, w * 0.85); }`;
 
+// Shadow baked into the aerial picture: under dense canopy, or a slope facing away from the sun
+// when it was taken, the picture is near-black (sRGB ~(10, 30, 25)), and the ground drawn from it
+// was black beside the road. Nothing there is that dark lit by this sky: below a floor (linear
+// luminance 0.035, sRGB ~52) it rises to it, part its own hue, part a forest floor's olive.
+const SHADE_GLSL = `{ float l = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+  const float F = 0.035;
+  if (l < F) {
+    vec3 own = diffuseColor.rgb * (F / max(l, 0.004));
+    vec3 lifted = mix(vec3(0.040, 0.038, 0.024), min(own, vec3(0.08)), 0.45);
+    diffuseColor.rgb = mix(lifted, diffuseColor.rgb, l / F);
+  } }`;
+
 // Rock where the ground is steep (a road cutting, a crag): the aerial picture, taken from
 // above, smears over a near-vertical face, so from ~38° to ~53° it gives way to rock, grey-brown with
 // the imagery's tint, its grain on the face itself (from the side, not from above) and strata
@@ -3161,6 +3173,7 @@ export class World {
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2;\nvarying vec3 vWN2;\nuniform sampler2D detailMap;\nuniform float dry;\nuniform sampler2D seaMap;\nuniform sampler2D fieldMap;')
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec2 vWXZ2 = vW2.xz;
+          ${SHADE_GLSL}
           ${DRY_GLSL}
           ${ROCK_GLSL}
           float dd = length(vViewPosition);
