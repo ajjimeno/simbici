@@ -638,6 +638,22 @@ const SHADE_GLSL = `{ float l = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114))
     diffuseColor.rgb = mix(lifted, diffuseColor.rgb, l / F);
   } }`;
 
+// The ground within ~50 m: the aerial picture is ~0.5 m a pixel, a smear at the rider's feet.
+// Grass (the picture greener than red or blue) gets tufts: dark clumps and light tips at 0.4 and
+// 1.3 m, a little yellow in the tips; bare ground (not green) a fine grit. Fades by 50 m, where
+// the picture's own detail takes over. Needs dd (distance to the eye), vWXZ2 and detailMap.
+const CLOSE_GLSL = `{ float near = 1.0 - smoothstep(6.0, 50.0, dd);
+  if (near > 0.0) {
+    float c0 = texture2D(detailMap, vWXZ2 / 0.43 + 0.21).r, c1 = texture2D(detailMap, vWXZ2 / 1.31 + 0.57).r;
+    float green = diffuseColor.g - max(diffuseColor.r, diffuseColor.b);
+    float grass = smoothstep(0.0, 0.025, green);
+    float tuft = c0 * 0.55 + c1 * 0.45;
+    vec3 tip = diffuseColor.rgb * vec3(1.18, 1.12, 0.8);
+    vec3 grassy = mix(diffuseColor.rgb * 0.68, tip, smoothstep(0.35, 0.7, tuft));
+    vec3 grit = diffuseColor.rgb * (0.82 + 0.36 * c0);
+    diffuseColor.rgb = mix(diffuseColor.rgb, mix(grit, grassy, grass), near * 0.8);
+  } }`;
+
 // Rock where the ground is steep (a road cutting, a crag): the aerial picture, taken from
 // above, smears over a near-vertical face, so from ~38° to ~53° it gives way to rock, grey-brown with
 // the imagery's tint, its grain on the face itself (from the side, not from above) and strata
@@ -3181,6 +3197,7 @@ export class World {
           float d1 = texture2D(detailMap, vWXZ2 / 7.0).r;
           float d2 = texture2D(detailMap, vWXZ2 / 41.0).r;
           diffuseColor.rgb *= mix(1.0, (d1 * 0.6 + d2 * 0.4) * 1.55 + 0.22, fade * 0.85);
+          ${CLOSE_GLSL}
           ${GRADE_GLSL}
           ${FIELD_GLSL}
           ${WATER_GLSL('w *= mix(1.0, texture2D(detailMap, vWXZ2 / 23.0).r * 0.5 + 0.75, fade);', true)}`);
