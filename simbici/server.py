@@ -31,7 +31,7 @@ from . import ghost as ghosts
 from . import group as groups
 from . import keep_awake
 from . import netguard
-from . import farbuildings, mapillary, osm, road_ends, surface, wallphotos
+from . import farbuildings, mapillary, osm, road_ends, skyline, surface, wallphotos
 from . import riders, sample_routes
 from . import training_api
 from . import motivation_api
@@ -523,6 +523,22 @@ class App:
             raise web.HTTPNotFound()
         return web.json_response({**shareable(data), "climbs": find_climbs(data["points"]),
                                   "has_ghost": bool(data.get("ghosts"))})
+
+    async def route_skyline(self, request):
+        """The tall buildings within 25 km of a route (skyline.py): {"towers": [...]}, or
+        {"off": true} with OpenStreetMap's scenery turned off, {"retry": true} when it can't be
+        read now."""
+        rid = request.match_info["id"]
+        try:
+            route = self.routes.get(rid)
+        except KeyError:
+            raise web.HTTPNotFound()
+        if not self.settings.scenery_from_osm:
+            return web.json_response({"off": True})
+        lock = self._scenery_locks.setdefault("skyline:" + rid, asyncio.Lock())
+        async with lock:
+            data = await asyncio.to_thread(skyline.fetch, route, config.cache_dir(), DemSampler(self.tiles))
+        return web.json_response(data if data else {"retry": True})
 
     async def route_scenery(self, request):
         """Buildings, guardrails, bridges and road widths along a route (OpenStreetMap), with
@@ -1941,6 +1957,7 @@ def make_app(sim: bool = False, starter: bool = False) -> web.Application:
     r.add_post("/api/routes/remove-copies", core.remove_route_copies)
     r.add_post("/api/routes/samples", core.api_add_samples)
     r.add_get("/api/routes/{id}/scenery", core.route_scenery)
+    r.add_get("/api/routes/{id}/skyline", core.route_skyline)
     r.add_get("/api/workouts", core.list_workouts)
     r.add_post("/api/workouts", core.upload_workout)
     r.add_post("/api/workouts/import-zwift", core.import_zwift_workouts)
