@@ -380,3 +380,15 @@ def test_side_roads_keep_the_other_carriageway():
     ]
     roads = osm.build(route(), {"elements": els}, None)["roads"]
     assert len(roads) == 1 and roads[0][0] == "painted"
+
+
+def test_a_motorway_is_drawn_from_further_away_than_a_street():
+    # parallel to the route, 300 m east: a motorway is kept, a residential street isn't
+    mw = way([north(0, 300), north(800, 300)], highway="motorway")
+    st = way([north(0, 300), north(800, 300)], highway="residential")
+    roads = osm.build(route(), {"elements": [mw, st]}, None)["roads"]
+    assert [r[0] for r in roads] == ["painted"] and len(roads) == 1
+    # and one way returned twice (by both queries) is drawn once
+    mw2 = dict(mw, id=7)
+    assert len(osm.build(route(), {"elements": [mw2, dict(mw2)]}, None)["roads"]) == 1
+    assert f"](around:{osm.BIG_ROAD_RADIUS}," in osm.query_text([[LAT0, LON0, 0, 0], [LAT0 + 0.01, LON0, 0, 1000]])
