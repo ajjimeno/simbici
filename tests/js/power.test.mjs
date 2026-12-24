@@ -42,3 +42,25 @@ const gap = powerArrays([{ k: 'line', p: [[0, 0], [0, 2000]] }], toLocal, flat);
 assert.equal(gap.supports, 2);
 assert.equal(gap.wires.length, 0);
 console.log('power ok');
+
+// a steel pylon's wires hang from its insulator strings' foot, 1.8 m under the cross-arms, which
+// are braced up to the body; its faces are latticed all the way up
+{
+  const one = powerArrays([{ k: 'line', v: 132, p: [[0, 0], [0, 300]], g: [0, 0] }], toLocal, () => NaN);
+  const H = pylonHeight(132);
+  const atX0 = [];
+  for (let i = 0; i < one.wires.length; i += 3) if (Math.abs(one.wires[i]) < 1e-6) atX0.push(+one.wires[i + 1].toFixed(2));
+  const want = [H * 0.62 - 1.8, H * 0.8 - 1.8, H].map((v) => +v.toFixed(2));
+  assert.deepEqual([...new Set(atX0)].sort((a, b) => a - b), want, `wire ends at the first pylon ${[...new Set(atX0)]}`);
+  // insulators: their glass colour, under the arms
+  let glass = 0;
+  for (let i = 0; i < one.col.length; i += 3) if (Math.abs(one.col[i] - 0.32) < 1e-6 && Math.abs(one.col[i + 1] - 0.4) < 1e-6) glass++;
+  assert.ok(glass >= 4 * 3 * 8, `insulators: ${glass}`);
+  // the lattice: braces meet the legs between the frames too (0.15 H and 0.46 H up), not only at them
+  for (const k of [0.15, 0.46]) {
+    let n = 0;
+    for (let i = 1; i < one.pos.length; i += 3) if (Math.abs(one.pos[i] - H * k) < 0.3) n++;
+    assert.ok(n >= 4 * 2 * 4, `lattice at ${k} H: ${n}`);
+  }
+}
+console.log('power lattice ok');
