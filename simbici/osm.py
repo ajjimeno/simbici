@@ -28,12 +28,14 @@ OVERPASS = [
     "https://overpass.private.coffee/api/interpreter",
 ]
 USER_AGENT = "simbici/0.1 (source-available indoor cycling; route scenery)"
-VERSION = 13                # bump when the cached format changes (3: side roads, 4: shop fronts, 5: roadside, 6: trees, 7: names, 8: roads beside a path, 9: rides, 10: theatres, 11: power lines, 12: crossings 12 m apart, 13: railways)
+VERSION = 14                # bump when the cached format changes (3: side roads, 4: shop fronts, 5: roadside, 6: trees, 7: names, 8: roads beside a path, 9: rides, 10: theatres, 11: power lines, 12: crossings 12 m apart, 13: railways, 14: motorways within 400 m)
 BUILDING_RADIUS = 250       # m either side of the route
 # one marked crossing per this many metres of road: a crossing mapped twice, or seen in several
 # street photos a few metres apart (mapillary.py), is one (a junction's two are 15 m and more apart)
 CROSSING_GAP = 12.0
 SIDE_ROAD_RADIUS = 150      # m: the other roads drawn beside the route
+BIG_ROAD_RADIUS = 400       # m: motorways and trunk roads, seen from further (as far as the railways)
+BIG_ROADS = ("motorway", "trunk")
 MAX_SIDE_ROAD_POINTS = 60000
 MAX_BUILDINGS = 12000
 # Shops, cafés and the like mapped as points (or on the building itself): their building gets a
@@ -369,6 +371,7 @@ def query_text(points: list) -> str:
             f"way[natural=tree_row](around:{TREE_RADIUS},{poly});"
             f"way[highway](around:20,{poly});"
             f"way[highway~\"^({'|'.join(sorted(SIDE_ROAD_KINDS))})$\"](around:{SIDE_ROAD_RADIUS},{poly});"
+            f"way[highway~\"^({'|'.join(BIG_ROADS)})$\"](around:{BIG_ROAD_RADIUS},{poly});"
             f");out tags geom;")
 
 
@@ -1165,7 +1168,8 @@ def mapped_trees(elements: list, ways: list, frame: "Frame", idx: "RouteIndex") 
 
 def side_roads(ways: list, frame: "Frame", idx: "RouteIndex", ridden: Optional[set] = None,
                widths: Optional[list] = None) -> list:
-    """The other roads within SIDE_ROAD_RADIUS of the route, as [look, width, [[lat, lon], ...]]
+    """The other roads within SIDE_ROAD_RADIUS of the route (motorways and trunk roads within
+    BIG_ROAD_RADIUS), as [look, width, [[lat, lon], ...]]
     polylines: what a rider sees at junctions and through towns. Pieces of a way that run along
     the route, within 14 m and 14° of it, are left out when they're the road being ridden (one
     of the `ridden` ways, by id(), or any without them) or would lie on it (`widths`: the road's at
@@ -1176,13 +1180,25 @@ def side_roads(ways: list, frame: "Frame", idx: "RouteIndex", ridden: Optional[s
     out, total = [], 0
     # 50 m cells within SIDE_ROAD_RADIUS of the route (Overpass returns whole ways: a road
     # crossing the route can run on for kilometres)
-    reach = int(math.ceil(SIDE_ROAD_RADIUS / idx.CELL))
-    near = {(cx + a, cy + b) for cx, cy in idx.grid for a in range(-reach, reach + 1) for b in range(-reach, reach + 1)}
+    def cells(radius):
+        reach = int(math.ceil(radius / idx.CELL))
+        return {(cx + a, cy + b) for cx, cy in idx.grid for a in range(-reach, reach + 1) for b in range(-reach, reach + 1)}
+    near_all, near_big = cells(SIDE_ROAD_RADIUS), None   # (motorways and trunks: BIG_ROAD_RADIUS)
+    seen = set()                                        # a way in both queries comes twice
     for w in ways:
         t = w.get("tags", {})
         look = SIDE_ROAD_KINDS.get(t.get("highway", ""))
         if look is None or t.get("area") == "yes" or t.get("service") in _NOT_DRAWN_SERVICE:
             continue
+        if w.get("id") is not None:
+            if w["id"] in seen:
+                continue
+            seen.add(w["id"])
+        if t.get("highway") in BIG_ROADS:
+            near_big = near_big or cells(BIG_ROAD_RADIUS)
+            near = near_big
+        else:
+            near = near_all
         if t.get("bridge", "no") not in ("no", "") or t.get("tunnel", "no") not in ("no", "") \
                 or t.get("covered") == "yes" or (_num(t.get("layer")) or 0) != 0:
             continue
