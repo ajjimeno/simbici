@@ -187,7 +187,7 @@ async function loadSurfaceMask(z, x, y, level) {
   const px = g.getImageData(0, 0, 256, 256).data;
   for (let i = 3; i < px.length; i += 4) px[i] = 0;      // A: the town's (townDensity), none yet
   // the land's use, for the town's ground: R green (never paved), G paved (always)
-  const LAND = ['green', 'forest', 'open', 'crop', 'orchard', 'vineyard'];
+  const LAND = ['green', 'scrub', 'forest', 'open', 'crop', 'orchard', 'vineyard'];
   const fill = (kinds, col) => {
     g.fillStyle = col;
     for (const [kk, rings] of a.f) {
@@ -207,8 +207,10 @@ async function loadSurfaceMask(z, x, y, level) {
     fill(LAND, 'rgb(255,0,0)');
     fill(['paved'], 'rgb(0,255,0)');
     px.landUse = g.getImageData(0, 0, 256, 256).data;
-    // the land's cover, for the trees: R woods, G open ground, B planted (orchards, vineyards)
+    // the land's cover, for the trees: R woods (255) or scrub (110), G open ground, B planted
+    // (orchards, vineyards)
     black();
+    fill(['scrub'], 'rgb(110,0,0)');          // R 110: scrub (shrubs, not trees), under the woods
     fill(['forest'], 'rgb(255,0,0)');
     fill(['open', 'crop', 'rock'], 'rgb(0,255,0)');
     fill(['orchard', 'vineyard'], 'rgb(0,0,255)');
@@ -305,6 +307,22 @@ export function townDensity(rings, b) {
 const TOWN_MIN = 90;
 // The map's cover at a point of the tile: [woods, open ground, planted], 0..255 each.
 const NO_COVER = [0, 0, 0];
+// How far a point of the tile (u, v) is from the sea, in metres, up to ~200 m (Infinity beyond,
+// or with no sea in the mask): the mask's B channel read in eight directions at a few distances.
+// m: metres per mask pixel.
+const SEA_RINGS = [3, 7, 13, 20, 27];
+export function seaDistance(px, u, v, m) {
+  if (!px) return Infinity;
+  const x0 = u * 256, y0 = v * 256;
+  for (const r of SEA_RINGS) {
+    for (let a = 0; a < 8; a++) {
+      const x = Math.round(x0 + Math.cos(a * 0.785) * r), y = Math.round(y0 + Math.sin(a * 0.785) * r);
+      if (x < 0 || y < 0 || x > 255 || y > 255) continue;
+      if (px[(y * 256 + x) * 4 + 2] > 128) return r * m;
+    }
+  }
+  return Infinity;
+}
 function coverAt(c, u, v) {
   if (!c) return NO_COVER;
   const x = Math.min(255, Math.max(0, Math.floor(u * 256))), y = Math.min(255, Math.max(0, Math.floor(v * 256)));
@@ -3102,6 +3120,8 @@ export class World {
         if (rd && rd.dist < rd.half + 7) continue;
         if (this.sideRoads && this.sideRoads.edgeDist(X, Z, 8) < 3) continue;   // nor on the other roads
         const s = [X, 0, Z, lum]; s.road = road;
+        if (cv[0] > 60 && cv[0] < 170) s.scrub = true;      // the map's scrub: shrubs, not trees
+        s.sea = seaDistance(t.sea, u, v, w / 256);
         (inTown && inTown.has(X, Z) ? townSpots : spots).push(s);
       }
     }
@@ -3122,7 +3142,15 @@ export class World {
     this.treeKit();
     // each tree's kind from the region's mix at its altitude; one group of meshes per crown shape
     // (the cone or the lumpy crown), so a tile has at most two whatever the mix
-    const kinds = spots.map(([, Y]) => pickKind(treeMix(this.treeRegion, Y), Math.random()));
+    // by the sea the wind keeps broadleaf trees and gums low: mostly scrub within 100 m, shorter
+    // trees to 200 m (pines and firs stand tall by the shore: the Mediterranean's pinewoods)
+    const kinds = spots.map((s) => {
+      if (s.scrub) return 'shrub';
+      const k = pickKind(treeMix(this.treeRegion, s[1]), Math.random());
+      if (!CONE.has(k) && k !== 'pine' && s.sea < 100 && Math.random() < 0.85 - s.sea / 200) return 'shrub';
+      return k;
+    });
+    for (const s of spots) if (s.sea < 200) s.windK = 0.55 + 0.45 * Math.max(0, s.sea - 60) / 140;
     t.treeData = [];
     const meshes = [];
     for (const cone of [true, false]) {
@@ -3260,6 +3288,8 @@ export class World {
     spots.forEach(([X, Y, Z, lum], i) => {
       d.x[i] = X; d.y[i] = Y; d.z[i] = Z;
       const sh = treeShape(kinds[i]);
+      const wk = spots[i].windK;
+      if (wk && kinds[i] !== 'pine' && !CONE.has(kinds[i])) { sh.hgt *= wk; sh.rx *= 0.5 + wk * 0.5; sh.ry *= wk; }
       q.setFromAxisAngle(up, Math.random() * 6.28);
       m.compose(p.set(X, Y - 0.5, Z), q, s.set(1, sh.hgt * sh.trunk, 1)).toArray(d.trunk, 16 * i);
       if (cone) m.compose(p.set(X, Y + sh.hgt * sh.base, Z), q, s.set(sh.rx, sh.ry, sh.rx));
