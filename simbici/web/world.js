@@ -696,6 +696,43 @@ function makeClouds() {
 // --------------------------------------------------------------------------
 // Route geometry in local metres
 
+// The road's heights from the ridden profile `ride` and the elevation model's `ground` under the
+// same points (null where unknown), d: their distances. The difference (ground - ride) is taken
+// as it is, then smoothed (sigma 30 m); across a bridge or a tunnel ([[d0, d1], ...], padded
+// 40 m: the model dips into the valley under a deck and bumps over a tunnel) and where the
+// ground is unknown it is carried straight from one side to the other.
+export function roadOnGround(ride, ground, d, skip = []) {
+  const n = ride.length, off = new Float64Array(n), known = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const g = ground[i];
+    const out = skip.some((s) => Array.isArray(s) && d[i] >= s[0] - 40 && d[i] <= s[1] + 40);
+    if (Number.isFinite(g) && !out) { off[i] = g - ride[i]; known[i] = 1; }
+  }
+  let prev = -1;
+  for (let i = 0; i <= n; i++) {
+    if (i < n && !known[i]) continue;
+    // fill prev+1 .. i-1 between the known ends (one side only: held)
+    const a = prev >= 0 ? off[prev] : (i < n ? off[i] : 0), b = i < n ? off[i] : a;
+    for (let k = prev + 1; k < i; k++) off[k] = prev < 0 || i >= n ? (prev < 0 ? b : a) : a + (b - a) * (k - prev) / (i - prev);
+    prev = i;
+  }
+  if (!known.some(Boolean)) return Float64Array.from(ride);
+  // a gaussian of 30 m (3 points at 10 m) over the offset
+  const S = 3, R = 3 * S, w = [];
+  for (let k = -R; k <= R; k++) w.push(Math.exp(-(k * k) / (2 * S * S)));
+  const out = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    let s = 0, c = 0;
+    for (let k = -R; k <= R; k++) {
+      const j = i + k;
+      if (j < 0 || j >= n) continue;
+      s += off[j] * w[k + R]; c += w[k + R];
+    }
+    out[i] = ride[i] + s / c;
+  }
+  return out;
+}
+
 class RouteGeo {
   constructor(route, origin) {
     const pts = route.points;
@@ -709,6 +746,7 @@ class RouteGeo {
     }
     // a place passed twice (a loop's end on its start...) drawn at one height (revisits.js)
     this.y = Float64Array.from(levelRevisits(this.x, this.z, this.y, this.d, this.n));
+    this.rideY = Float64Array.from(this.y);   // the ridden profile (toGround moves the road from it)
     this.length = this.d[this.n - 1];
     this.loop = !!route.loop;
     this.origin = origin;
@@ -766,6 +804,18 @@ class RouteGeo {
     this.reset();
   }
   key(x, z) { return Math.floor(x / this.cell) + ',' + Math.floor(z / this.cell); }
+  // The road drawn on the ground: the ridden profile is smoothed over hundreds of metres (its
+  // gradients), which lifts a climb's foot metres over its valley; the scenery's "ground" (the
+  // elevation model under each route point, server.py) moves it onto the terrain. Only the
+  // drawn road (and what stands by it): the ride's distance, gradient and climbs don't change.
+  // Before setEnds (the road past the ends starts from these heights).
+  toGround(ground, bridges, tunnels) {
+    const r = this.route;
+    if (!Array.isArray(ground) || ground.length !== r.n) return false;
+    r.y.set(roadOnGround(this.rideY, ground, r.d, [...(bridges || []), ...(tunnels || [])]));
+    r.y.set(levelRevisits(r.x, r.z, r.y, r.d, r.n));
+    return true;                          // (setEnds, next, builds the drawn road from r)
+  }
   applyScenery(sc) {
     const inRange = (list, d) => (list || []).find(r => d >= r[0] && d <= r[1]);
     for (let i = 0; i < this.n; i++) {
@@ -1637,7 +1687,9 @@ export class World {
     if (!this.geo || !sc) return;
     if (!sc.version) { if (sc.ends) this.setRoadEnds(sc.ends); return; }
     this.scenery = sc;
+    if (Array.isArray(sc.ground)) this.groundRoad = this.geo.toGround(sc.ground, sc.bridges, sc.tunnels);
     this.geo.setEnds(sc.ends);
+    for (const a of [this.startArch, this.finishArch]) if (a && Number.isFinite(a.userData.d)) a.position.y = this.geo.at(a.userData.d).y;
     this.uturns = null;
     this.geo.applyScenery(sc);
     this.sideRoads = Array.isArray(sc.roads) && sc.roads.length ? new SideRoads(sc.roads, this.origin) : null;
@@ -2743,6 +2795,7 @@ export class World {
     const p = g.at(spot.d), r = g.nearest(p.x, p.z, 20);
     const a = makeArch(text, color, Math.max(8, Math.min(24, 2 * ((r ? r.half : 4) + 1.4))));
     a.position.copy(p);
+    a.userData.d = spot.d;                 // (setScenery puts it back on the road's new height)
     a.rotation.y = spot.heading;
     this.scene.add(a);
     return a;
