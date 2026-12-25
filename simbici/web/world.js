@@ -631,6 +631,19 @@ const RIPPLE_GLSL = `{
     w += vec3(0.12, 0.13, 0.14) * gl * (0.5 + 0.5 * (1.0 - cosT));
   }`;
 
+// Snow on the ground above the snow line (snowLine: m above the sea, weather.js; h: this point's,
+// ny: its normal's up): ragged along the line (jit: -0.5..0.5, metres x 80), thinner on steep
+// ground, none on cliffs; the picture's light and dark kept a little.
+const SNOW_GLSL = (h, ny, jit) => `if (snowLine < 1e5) {
+    float above = smoothstep(snowLine - 50.0, snowLine + 50.0, ${h} + 80.0 * (${jit}));
+    float s = above * smoothstep(0.35, 0.65, ${ny});
+    if (s > 0.0) {
+      float lum = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+      vec3 snow = vec3(0.78, 0.81, 0.86) * clamp(0.8 + lum * 1.5, 0.8, 1.1);
+      diffuseColor.rgb = mix(diffuseColor.rgb, snow, s * 0.92);
+    }
+  }`;
+
 // Summer-dry grass: open ground the aerial picture shows green (greener than it is red or blue,
 // and lighter than tree canopy) turns straw-gold, keeping its brightness, by the uniform dry
 // (0..1, trees.js groundDryness). Linear colour: the imagery is decoded from sRGB.
@@ -1463,16 +1476,23 @@ function roadMaterial(map, { side = false, paint = true, color = 0xffffff, pale 
 
 // The verge: gravel and dust by the asphalt, fading into the ground (the imagery) outwards,
 // so the road sits in the landscape instead of on a uniform strip.
-function shoulderMaterial(detail) {
+function shoulderMaterial(detail, snowU = { value: 1e6 }) {
   const m = new THREE.MeshStandardMaterial({ color: 0x8a8070, map: detail, roughness: 1, transparent: true, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   m.onBeforeCompile = (shader) => {
     withRoadVarying(shader);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    shader.uniforms.snowLine = snowU;
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSY;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvSY = (modelMatrix * vec4(transformed, 1.0)).y;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSY;\nuniform float snowLine;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
       {
         float ax = abs(vRoad.x), hw = vRoad.y, outer = vRoad.w;
         float n = rNoise(vec2(vRoad.x * 1.3, vRoad.z / 3.0));
         diffuseColor.rgb *= 0.85 + 0.3 * n;
+        // above the snow line (SNOW_GLSL): the plough's bank, grey with grit, whiter outwards
+        float sn = smoothstep(snowLine - 50.0, snowLine + 50.0, vSY);
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.64, 0.68) * (0.85 + 0.3 * n) * mix(0.85, 1.25, smoothstep(hw, outer, ax)), sn * 0.9);
         diffuseColor.a *= 1.0 - smoothstep(hw + 0.1, outer + 0.15 * (n - 0.5), ax);
       }`);
   };
@@ -1653,6 +1673,7 @@ export class World {
     this.scene.add(sunL, sunL.target, this.hemi);
     this.detail = detailTexture();
     this.dryU = { value: 0 };   // summer-dry grass on the ground (DRY_GLSL), set per route
+    this.snowU = { value: 1e6 };   // the snow line, m above the sea (SNOW_GLSL; 1e6: no snow)
     this.waterT = { value: 0 };   // seconds, for the water's moving ripples (wrapped: precision)
 
     // rider detail per preset (rider.js); our own rider may use ~/.simbici/models/rider.glb
@@ -2390,6 +2411,7 @@ export class World {
     this.hemi.color.lerp(new THREE.Color(0xd4d8dc), w.grey);
     this.scene.fog.color.lerp(grey, w.grey);
     this.scene.fog.density = w.fog;
+    this.snowU.value = w.snowLine === Infinity ? 1e6 : w.snowLine === -Infinity ? -1e4 : w.snowLine;
     const su = this.sky.material.uniforms;
     su.turbidity.value = w.turbidity; su.mieCoefficient.value = 0.003 + 0.02 * w.overcast;
     if (this.clouds) {
@@ -2465,7 +2487,7 @@ export class World {
     this.geo = new RouteGeo(route, this.origin);
     this.lastDir = null;
     this.road = new THREE.Mesh(roadGeometry(this.geo), roadMaterial(roadTexture()));
-    this.shoulder = new THREE.Mesh(shoulderGeometry(this.geo), shoulderMaterial(this.detail));
+    this.shoulder = new THREE.Mesh(shoulderGeometry(this.geo), shoulderMaterial(this.detail, this.snowU));
     this.road.receiveShadow = this.shoulder.receiveShadow = true;
     this.scene.add(this.shoulder, this.road);
     this.furniture = this.makeFurniture();
@@ -3294,7 +3316,7 @@ export class World {
         .replace('#include <project_vertex>', `#include <project_vertex>
           vW2 = (modelMatrix * vec4(transformed, 1.0)).xyz;
           vWN2 = normalize(mat3(modelMatrix) * objectNormal);`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2;\nvarying vec3 vWN2;\nuniform sampler2D detailMap;\nuniform float dry;\nuniform sampler2D seaMap;\nuniform sampler2D fieldMap;\nuniform float waterT;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2;\nvarying vec3 vWN2;\nuniform sampler2D detailMap;\nuniform float dry;\nuniform sampler2D seaMap;\nuniform sampler2D fieldMap;\nuniform float waterT;\nuniform float snowLine;')
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec2 vWXZ2 = vW2.xz;
           ${SHADE_GLSL}
@@ -3308,6 +3330,7 @@ export class World {
           ${CLOSE_GLSL}
           ${GRADE_GLSL}
           ${FIELD_GLSL}
+          ${SNOW_GLSL('vW2.y', 'vWN2.y', 'texture2D(detailMap, vWXZ2 / 113.0).r - 0.47')}
           ${WATER_GLSL(RIPPLE_GLSL, true)}`);
     };
     m.customProgramCacheKey = () => 'near-terrain';
@@ -3317,19 +3340,21 @@ export class World {
   // Distant terrain (far and horizon rings). Discards itself where the next finer ring is
   // loaded, and drops away with the Earth's curvature around the camera.
   farMaterial(map, hole = this.holeU, sea = surfaceTexture(null)) {
-    const m = new THREE.MeshLambertMaterial({ map }), dry = this.dryU;
+    const m = new THREE.MeshLambertMaterial({ map }), dry = this.dryU, snowU = this.snowU;
     m.onBeforeCompile = (sh) => {
       sh.uniforms.hole = hole;
       sh.uniforms.dry = dry;
+      sh.uniforms.snowLine = snowU;
       sh.uniforms.seaMap = { value: sea };
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vWXZ;')
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vWXZ;\nvarying float vH;\nvarying float vNY;')
         .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vH = (modelMatrix * vec4(transformed, 1.0)).y; vNY = normalize(mat3(modelMatrix) * objectNormal).y;
           { vec2 dc = (modelMatrix * vec4(transformed, 1.0)).xz - cameraPosition.xz;
             transformed.y -= dot(dc, dc) / ${TWO_R.toFixed(1)}; }`)
         .replace('#include <project_vertex>', '#include <project_vertex>\nvWXZ = (modelMatrix * vec4(transformed, 1.0)).xz;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vWXZ;\nuniform vec4 hole;\nuniform float dry;\nuniform sampler2D seaMap;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vWXZ;\nvarying float vH;\nvarying float vNY;\nuniform vec4 hole;\nuniform float dry;\nuniform sampler2D seaMap;\nuniform float snowLine;')
         .replace('void main() {', 'void main() {\nif (vWXZ.x > hole.x && vWXZ.x < hole.z && vWXZ.y > hole.y && vWXZ.y < hole.w) discard;')
-        .replace('#include <map_fragment>', `#include <map_fragment>\n${DRY_GLSL}\n${GRADE_GLSL}\n${WATER_GLSL('')}`);
+        .replace('#include <map_fragment>', `#include <map_fragment>\n${DRY_GLSL}\n${GRADE_GLSL}\n${SNOW_GLSL('vH', 'vNY', '0.5 * sin(vWXZ.x / 173.0) * sin(vWXZ.y / 131.0)')}\n${WATER_GLSL('')}`);
     };
     m.customProgramCacheKey = () => 'far-terrain';
     return m;

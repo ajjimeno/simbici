@@ -13,7 +13,7 @@ def _opener(payload, seen):
 
 def test_parse_reads_cloud_visibility_and_rain():
     w = weather.parse({"current": {"cloud_cover": 85, "visibility": 4200.0, "precipitation": 0.6, "weather_code": 61}})
-    assert w == {"cloud": 0.85, "visibility": 4200.0, "rain": 0.6, "code": 61}
+    assert w == {"cloud": 0.85, "visibility": 4200.0, "rain": 0.6, "code": 61, "snow": []}
     assert weather.parse({"current": {}}) is None
     assert weather.parse({}) is None
 
@@ -48,7 +48,7 @@ def test_the_route_gets_its_weather_and_none_when_turned_off(tmp_path, monkeypat
     monkeypatch.setenv("SIMBICI_HOME", str(tmp_path / "home"))
     monkeypatch.setattr(config, "cache_dir", lambda: tmp_path / "cache")
     asked = []
-    monkeypatch.setattr(weather, "fetch", lambda lat, lon: asked.append((lat, lon)) or {"cloud": 0.9, "visibility": 3000.0, "rain": 1.2, "code": 63})
+    monkeypatch.setattr(weather, "fetch", lambda lat, lon, ele=None, top=None: asked.append((lat, lon, ele, top)) or {"cloud": 0.9, "visibility": 3000.0, "rain": 1.2, "code": 63})
 
     async def go():
         app = server.make_app(sim=True)
@@ -61,7 +61,7 @@ def test_the_route_gets_its_weather_and_none_when_turned_off(tmp_path, monkeypat
         await c.start_server()
         try:
             assert (await (await c.get(f"/api/routes/{rid}/weather")).json())["cloud"] == 0.9
-            assert asked == [(39.98, -0.03)]
+            assert asked == [(39.98, -0.03, 10, None)]
             assert (await c.get("/api/routes/nope/weather")).status == 404
             core.settings.weather_from_place = False
             assert await (await c.get(f"/api/routes/{rid}/weather")).json() == {"off": True}
@@ -83,3 +83,19 @@ def test_the_weather_look_js_under_node():
                        timeout=120, encoding="utf-8")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "weather look ok" in r.stdout
+
+
+def test_the_snow_at_the_start_and_at_the_top_of_the_climb_in_one_request():
+    weather._cache.clear()
+    seen = []
+    answer = [{"elevation": 640.0, "current": {"cloud_cover": 40, "visibility": 24000, "precipitation": 0,
+                                               "weather_code": 2, "snow_depth": 0.0}},
+              {"elevation": 2150.0, "current": {"cloud_cover": 90, "visibility": 3000, "precipitation": 0.4,
+                                                "weather_code": 71, "snow_depth": 0.35}}]
+    w = weather.fetch(46.512, 8.03, 640.4, (46.53, 8.11, 2150.2), opener=_opener(answer, seen))
+    assert "latitude=46.5,46.5" in seen[0] and "longitude=8.0,8.1" in seen[0] and "elevation=640,2150" in seen[0]
+    assert w["cloud"] == 0.4 and w["visibility"] == 24000      # the weather: the start's
+    assert w["snow"] == [[640.0, 0.0], [2150.0, 0.35]]
+    # no height known: Open-Meteo's own terrain height ("nan")
+    weather.fetch(10, 10, opener=_opener({"current": {"cloud_cover": 0}}, seen))
+    assert "elevation=nan" in seen[-1]

@@ -8,6 +8,20 @@ const HAZE_MIN = 1 / 26000;         // the clearest air: distant ridges still fa
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const smooth = (x, a, b) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
+// The snow line (m above the sea) from the snow on the ground at the start and at the top of the
+// climb (w.snow: [[elevation, depth m], ...]): none where nowhere has snow (Infinity), all the
+// way down where the lowest has it, else halfway between the highest without and the lowest with.
+export const SNOW_MIN = 0.03;      // m of snow that whitens the ground
+export function snowLine(w) {
+  const s = (w && Array.isArray(w.snow) ? w.snow : []).filter((p) => Number.isFinite(p[0]) && Number.isFinite(p[1]))
+    .sort((a, b) => a[0] - b[0]);
+  const withSnow = s.filter((p) => p[1] >= SNOW_MIN);
+  if (!withSnow.length) return Infinity;
+  const lo = withSnow[0][0], below = s.filter((p) => p[1] < SNOW_MIN && p[0] < lo);
+  if (!below.length) return -Infinity;
+  return (below[below.length - 1][0] + lo) / 2;
+}
+
 export function weatherLook(w) {
   const cloud = w && Number.isFinite(w.cloud) ? clamp(w.cloud, 0, 1) : FAIR.cloud;
   const rain = w && w.rain > 0 ? w.rain : 0;
@@ -27,5 +41,6 @@ export function weatherLook(w) {
     grey: 0.85 * overcast,                   // how far colours (sky light, haze) go to grey
     fog,
     turbidity: 1.8 + 8 * overcast,           // the sky shader: a white-grey, sunless sky
+    snowLine: snowLine(w),
   };
 }
