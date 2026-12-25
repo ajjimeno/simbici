@@ -620,6 +620,17 @@ const WATER_GLSL = (ripple, town = false) => `{ vec4 sf = texture2D(seaMap, vMap
     diffuseColor.rgb = mix(diffuseColor.rgb, w, smoothstep(0.15, 0.5, sea));
   } }`;
 
+// The water near the rider moves: two ripple layers drifting across each other with the wind
+// (waterT: seconds), and where their crests meet, glints of the sky's light, fewer far off.
+const RIPPLE_GLSL = `{
+    float r1 = texture2D(detailMap, (vWXZ2 + vec2(0.55, 0.22) * waterT) / 23.0).r;
+    float r2 = texture2D(detailMap, (vWXZ2 + vec2(-0.3, 0.45) * waterT) / 8.0).r;
+    // (the detail texture is 0.47 on average, rarely 0.1 either side of it)
+    w *= mix(1.0, 1.0 + 1.8 * (r1 * 0.6 + r2 * 0.4 - 0.47), fade);
+    float gl = smoothstep(0.64, 0.72, r1 * 0.5 + r2 * 0.5) * (1.0 - smoothstep(40.0, 450.0, dd));
+    w += vec3(0.12, 0.13, 0.14) * gl * (0.5 + 0.5 * (1.0 - cosT));
+  }`;
+
 // Summer-dry grass: open ground the aerial picture shows green (greener than it is red or blue,
 // and lighter than tree canopy) turns straw-gold, keeping its brightness, by the uniform dry
 // (0..1, trees.js groundDryness). Linear colour: the imagery is decoded from sRGB.
@@ -1642,6 +1653,7 @@ export class World {
     this.scene.add(sunL, sunL.target, this.hemi);
     this.detail = detailTexture();
     this.dryU = { value: 0 };   // summer-dry grass on the ground (DRY_GLSL), set per route
+    this.waterT = { value: 0 };   // seconds, for the water's moving ripples (wrapped: precision)
 
     // rider detail per preset (rider.js); our own rider may use ~/.simbici/models/rider.glb
     this.riderDetail = this.q.rider || 'high';
@@ -3270,18 +3282,19 @@ export class World {
 
   nearMaterial(map, sea, fields = fieldTexture(null)) {
     const m = new THREE.MeshLambertMaterial({ map, color: new THREE.Color(1.12, 1.12, 1.1) });
-    const detail = this.detail, dry = this.dryU, seaU = { value: sea };
+    const detail = this.detail, dry = this.dryU, seaU = { value: sea }, waterT = this.waterT;
     m.userData.seaU = seaU;     // the mask is swapped when the town's buildings come (retown)
     m.onBeforeCompile = (sh) => {
       sh.uniforms.detailMap = { value: detail };
       sh.uniforms.dry = dry;
       sh.uniforms.seaMap = seaU;
       sh.uniforms.fieldMap = { value: fields };
+      sh.uniforms.waterT = waterT;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2;\nvarying vec3 vWN2;')
         .replace('#include <project_vertex>', `#include <project_vertex>
           vW2 = (modelMatrix * vec4(transformed, 1.0)).xyz;
           vWN2 = normalize(mat3(modelMatrix) * objectNormal);`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2;\nvarying vec3 vWN2;\nuniform sampler2D detailMap;\nuniform float dry;\nuniform sampler2D seaMap;\nuniform sampler2D fieldMap;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2;\nvarying vec3 vWN2;\nuniform sampler2D detailMap;\nuniform float dry;\nuniform sampler2D seaMap;\nuniform sampler2D fieldMap;\nuniform float waterT;')
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec2 vWXZ2 = vW2.xz;
           ${SHADE_GLSL}
@@ -3295,7 +3308,7 @@ export class World {
           ${CLOSE_GLSL}
           ${GRADE_GLSL}
           ${FIELD_GLSL}
-          ${WATER_GLSL('w *= mix(1.0, texture2D(detailMap, vWXZ2 / 23.0).r * 0.5 + 0.75, fade);', true)}`);
+          ${WATER_GLSL(RIPPLE_GLSL, true)}`);
     };
     m.customProgramCacheKey = () => 'near-terrain';
     return m;
@@ -3883,6 +3896,7 @@ export class World {
 
   frame() {
     const dt = Math.min(0.1, this.clock.getDelta());
+    this.waterT.value = (this.waterT.value + dt) % 3600;
     if (this.override) { this.override.frame(dt); return; }
     if (this.geo) {
       // last frame's view, for the other riders' level of detail (the camera moves little in a frame)
