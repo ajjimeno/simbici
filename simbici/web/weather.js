@@ -30,6 +30,15 @@ export function treeSnow(w) {
   return smooth(fresh, 1, 5);
 }
 
+// How wet the roads are (0 dry .. 1 running with water): the rain falling now (mm/h), or a WMO
+// code of drizzle, rain or showers (51-67, 80-82) when the hour's amount is still 0.
+const RAIN_CODES = (c) => (c >= 51 && c <= 67) || (c >= 80 && c <= 82);
+export function wetness(w) {
+  if (!w) return 0;
+  const r = w.rain > 0 ? 0.45 + 0.55 * smooth(w.rain, 0, 1.5) : 0;
+  return Math.max(r, Number.isFinite(w.code) && RAIN_CODES(w.code) ? 0.5 : 0);
+}
+
 export function weatherLook(w) {
   const cloud = w && Number.isFinite(w.cloud) ? clamp(w.cloud, 0, 1) : FAIR.cloud;
   const rain = w && w.rain > 0 ? w.rain : 0;
@@ -49,6 +58,7 @@ export function weatherLook(w) {
     grey: 0.85 * overcast,                   // how far colours (sky light, haze) go to grey
     fog,
     turbidity: 1.8 + 8 * overcast,           // the sky shader: a white-grey, sunless sky
+    wet: wetness(w),
     snowLine: snowLine(w),
     treeSnow: treeSnow(w),
   };
