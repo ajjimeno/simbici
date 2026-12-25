@@ -1397,6 +1397,28 @@ function roadMaterial(map, { side = false, paint = true, color = 0xffffff, pale 
         float tone = rNoise(vec2(vRoad.x * 0.4, along / 23.0)) * 0.6 + rNoise(vec2(vRoad.x * 0.1, along / 71.0)) * 0.4;
         diffuseColor.rgb *= 0.9 + 0.2 * tone;
         ${pale ? `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${pale.join(', ')}) * (0.85 + 0.3 * tone), 0.85);   // paving, not asphalt` : ''}
+        ${pale ? '' : `
+        // repairs: now and then a few metres of one lane relaid, a darker or a paler tone, its
+        // seams a little darker still
+        {
+          float cell = floor(along / 40.0), h = rHash(vec2(cell, 17.0)), at = mod(along, 40.0);
+          float p0 = fract(h * 7.3) * 30.0, p1 = p0 + 2.0 + fract(h * 13.1) * 9.0;
+          float sd = fract(h * 29.0) < 0.5 ? -1.0 : 1.0, x = vRoad.x * sd;
+          float inA = smoothstep(p0 - fz, p0 + fz, at) * (1.0 - smoothstep(p1 - fz, p1 + fz, at));
+          float inX = smoothstep(-0.1 - fx, -0.1 + fx, x) * (1.0 - smoothstep(hw * 0.92 - fx, hw * 0.92 + fx, x));
+          float rp = inA * inX * step(h, 0.35);
+          float seam = rp * (1.0 - smoothstep(0.0, 0.06 + fz, min(min(at - p0, p1 - at), min(x + 0.1, hw * 0.92 - x))));
+          diffuseColor.rgb *= mix(1.0, fract(h * 53.0) < 0.6 ? 0.78 : 1.12, rp) * (1.0 - 0.25 * seam);
+        }
+        // the edge crumbles and the verge's dirt comes over it, ragged along the road: wider on a
+        // lane with no paint (up to 45 cm), short of the edge line where there is one
+        {
+          float rag = rNoise(vec2(along * 0.8, 3.1)) * 0.6 + rNoise(vec2(along * 4.5, 7.7)) * 0.4;
+          float cw = mix(0.04, mix(0.45, 0.19, clamp(vRoad.w, 0.0, 1.0)), rag * rag);
+          float grit = rNoise(vec2(vRoad.x * 11.0, along * 9.0));
+          float crumb = smoothstep(hw - cw - 0.05, hw - cw + 0.03, ax + 0.06 * (grit - 0.5));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.26, 0.2) * (0.7 + 0.6 * grit), crumb * 0.9);
+        }`}
         float lane = hw * 0.5, track = 1.0 - smoothstep(0.15, 0.55, abs(ax - lane));
         diffuseColor.rgb *= 1.0 - 0.07 * track;                        // polished wheel tracks
         diffuseColor.rgb *= 1.0 + 0.16 * smoothstep(hw - 0.55, hw, ax);  // dusty, untrodden edges
@@ -1410,7 +1432,7 @@ function roadMaterial(map, { side = false, paint = true, color = 0xffffff, pale 
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.80, 0.76), paint * ${paint ? '0.9' : '0.0'});
       }`);
   };
-  m.customProgramCacheKey = () => 'road-' + (paint ? 1 : 0) + (side ? 's' : '') + (pale ? 'p' : '');   // the same onBeforeCompile source, another shader
+  m.customProgramCacheKey = () => 'road2-' + (paint ? 1 : 0) + (side ? 's' : '') + (pale ? 'p' : '');   // the same onBeforeCompile source, another shader
   return m;
 }
 
