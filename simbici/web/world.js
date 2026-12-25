@@ -3316,7 +3316,7 @@ export class World {
         .replace('#include <project_vertex>', `#include <project_vertex>
           vW2 = (modelMatrix * vec4(transformed, 1.0)).xyz;
           vWN2 = normalize(mat3(modelMatrix) * objectNormal);`);
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2;\nvarying vec3 vWN2;\nuniform sampler2D detailMap;\nuniform float dry;\nuniform sampler2D seaMap;\nuniform sampler2D fieldMap;\nuniform float waterT;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2;\nvarying vec3 vWN2;\nuniform sampler2D detailMap;\nuniform float dry;\nuniform sampler2D seaMap;\nuniform sampler2D fieldMap;\nuniform float waterT;\nuniform float snowLine;')
         .replace('#include <map_fragment>', `#include <map_fragment>
           vec2 vWXZ2 = vW2.xz;
           ${SHADE_GLSL}
