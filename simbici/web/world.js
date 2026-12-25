@@ -10,6 +10,7 @@ import { kitLook } from './look.js';
 import { lodBands, budgetBands, pickDetail, pickShadow, animStep, roadGap } from './lod.js';
 import { CELL as SIGN_CELL, drawSign, drawPaint } from './climb-signs.js';
 import { SideRoads, SIDE_LOOKS, sideRoadArrays } from './side-roads.js';
+import { embankmentArrays } from './embankment.js';
 import { rideArrays } from './rides.js';
 import { powerArrays } from './power.js';
 import { railwayArrays } from './railways.js';
@@ -2951,6 +2952,20 @@ export class World {
       g.computeVertexNormals();
       const m = new THREE.Mesh(g, this.sideMats[look]);
       m.receiveShadow = true;
+      this.scene.add(m); t.roads.push(m);
+    }
+    // a bank from the ridden road's shoulder down to the ground where it falls away, in the
+    // tile's own material (its picture; steep: rock)
+    const e = embankmentArrays(this.geo, (x, z) => this.groundAt(x, z, t), t.bounds);
+    if (e) {
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(e.pos, 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(e.uv, 2));
+      g.setIndex(e.idx);
+      g.computeVertexNormals();
+      const m = new THREE.Mesh(g, t.mesh.material);
+      m.receiveShadow = true;
+      m.userData.bank = true;
       this.scene.add(m); t.roads.push(m);
     }
   }

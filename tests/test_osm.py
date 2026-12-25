@@ -197,6 +197,20 @@ def test_side_road_geometry_js_under_node():
     assert "side roads ok" in r.stdout
 
 
+def test_embankment_geometry_js_under_node():
+    import shutil
+    import subprocess
+    from pathlib import Path
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("node is not installed")
+    root = Path(__file__).resolve().parent.parent
+    r = subprocess.run([node, str(root / "tests/js/embankment.test.mjs")], capture_output=True, text=True,
+                       timeout=120, encoding="utf-8")
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert "level, cliff, bridge, tile ok" in r.stdout
+
+
 def test_side_roads_keep_a_branch_at_30_degrees_and_stop_past_the_corridor():
     import math
     s30 = math.tan(math.radians(30))
