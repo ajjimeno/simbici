@@ -956,7 +956,9 @@ class Origin {
 // tile has no vertex near the road at all. Walk the road (centre and both edges, a few samples
 // per triangle) and wherever the surface is above it, lower that triangle's high corners just
 // enough. Only the triangles the road actually crosses change.
-function clearRoad(pos, b, segs, road, coarse) {
+// final: after fillRoad, only the road itself (centre and edges) is cleared, to just under its
+// surface, so the embankments the fill built under the shoulders stay.
+function clearRoad(pos, b, segs, road, coarse, final = false) {
   const n = segs + 1, w = b.x1 - b.x0, h = b.z1 - b.z0;
   const step = Math.min(w, h) / segs / 3, pad = 8;
   const lower = (x, z, y) => {
@@ -990,12 +992,12 @@ function clearRoad(pos, b, segs, road, coarse) {
     const nx = -dz / L, nz = dx / L;
     // under a bridge deck keep the clearance the near carving gives; coarse rings also stay
     // clear of the widest road OpenStreetMap may give it later, so they never need rebuilding
-    const drop = road.bridge[i] && road.bridge[i + 1] ? 2.5 : coarse ? 1 : 0.4;
+    const drop = road.bridge[i] && road.bridge[i + 1] ? 2.5 : coarse ? 1 : final ? 0.02 : 0.4;
     for (let s = 0, k = Math.ceil(L / step); s <= k; s++) {
       const f = s / k, x = ax + dx * f, z = az + dz * f;
       const y = road.y[i] + (road.y[i + 1] - road.y[i]) * f - drop;
       const half = road.half[i] + (road.half[i + 1] - road.half[i]) * f;
-      const e = (coarse ? Math.max(half, 4.6) : half) + 1.2;   // the shoulder reaches half + 0.9
+      const e = final ? half : (coarse ? Math.max(half, 4.6) : half) + 1.2;   // the shoulder reaches half + 0.9
       lower(x, z, y); lower(x + nx * e, z + nz * e, y); lower(x - nx * e, z - nz * e, y);
     }
   }
@@ -1124,7 +1126,13 @@ function terrainGeometry(b, dem, segs, road, skirt, carve = true, surf = null, c
     uv[k * 2] = u; uv[k * 2 + 1] = 1 - v;
   }
   if (road) clearRoad(pos, b, segs, road, !carve);
-  if (road && carve) fillRoad(pos, b, segs, road);
+  if (road && carve) {
+    fillRoad(pos, b, segs, road);
+    // a raised triangle (~19 m across) can reach from the shoulder's or a pavement's outer edge
+    // over the road itself: the road wins (it was under the ground by up to 14 m, 32 km of it
+    // over the sample routes), the fill elsewhere stays
+    clearRoad(pos, b, segs, road, false, true);
+  }
   const idx = [];
   for (let j = 0; j < segs; j++) for (let i = 0; i < segs; i++) {
     const a = j * n + i, b2 = a + 1, c = a + n, d = c + 1;
