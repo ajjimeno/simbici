@@ -11,6 +11,7 @@ import { lodBands, budgetBands, pickDetail, pickShadow, animStep, roadGap } from
 import { CELL as SIGN_CELL, drawSign, drawPaint } from './climb-signs.js';
 import { SideRoads, SIDE_LOOKS, sideRoadArrays } from './side-roads.js';
 import { embankmentArrays } from './embankment.js';
+import { weatherLook } from './weather.js';
 import { rideArrays } from './rides.js';
 import { powerArrays } from './power.js';
 import { railwayArrays } from './railways.js';
@@ -689,16 +690,24 @@ function makeClouds() {
     const sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty);
     return (at(x0, y0) * (1 - sx) + at(x0 + 1, y0) * sx) * (1 - sy) + (at(x0, y0 + 1) * (1 - sx) + at(x0 + 1, y0 + 1) * sx) * sy;
   };
+  const vals = new Float32Array(N * N);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     let v = 0, a = 0.5;
     for (const o of octaves) { v += sample(o, x / N, y / N) * a; a *= 0.5; }
-    v /= 0.9375;
-    const d = Math.max(0, Math.min(1, (v - 0.57) / 0.2));       // coverage: scattered fair-weather clouds
-    const k = (y * N + x) * 4, shade = 215 + 40 * Math.min(1, Math.max(0, v - 0.57) / 0.25);
-    img.data[k] = img.data[k + 1] = shade; img.data[k + 2] = Math.min(255, shade + 8);
-    img.data[k + 3] = Math.round(255 * d * d * (3 - 2 * d));
+    vals[y * N + x] = v / 0.9375;
   }
-  g.putImageData(img, 0, 0);
+  // cut: the noise over which there is cloud (0.57: scattered fair-weather clouds; weather.js);
+  // shade: the deck's grey (1 sunlit white, less under a closed sky)
+  const paint = (cut, grey) => {
+    for (let i = 0; i < vals.length; i++) {
+      const v = vals[i], d = Math.max(0, Math.min(1, (v - cut) / 0.2));
+      const k = i * 4, shade = (215 + 40 * Math.min(1, Math.max(0, v - cut) / 0.25)) * grey;
+      img.data[k] = img.data[k + 1] = shade; img.data[k + 2] = Math.min(255, shade + 8);
+      img.data[k + 3] = Math.round(255 * d * d * (3 - 2 * d));
+    }
+    g.putImageData(img, 0, 0);
+  };
+  paint(0.57, 1);
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -715,7 +724,12 @@ function makeClouds() {
   mesh.material.color.setScalar(1.7);   // sunlit white after tone mapping
   mesh.renderOrder = -1;
   const wind = new THREE.Vector2(3.5, 1.5);   // m/s
-  let t = 0;
+  let t = 0, painted = '0.570,1.000';
+  mesh.userData.cover = (cut, grey) => {
+    const key = cut.toFixed(3) + ',' + grey.toFixed(3);
+    if (key === painted) return;
+    painted = key; paint(cut, grey); tex.needsUpdate = true;
+  };
   mesh.userData.update = (camera, dt, baseEle) => {
     t += dt;
     mesh.position.set(camera.position.x, Math.max(baseEle, camera.position.y) + 2600, camera.position.z);
@@ -2355,6 +2369,21 @@ export class World {
     this.hemi.color.set(0xb8d2f5).lerp(new THREE.Color(0xcfe3ff), t);
     this.hemi.intensity = 1.05 + 0.15 * t;
     this.scene.fog.color.set(0xc9cbcf).lerp(new THREE.Color(0xbccde0), t);
+    // the weather there now (setWeather): a weaker sun under cloud, more light from a greyer
+    // sky, the haze as far as one sees
+    const w = weatherLook(this.weather);
+    const grey = new THREE.Color(0xb9bdc2);
+    this.sunLight.intensity *= w.sun;
+    this.hemi.intensity *= w.sky;
+    this.hemi.color.lerp(new THREE.Color(0xd4d8dc), w.grey);
+    this.scene.fog.color.lerp(grey, w.grey);
+    this.scene.fog.density = w.fog;
+    const su = this.sky.material.uniforms;
+    su.turbidity.value = w.turbidity; su.mieCoefficient.value = 0.003 + 0.02 * w.overcast;
+    if (this.clouds) {
+      this.clouds.userData.cover(w.cut, w.cloudShade);
+      this.clouds.material.opacity = 0.92 + 0.08 * w.overcast;
+    }
     // what the windows reflect (buildingMaterial): the haze at the horizon, bluer overhead
     const u = this.buildingU;
     u.bSkyHorizon.value.copy(this.scene.fog.color);
@@ -2397,8 +2426,15 @@ export class World {
     this.lastDir = null; this.ghostDir = null;
   }
 
+  // The weather at the route's place now (weather.py), or null: the fair-weather sky.
+  setWeather(w) {
+    this.weather = w && Number.isFinite(w.cloud) ? w : null;
+    this.sunLighting();
+  }
+
   setRoute(route) {
     this.clear();
+    this.weather = null;
     this.setGroup([]);
     this.setRace(null);
     this.routeId = route.id;

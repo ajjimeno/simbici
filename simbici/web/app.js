@@ -270,6 +270,7 @@ async function selectRoute(id) {
   world.setPreview(true);
   // buildings, guardrails, bridges, road widths: cached after the first download (which can take a while)
   loadScenery(id, 10);      // (the walls' colours: up to 5 minutes the first time)
+  loadWeather(id, sceneryAsk);
 }
 
 // tries: how many more times to ask while the walls' colours from street photos are still
@@ -293,6 +294,17 @@ function loadScenery(id, tries, ask = ++sceneryAsk) {
       showAttribution();
       if (sc.walls_pending && tries > 0) setTimeout(() => { if (world.routeId === id && ask === sceneryAsk) loadScenery(id, tries - 1, ask); }, 30000);
     }
+  }).catch(() => {});
+}
+
+// The weather there now (weather.py): the sky, the light and the haze; asked again every 30 minutes
+// while the same route is on.
+function loadWeather(id, ask) {
+  fetch(`/api/routes/${id}/weather`).then(x => x.ok ? x.json() : null).then(w => {
+    if (world.routeId !== id || ask !== sceneryAsk) return;
+    world.setWeather(w && Number.isFinite(w.cloud) ? w : null);
+    if (w && Number.isFinite(w.cloud) && !attribution.weather) { attribution.weather = true; showAttribution(); }
+    if (!(w && w.off)) setTimeout(() => { if (world.routeId === id && ask === sceneryAsk) loadWeather(id, ask); }, 1800000);
   }).catch(() => {});
 }
 
@@ -328,11 +340,12 @@ function showStreet(s) {
 
 // The credits under the 3D view: the map tiles' (from /api/tiles), then OpenStreetMap's and
 // Overture's and Mapillary's once a route's scenery is drawn; whichever comes first, none is written over.
-const attribution = { tiles: '', osm: false, overture: false, mapillary: false };
+const attribution = { tiles: '', osm: false, overture: false, mapillary: false, weather: false };
 function showAttribution() {
   $('#attrib').textContent = [attribution.tiles, attribution.osm && t('routes.osm_attribution'),
     attribution.overture && t('routes.overture_attribution'),
-    attribution.mapillary && t('routes.mapillary_attribution')].filter(Boolean).join(' · ');
+    attribution.mapillary && t('routes.mapillary_attribution'),
+    attribution.weather && t('routes.weather_attribution')].filter(Boolean).join(' · ');
 }
 
 // Climb signs in the 3D world (climb-signs.js): every km to the top and the summit of each
@@ -793,6 +806,7 @@ const FIELDS = [
   ['scenery_from_osm', 'check'],
   ['building_heights_overture', 'check'],
   ['water_from_overture', 'check'],
+  ['weather_from_place', 'check'],
   ['furniture_from_mapillary', 'check'],
   ['walls_from_mapillary', 'check'],
   ['accounts_url', 'url'],

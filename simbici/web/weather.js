@@ -1,0 +1,31 @@
+// How the weather at the place (weather.py: Open-Meteo, now) looks: the cloud deck's cover, the
+// sun's and the sky's light, the haze. No three.js: tests/js/weather.test.mjs.
+// w: {cloud: 0..1, visibility: m | null, rain: mm/h, code} or null (the fair-weather sky).
+
+export const FAIR = { cloud: 0.35, visibility: null, rain: 0 };
+const HAZE_MIN = 1 / 26000;         // the clearest air: distant ridges still fade (aerial perspective)
+
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const smooth = (x, a, b) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+
+export function weatherLook(w) {
+  const cloud = w && Number.isFinite(w.cloud) ? clamp(w.cloud, 0, 1) : FAIR.cloud;
+  const rain = w && w.rain > 0 ? w.rain : 0;
+  // overcast: 0 under broken cloud, 1 under a closed grey sky (or rain)
+  const overcast = Math.max(smooth(cloud, 0.55, 0.95), rain > 0 ? 0.8 + 0.2 * smooth(rain, 0, 2) : 0);
+  // the cloud texture's cut: its noise is about 0.5 ± 0.15, so 0.71 leaves almost none and
+  // 0.31 covers the sky; 0.57 at the fair-weather 35%
+  const cut = 0.71 - 0.4 * cloud - 0.18 * smooth(cloud, 0.7, 1);
+  // haze: FogExp2 fades to 2% where density x distance is 2, i.e. at the visibility
+  const vis = w && w.visibility > 0 ? w.visibility : null;
+  const fog = Math.max(HAZE_MIN, vis ? 2 / vis : 0, overcast * 1 / 14000);
+  return {
+    cloud, overcast, cut,
+    cloudShade: 1 - 0.45 * overcast,         // the deck's grey under a closed sky
+    sun: 1 - 0.7 * overcast,                 // direct light (and with it the shadows)
+    sky: 1 + 0.45 * overcast,                // light from the whole sky
+    grey: 0.85 * overcast,                   // how far colours (sky light, haze) go to grey
+    fog,
+    turbidity: 1.8 + 8 * overcast,           // the sky shader: a white-grey, sunless sky
+  };
+}
