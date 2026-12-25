@@ -24,4 +24,11 @@ assert.ok(weatherLook({ cloud: 0.5, visibility: null, rain: 1 }).overcast >= 0.8
 
 // fog: the visibility sets the haze
 assert.equal(weatherLook({ cloud: 1, visibility: 500, rain: 0 }).fog, 2 / 500);
+// snow: none anywhere, down to the start, or a line between the start and the top
+const { snowLine } = await import(new URL('../../simbici/web/weather.js', import.meta.url));
+assert.equal(snowLine(null), Infinity);
+assert.equal(snowLine({ snow: [[640, 0], [2150, 0.01]] }), Infinity);
+assert.equal(snowLine({ snow: [[640, 0.2], [2150, 0.8]] }), -Infinity);
+assert.equal(snowLine({ snow: [[2150, 0.35], [640, 0]] }), 1395);
+assert.equal(weatherLook(null).snowLine, Infinity);
 console.log('weather look ok');

@@ -554,7 +554,11 @@ class App:
         pts = route.get("points") or []
         if not pts:
             return web.json_response({"none": True})
-        data = await asyncio.to_thread(weather.fetch, pts[0][0], pts[0][1])
+        hi = max(pts, key=lambda p: p[2] if len(p) > 2 and isinstance(p[2], (int, float)) else float("-inf"))
+        start_ele = pts[0][2] if len(pts[0]) > 2 else None
+        top = (hi[0], hi[1], hi[2]) if len(hi) > 2 and isinstance(hi[2], (int, float)) and start_ele is not None \
+            and hi[2] - start_ele > 150 else None      # a climb: the snow at its top too
+        data = await asyncio.to_thread(weather.fetch, pts[0][0], pts[0][1], start_ele, top)
         return web.json_response(data if data else {"none": True})
 
     async def _ground(self, route: dict) -> Optional[list]:
