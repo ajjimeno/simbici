@@ -40,6 +40,7 @@ import { railwayArrays } from './railways.js';
 import { farBridgeArrays, rgb } from './farbridges.js';
 import { levelRevisits } from './revisits.js';
 import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } from './uturn.js';
+import { Traffic, trafficAt } from './traffic.js';
 import { parkedCars, parkedOnRoute, carParts, CAR_COLOURS, CAR_LEN } from './cars.js';
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
 import { treeRegion, treeMix, pickKind, seaKind, seaCover, treeShape, CONE, groundDryness, bushShape, BUSH_BAND, leafOff, DECIDUOUS } from './trees.js';
@@ -1792,6 +1793,9 @@ export function placeLabels(camera, renderer, entries) {
   }
 }
 
+const _trafP = new THREE.Vector3(), _trafQ = new THREE.Vector3(), _trafV = new THREE.Vector3(), _trafOne = new THREE.Vector3(1, 1, 1);
+const _trafM = new THREE.Matrix4(), _trafQt = new THREE.Quaternion(), _trafE = new THREE.Euler(0, 0, 0, 'YXZ'), _trafC = new THREE.Color();
+
 export class World {
   // maxFps: optional frame-rate cap (0 = display rate); saves power and leaves CPU for slow machines
   constructor(canvas, quality = 'medium', maxFps = 0) {
@@ -2035,6 +2039,8 @@ export class World {
       const r = this.geo.nearest(x, z, 20);
       return r ? r.dist - r.half : Infinity;
     }).concat(parkedOnRoute(this.geo, this.sideRoads, this.town, Math.random, 20000, this.roadsideCrossings || [])) : [];
+    this.traffic = this.q.maxTrees ? new Traffic(Math.random, CAR_COLOURS.length) : null;
+    this.trafficLook = null;
     this.makeTunnels(sc.tunnels);
     this.buildingRings = (sc.buildings || []).filter((b) => Array.isArray(b?.p) && b.p.length >= 3 && !b.pt)
       .map((b) => b.p.map(([la, lo]) => this.origin.toLocal(lo, la)));
@@ -2667,7 +2673,9 @@ export class World {
     this.sun.copy(sunDirection(lat0));
     this.sky.material.uniforms.sunPosition.value.copy(this.sun);
     this.sunLighting();
-    this.scenery = null; this.sideRoads = null; this.cars = null; this.rsTiles = null; this.roadsideCrossings = null; this.town = null;
+    this.scenery = null; this.sideRoads = null; this.cars = null; this.traffic = null; this.trafficLook = null;
+    if (this.trafficMesh) this.trafficMesh.visible = false;
+    this.rsTiles = null; this.roadsideCrossings = null; this.town = null;
     this.buildingRings = null;
     this.makeTunnels(null);
     this.setSkyline(null);
@@ -3498,11 +3506,8 @@ export class World {
     if (t.cars) { this.scene.remove(t.cars); t.cars.dispose(); t.cars = null; }
   }
 
-  // The parked cars on a near tile (this.cars): one instanced mesh, each car in its colour,
-  // standing on the tile's ground and pitched with it.
-  makeTileCars(t) {
-    const b = t.bounds, mine = (this.cars || []).filter(([x, z]) => x >= b.x0 && x < b.x1 && z >= b.z0 && z < b.z1);
-    if (!mine.length) return;
+  // The cars' one merged geometry (cars.js carParts) and material, made once.
+  carKitGet() {
     if (!this.carKit) {
       const gs = carParts().map(({ size, at, shade }) => {
         const g = new THREE.BoxGeometry(...size).translate(...at);
@@ -3513,7 +3518,59 @@ export class World {
       this.carKit = { geo: mergeGeometries(gs), mat: new THREE.MeshLambertMaterial({ vertexColors: true }) };
       gs.forEach((g) => g.dispose());
     }
-    const im = new THREE.InstancedMesh(this.carKit.geo, this.carKit.mat, mine.length);
+    return this.carKit;
+  }
+
+  // Oncoming cars (traffic.js) on the road ridden, in the other lane: only when riding alone,
+  // since the riders of a group or race spread across the road.
+  updateTraffic(dt) {
+    const alone = !(this.others && this.others.size) && !(this.racers && this.racers.size);
+    if (!this.traffic || !alone || this.preview) { if (this.trafficMesh) this.trafficMesh.visible = false; return; }
+    const g = this.geo;
+    this.trafficLook ??= new Map();
+    const look = (d) => {
+      const k = Math.floor(d / 50);
+      let v = this.trafficLook.get(k);
+      if (!v) {
+        const p = g.at(k * 50 + 25, _trafP);
+        v = trafficAt(!!this.town?.has(p.x, p.z), g.half[g.index(Math.max(0, Math.min(g.length, k * 50 + 25)))]);
+        this.trafficLook.set(k, v);
+      }
+      return v;
+    };
+    const cars = this.traffic.update(dt, this.dist, { gapAt: (d) => look(d).gap, speedAt: (d) => look(d).speed, length: g.length, loop: g.loop });
+    if (!this.trafficMesh) {
+      const kit = this.carKitGet();
+      this.trafficMesh = new THREE.InstancedMesh(kit.geo, kit.mat, 24);
+      this.trafficMesh.castShadow = true; this.trafficMesh.frustumCulled = false;
+      for (let i = 0; i < 24; i++) this.trafficMesh.setColorAt(i, _trafC.set(0xffffff));   // (the shader needs them from the start)
+      this.scene.add(this.trafficMesh);
+    }
+    const im = this.trafficMesh, side = -Math.sign(this.lane || 1);
+    let n = 0;
+    for (const c of cars) {
+      if (n >= im.count) break;
+      const p = g.at(c.d, _trafP), q = g.at(c.d + 2, _trafQ);
+      const dx = q.x - p.x, dz = q.z - p.z, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L;
+      const half = g.half[g.index(Math.max(0, Math.min(g.length, c.d)))], off = Math.max(1.3, Math.min(2.6, half / 2)) * side;
+      _trafE.set(Math.atan((q.y - p.y) / L), Math.atan2(-ux, -uz), 0);
+      _trafM.compose(_trafV.set(p.x + uz * off, p.y + 0.12, p.z - ux * off), _trafQt.setFromEuler(_trafE), _trafOne);
+      im.setMatrixAt(n, _trafM);
+      im.setColorAt(n, _trafC.setHex(CAR_COLOURS[c.col % CAR_COLOURS.length]));
+      n++;
+    }
+    im.count = n; im.visible = n > 0;
+    im.instanceMatrix.needsUpdate = true;
+    if (im.instanceColor) im.instanceColor.needsUpdate = true;
+  }
+
+  // The parked cars on a near tile (this.cars): one instanced mesh, each car in its colour,
+  // standing on the tile's ground and pitched with it.
+  makeTileCars(t) {
+    const b = t.bounds, mine = (this.cars || []).filter(([x, z]) => x >= b.x0 && x < b.x1 && z >= b.z0 && z < b.z1);
+    if (!mine.length) return;
+    const kit = this.carKitGet();
+    const im = new THREE.InstancedMesh(kit.geo, kit.mat, mine.length);
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
     mine.forEach(([x, z, yaw, col, ry, slope], i) => {
       let y, pitch;
@@ -4177,6 +4234,7 @@ export class World {
       this.updateTiles();
       const { dir, grade } = this.placeRider(this.rider, this.dist, this.lane, 'lastDir', dt, this, this.speed);
       this.animateRider(dt, grade);
+      this.updateTraffic(dt);
       if (this.ghostOn && this.ghost) {
         this.ghostDist += this.ghostSpeed * dt + (this.ghostTarget - this.ghostDist) * Math.min(1, dt * 1.5);
         this.ghostTarget += this.ghostSpeed * dt;
