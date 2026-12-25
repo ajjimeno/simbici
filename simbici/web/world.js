@@ -41,6 +41,7 @@ import { farBridgeArrays, rgb } from './farbridges.js';
 import { levelRevisits } from './revisits.js';
 import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } from './uturn.js';
 import { Traffic, trafficAt } from './traffic.js';
+import { pavementPeople, personAt, PERSON, SHIRTS, TROUSERS, SKIN } from './people.js';
 import { parkedCars, parkedOnRoute, carParts, CAR_COLOURS, CAR_LEN } from './cars.js';
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
 import { treeRegion, treeMix, pickKind, seaKind, seaCover, treeShape, CONE, groundDryness, bushShape, BUSH_BAND, leafOff, DECIDUOUS } from './trees.js';
@@ -1794,6 +1795,7 @@ export function placeLabels(camera, renderer, entries) {
 }
 
 const _trafP = new THREE.Vector3(), _trafQ = new THREE.Vector3(), _trafV = new THREE.Vector3(), _trafOne = new THREE.Vector3(1, 1, 1);
+const _pplL = new THREE.Matrix4(), _pplM = new THREE.Matrix4();
 const _trafM = new THREE.Matrix4(), _trafQt = new THREE.Quaternion(), _trafE = new THREE.Euler(0, 0, 0, 'YXZ'), _trafC = new THREE.Color();
 
 export class World {
@@ -2123,6 +2125,9 @@ export class World {
     this.pavement = new THREE.Mesh(g, this.pavementMat);
     this.pavement.receiveShadow = true;
     this.scene.add(this.pavement);
+    // the people on them (people.js), in the town's stretches
+    const geo = this.geo;
+    this.people = this.q.maxTrees ? pavementPeople(geo, widths, (i) => !!this.town?.has(geo.x[i], geo.z[i])) : [];
   }
 
   // A near tile's mask with the town's density in A (townDensity), from the buildings on it.
@@ -2673,7 +2678,7 @@ export class World {
     this.sun.copy(sunDirection(lat0));
     this.sky.material.uniforms.sunPosition.value.copy(this.sun);
     this.sunLighting();
-    this.scenery = null; this.sideRoads = null; this.cars = null; this.traffic = null; this.trafficLook = null;
+    this.scenery = null; this.sideRoads = null; this.cars = null; this.traffic = null; this.trafficLook = null; this.people = null;
     if (this.trafficMesh) this.trafficMesh.visible = false;
     this.rsTiles = null; this.roadsideCrossings = null; this.town = null;
     this.buildingRings = null;
@@ -3513,6 +3518,63 @@ export class World {
     if (this.trafficMesh && !this.carsOn) this.trafficMesh.visible = false;
   }
 
+  // People on or off (the setting "people").
+  setPeople(on) {
+    this.peopleOn = !!on;
+    if (!this.peopleOn && this.peopleMesh) for (const m of Object.values(this.peopleMesh)) m.visible = false;
+  }
+
+  // The people on the pavements near the rider (people.js), each frame: walkers move along their
+  // stretch with their legs swinging; the rest stand facing the road.
+  updatePeople(dt) {
+    const g = this.geo, list = this.people;
+    if (!list?.length || this.peopleOn === false || this.preview) { if (this.peopleMesh) for (const m of Object.values(this.peopleMesh)) m.visible = false; return; }
+    this.peopleT = ((this.peopleT || 0) + dt) % 86400;
+    const MAX = 400, KIT = this.peopleKit ??= (() => {
+      const merge = (parts) => mergeGeometries(parts.map(({ size, at }) => new THREE.BoxGeometry(...size).translate(...at)));
+      return { body: merge(PERSON.body), head: merge(PERSON.head), leg: merge(PERSON.leg), mat: new THREE.MeshLambertMaterial() };
+    })();
+    if (!this.peopleMesh) {
+      this.peopleMesh = {};
+      for (const [k, n] of [['body', MAX], ['head', MAX], ['leg', 2 * MAX]]) {
+        const im = new THREE.InstancedMesh(KIT[k], KIT.mat, n);
+        for (let i = 0; i < n; i++) im.setColorAt(i, _trafC.set(0xffffff));
+        im.castShadow = true; im.frustumCulled = false;
+        this.scene.add(im); this.peopleMesh[k] = im;
+      }
+    }
+    const { body, head, leg } = this.peopleMesh, t = this.peopleT, lo = this.dist - 120, hi = this.dist + 450;
+    let n = 0;
+    for (const p of list) {
+      if (n >= MAX) break;
+      if (p.b < lo || p.a > hi) continue;
+      const { d, dir } = personAt(p, t);
+      if (d < lo || d > hi) continue;
+      const i = g.index(Math.max(0, Math.min(g.length, d))), w = (p.side > 0 ? g.pave.left : g.pave.right)[i];
+      if (!(w > 0)) continue;
+      const a = g.at(d, _trafP), q = g.at(d + 1, _trafQ);
+      let dx = q.x - a.x, dz = q.z - a.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+      const nx = -dz * p.side, nz = dx * p.side, off = g.half[i] + p.f * w;
+      // heading: along the pavement as they walk; standing, toward the road (and a little aside)
+      const yaw = dir ? Math.atan2(dx * dir, dz * dir) : Math.atan2(-nx, -nz) + p.turn;
+      _trafE.set(0, yaw, 0);
+      _trafM.compose(_trafV.set(a.x + nx * off, a.y + 0.12 + KERB, a.z + nz * off), _trafQt.setFromEuler(_trafE), _trafOne);
+      body.setMatrixAt(n, _trafM); head.setMatrixAt(n, _trafM);
+      body.setColorAt(n, _trafC.setHex(SHIRTS[p.shirt])); head.setColorAt(n, _trafC.setHex(SKIN[p.skin]));
+      const swing = dir ? Math.sin(t * p.speed * 2.6 + p.phase) * 0.42 : 0;
+      for (const s of [-1, 1]) {
+        _pplL.makeRotationX(swing * s).setPosition(s * PERSON.legApart, PERSON.hip, 0);
+        leg.setMatrixAt(2 * n + (s > 0 ? 1 : 0), _pplM.multiplyMatrices(_trafM, _pplL));
+        leg.setColorAt(2 * n + (s > 0 ? 1 : 0), _trafC.setHex(TROUSERS[p.trousers]));
+      }
+      n++;
+    }
+    for (const [im, k] of [[body, 1], [head, 1], [leg, 2]]) {
+      im.count = n * k; im.visible = n > 0;
+      im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
+    }
+  }
+
   // The cars' one merged geometry (cars.js carParts) and material, made once.
   carKitGet() {
     if (!this.carKit) {
@@ -4243,6 +4305,7 @@ export class World {
       const { dir, grade } = this.placeRider(this.rider, this.dist, this.lane, 'lastDir', dt, this, this.speed);
       this.animateRider(dt, grade);
       this.updateTraffic(dt);
+      this.updatePeople(dt);
       if (this.ghostOn && this.ghost) {
         this.ghostDist += this.ghostSpeed * dt + (this.ghostTarget - this.ghostDist) * Math.min(1, dt * 1.5);
         this.ghostTarget += this.ghostSpeed * dt;
