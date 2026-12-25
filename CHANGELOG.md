@@ -50,6 +50,7 @@ release it becomes that version's section. Don't edit this file by hand.
 ### Changed
 - The haze thins with height, as the air does: from high on a long climb the distant mountains are clearer, and looking down the valleys keep more of their haze. At the route's start, where the weather's visibility is measured, it is as before.
 - The ground within 50 m of the rider is sharper: grass gets tufts (dark clumps, lighter yellow-green tips) and bare ground a fine grit, where the aerial photo was a smooth smear.
+- The clouds cast shadows: patches of shade drift over the hills, roads, trees and buildings with the wind, sharp in sunshine and gone under a closed grey sky.
 - California's coast ranges (the Santa Cruz Mountains west of the bay, Marin, Big Sur, the north coast) are drawn as redwood and Douglas fir forest with tanoak and madrone, not oak woodland. Redwoods are 35 to 60 m tall, with a narrow crown high on a bare trunk. Inland hills such as Diablo and Hamilton keep their oaks.
 - Where the ground falls away beside the road (a road built out from a mountainside, the outside of a hairpin), an embankment now runs from the road's edge down to the ground, so the road no longer hangs over the hillside (Sa Calobra, Cap de Formentor, Mt Buller).
 - Rain and snow now fall around you when the weather at the route's place has them (from Open-Meteo): rain in streaks, snow in slow, drifting flakes, more of them the heavier it falls.

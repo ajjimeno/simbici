@@ -474,6 +474,7 @@ export function pavementGeometry(geo, widths) {
 function pavementMaterial() {
   const m = new THREE.MeshStandardMaterial({ color: 0xb9b3a8, roughness: 0.95, side: THREE.DoubleSide });
   m.onBeforeCompile = (shader) => {
+    cloudShadow(shader);      // the clouds' shadows drift over it
     withRoadVarying(shader);
     shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
       {
@@ -674,6 +675,7 @@ const SNOW_GLSL = (h, ny, jit) => `if (snowLine < 1e5) {
 // sides and underneath.
 function snowyCrown(m, snowU, treeSnowU) {
   m.onBeforeCompile = (sh) => {
+    cloudShadow(sh);      // the clouds' shadows drift over it
     sh.uniforms.snowLine = snowU;
     sh.uniforms.treeSnow = treeSnowU;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSnY;\nvarying float vSnUp;')
@@ -701,6 +703,7 @@ function snowyCrown(m, snowU, treeSnowU) {
 // twigs, the sky and what is behind seen through them (cells of ~35 cm left out at random).
 function bareCrown(m, leafU) {
   m.onBeforeCompile = (sh) => {
+    cloudShadow(sh);      // the clouds' shadows drift over it
     sh.uniforms.leafOff = leafU;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBareW;')
       .replace('#include <project_vertex>', `#include <project_vertex>
@@ -912,14 +915,64 @@ function makeClouds() {
     if (key === painted) return;
     painted = key; paint(cut, grey); tex.needsUpdate = true;
   };
+  mesh.userData.tex = tex;
+  mesh.userData.drift = new THREE.Vector2();
   mesh.userData.update = (camera, dt, baseEle) => {
     t += dt;
+    mesh.userData.drift.set(wind.x * t, wind.y * t);
     mesh.position.set(camera.position.x, Math.max(baseEle, camera.position.y) + 2600, camera.position.z);
     tex.offset.set((camera.position.x - wind.x * t) / TILE, -(camera.position.z - wind.y * t) / TILE);
   };
   return mesh;
 }
 
+
+// Cloud shadows: the cloud deck's picture (makeClouds) drifting over the ground. Each lit
+// fragment looks along the sun to where its ray meets the deck and loses that much of the
+// sun's direct light. Patched into three's chunks like the haze above; the values are these
+// shared uniforms, given to the ground, road, tree and building materials (cloudShadow). A
+// material without them reads a strength of 0 and is left as it was.
+export const CLOUD_U = {
+  cloudMap: { value: null },
+  cloudU: { value: new THREE.Vector4(0, 0, 3000, 0) },   // drift x, z (m), the deck's height, strength
+  cloudSun: { value: new THREE.Vector3(0, 1, 0) },        // toward the sun
+};
+export function cloudShadow(shader) {
+  if (!CLOUD_U.cloudMap.value) return;
+  Object.assign(shader.uniforms, CLOUD_U);
+  shader.fragmentShader = '#define CLOUD_SHADOW\n' + shader.fragmentShader;   // (the sampler only where it is given)
+}
+{
+  const C = THREE.ShaderChunk, swap = (k, a, b) => {
+    if (!C[k].includes(a)) throw new Error('chunk ' + k + ' changed');
+    C[k] = C[k].replace(a, b);
+  };
+  swap('fog_pars_vertex', 'varying float vFogDy;', 'varying float vFogDy;\n\tvarying vec3 vCloudW;');
+  // the world position: the camera's plus the view-space offset turned back to the world
+  swap('fog_vertex', 'vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z;\n\tvCloudW = cameraPosition + mvPosition.xyz * mat3(viewMatrix);');
+  swap('fog_pars_fragment', 'varying float vFogDy;', `varying float vFogDy;
+\tvarying vec3 vCloudW;
+\t#ifdef CLOUD_SHADOW
+\tuniform sampler2D cloudMap;
+\tuniform vec4 cloudU;
+\tuniform vec3 cloudSun;
+\t#endif`);
+  // the materials' own sources (three copied the chunks into them when it loaded)
+  for (const k of ['lambert', 'phong', 'standard', 'physical']) {
+    const L = THREE.ShaderLib[k];
+    if (!L || !L.fragmentShader.includes('#include <aomap_fragment>')) throw new Error('shader ' + k + ' changed');
+    L.fragmentShader = L.fragmentShader.replace('#include <aomap_fragment>', `#if defined(USE_FOG) && defined(CLOUD_SHADOW)
+\tif (cloudU.w > 0.0 && cloudSun.y > 0.05) {
+\t\tvec3 onDeck = vCloudW + cloudSun * ((cloudU.z - vCloudW.y) / cloudSun.y);
+\t\tfloat cover = texture2D(cloudMap, vec2((onDeck.x - cloudU.x) / 9000.0, (-onDeck.z + cloudU.y) / 9000.0)).a;
+\t\tcover = smoothstep(0.08, 0.45, cover);      // the cloud's body, not its thin fringe
+\t\treflectedLight.directDiffuse *= 1.0 - cloudU.w * cover;
+\t\treflectedLight.directSpecular *= 1.0 - cloudU.w * cover;
+\t}
+#endif
+#include <aomap_fragment>`);
+  }
+}
 // --------------------------------------------------------------------------
 // Route geometry in local metres
 
@@ -1588,6 +1641,7 @@ function roadMaterial(map, { side = false, paint = true, color = 0xffffff, pale 
   const m = new THREE.MeshStandardMaterial({ map, color, roughness: color === 0xffffff ? 0.88 : 0.97, polygonOffset: true,
     polygonOffsetFactor: side ? -1 : -2, polygonOffsetUnits: side ? -3 : -4 });
   m.onBeforeCompile = (shader) => {
+    cloudShadow(shader);      // the clouds' shadows drift over it
     withRoadVarying(shader);
     shader.uniforms.roadWet = ROAD_WET.wet;
     shader.uniforms.roadSky = ROAD_WET.sky;
@@ -1657,6 +1711,7 @@ function shoulderMaterial(detail, snowU = { value: 1e6 }) {
   const m = new THREE.MeshStandardMaterial({ color: 0x8a8070, map: detail, roughness: 1, transparent: true, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });
   m.onBeforeCompile = (shader) => {
+    cloudShadow(shader);      // the clouds' shadows drift over it
     withRoadVarying(shader);
     shader.uniforms.snowLine = snowU;
     shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSY;')
@@ -1836,6 +1891,7 @@ export class World {
     this.scene.fog = new THREE.FogExp2(0xb9cbe0, 1 / 26000);     // (colour: sunLighting)
     this.clouds = this.q.clouds ? makeClouds() : null;
     if (this.clouds) this.scene.add(this.clouds);
+    CLOUD_U.cloudMap.value = this.clouds ? this.clouds.userData.tex : null;   // (before any material compiles)
     this.precip = makePrecip();
     this.scene.add(this.precip);
 
@@ -2610,6 +2666,8 @@ export class World {
     this.snowU.value = w.snowLine === Infinity ? 1e6 : w.snowLine === -Infinity ? -1e4 : w.snowLine;
     this.treeSnowU.value = w.treeSnow;
     ROAD_WET.wet.value = w.wet;
+    // the clouds' shadows: sharp in sunshine, none under a closed grey sky (no sun to block)
+    this.cloudShadowK = 0.7 * (1 - w.overcast);
     this.precip?.userData.set(w.rainFall, w.snowFall);
     ROAD_WET.sky.value.copy(this.scene.fog.color);
     const su = this.sky.material.uniforms;
@@ -3187,6 +3245,7 @@ export class World {
     const mat = new THREE.MeshLambertMaterial({ vertexColors: true, map: this.buildingAtlas });
     if (glass) mat.defines = { BUILDING_GLASS: '' };
     mat.onBeforeCompile = (sh) => {
+      cloudShadow(sh);      // the clouds' shadows drift over it
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + ATLAS_GLSL.vertexHead)
         .replace('#include <uv_vertex>', '#include <uv_vertex>\n' + ATLAS_GLSL.vertexBody);
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\n' + ATLAS_GLSL.fragmentHead)
@@ -3667,6 +3726,7 @@ export class World {
     const detail = this.detail, dry = this.dryU, seaU = { value: sea }, waterT = this.waterT, snowU = this.snowU;
     m.userData.seaU = seaU;     // the mask is swapped when the town's buildings come (retown)
     m.onBeforeCompile = (sh) => {
+      cloudShadow(sh);      // the clouds' shadows drift over it
       sh.uniforms.detailMap = { value: detail };
       sh.uniforms.dry = dry;
       sh.uniforms.seaMap = seaU;
@@ -3703,6 +3763,7 @@ export class World {
   farMaterial(map, hole = this.holeU, sea = surfaceTexture(null)) {
     const m = new THREE.MeshLambertMaterial({ map }), dry = this.dryU, snowU = this.snowU;
     m.onBeforeCompile = (sh) => {
+      cloudShadow(sh);      // the clouds' shadows drift over it
       sh.uniforms.hole = hole;
       sh.uniforms.dry = dry;
       sh.uniforms.snowLine = snowU;
@@ -4338,7 +4399,12 @@ export class World {
       this.updateClimbSigns(dt);
       this.placeSunLight(rp, subj ? subj.dir : dir);
     }
-    if (this.clouds) this.clouds.userData.update(this.camera, dt, this.geo ? this.geo.y[0] : 0);
+    if (this.clouds) {
+      this.clouds.userData.update(this.camera, dt, this.geo ? this.geo.y[0] : 0);
+      const dr = this.clouds.userData.drift;
+      CLOUD_U.cloudU.value.set(dr.x, dr.y, this.clouds.position.y, this.cloudShadowK ?? 0.45);
+      CLOUD_U.cloudSun.value.copy(this.sun).normalize();
+    }
     if (this.precip && (this.precip.children[0].visible || this.precip.children[1].visible)) this.precip.userData.update(this.camera, dt);
     this.renderer.render(this.scene, this.camera);
   }
