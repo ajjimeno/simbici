@@ -807,6 +807,7 @@ const FIELDS = [
   ['building_heights_overture', 'check'],
   ['water_from_overture', 'check'],
   ['weather_from_place', 'check'],
+  ['cars', 'check'],
   ['furniture_from_mapillary', 'check'],
   ['walls_from_mapillary', 'check'],
   ['accounts_url', 'url'],
@@ -833,6 +834,7 @@ async function loadSettings() {
   configureZones(app.settings);
   street.configure(app.settings);
   configureMilestones();
+  world.setCars(app.settings.cars !== false);
   if ((app.settings.language || 'auto') !== languagePref()) await setLanguage(app.settings.language || 'auto');
   if ((app.settings.units || 'auto') !== unitsPreference()) setUnits(app.settings.units || 'auto');
   applyHudTextSize();
@@ -927,6 +929,7 @@ $('#settings-form').onsubmit = async (e) => {
   configureZones(app.settings);
   street.configure(app.settings);
   configureMilestones();
+  world.setCars(app.settings.cars !== false);
   toast(t('common.saved'));
   localRiders.refresh();      // a new name or jersey on the button
   if ((app.settings.language || 'auto') !== languagePref()) await setLanguage(app.settings.language || 'auto');

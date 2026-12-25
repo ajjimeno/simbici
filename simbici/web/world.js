@@ -3506,6 +3506,13 @@ export class World {
     if (t.cars) { this.scene.remove(t.cars); t.cars.dispose(); t.cars = null; }
   }
 
+  // Cars on or off (the setting "cars"): the parked ones and the traffic.
+  setCars(on) {
+    this.carsOn = !!on;
+    for (const t of this.near.values()) if (t.cars) t.cars.visible = this.carsOn;
+    if (this.trafficMesh && !this.carsOn) this.trafficMesh.visible = false;
+  }
+
   // The cars' one merged geometry (cars.js carParts) and material, made once.
   carKitGet() {
     if (!this.carKit) {
@@ -3525,7 +3532,7 @@ export class World {
   // since the riders of a group or race spread across the road.
   updateTraffic(dt) {
     const alone = !(this.others && this.others.size) && !(this.racers && this.racers.size);
-    if (!this.traffic || !alone || this.preview) { if (this.trafficMesh) this.trafficMesh.visible = false; return; }
+    if (!this.traffic || !alone || this.preview || this.carsOn === false) { if (this.trafficMesh) this.trafficMesh.visible = false; return; }
     const g = this.geo;
     this.trafficLook ??= new Map();
     const look = (d) => {
@@ -3589,6 +3596,7 @@ export class World {
       im.setColorAt(i, c.setHex(CAR_COLOURS[col]));
     });
     im.castShadow = true; im.receiveShadow = true;
+    im.visible = this.carsOn !== false;
     this.scene.add(im); t.cars = im;
   }
 
