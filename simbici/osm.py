@@ -28,7 +28,7 @@ OVERPASS = [
     "https://overpass.private.coffee/api/interpreter",
 ]
 USER_AGENT = "simbici/0.1 (source-available indoor cycling; route scenery)"
-VERSION = 16                # bump when the cached format changes (3: side roads, 4: shop fronts, 5: roadside, 6: trees, 7: names, 8: roads beside a path, 9: rides, 10: theatres, 11: power lines, 12: crossings 12 m apart, 13: railways, 14: motorways within 400 m, 15: streets on past the route's ends, 16: plain (unpainted) stretches)
+VERSION = 17                # bump when the cached format changes (3: side roads, 4: shop fronts, 5: roadside, 6: trees, 7: names, 8: roads beside a path, 9: rides, 10: theatres, 11: power lines, 12: crossings 12 m apart, 13: railways, 14: motorways within 400 m, 15: streets on past the route's ends, 16: plain (unpainted) stretches, 17: paths)
 BUILDING_RADIUS = 250       # m either side of the route
 # one marked crossing per this many metres of road: a crossing mapped twice, or seen in several
 # street photos a few metres apart (mapillary.py), is one (a junction's two are 15 m and more apart)
@@ -771,13 +771,14 @@ _GRAVEL = {"gravel", "fine_gravel", "compacted", "unpaved", "dirt", "ground", "e
 _COBBLES = {"cobblestone", "sett", "unhewn_cobblestone", "paving_stones", "grass_paver"}
 
 
-# Roads drawn beside the route, by how they look: painted (lines), plain (no paint), gravel.
+# Roads drawn beside the route, by how they look: painted (lines), plain (no paint), gravel, path
+# (a cycle path or a pedestrian street: paler than a road).
 SIDE_ROAD_KINDS = {
     "motorway": "painted", "trunk": "painted", "primary": "painted", "secondary": "painted",
     "tertiary": "painted", "motorway_link": "painted", "trunk_link": "painted",
     "primary_link": "painted", "secondary_link": "painted", "tertiary_link": "painted",
     "unclassified": "plain", "residential": "plain", "living_street": "plain", "road": "plain",
-    "service": "plain", "pedestrian": "plain", "cycleway": "plain", "track": "gravel",
+    "service": "plain", "pedestrian": "path", "cycleway": "path", "track": "gravel",
 }
 _NOT_DRAWN_SERVICE = {"parking_aisle", "driveway", "drive-through", "emergency_access"}
 

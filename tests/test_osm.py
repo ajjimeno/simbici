@@ -142,6 +142,15 @@ def test_overpass_skips_refusals_and_cut_short_answers(monkeypatch):
     assert osm.checked({"elements": [], "remark": "note: fine"}) == {"elements": [], "remark": "note: fine"}
 
 
+def test_cycle_paths_and_pedestrian_streets_beside_the_route_are_paths():
+    # drawn pale (a greenway beside the road was a black band of asphalt, Castello-Benicassim)
+    els = [way([north(-5), north(1005)], highway="secondary", width="6"),
+           way([north(100, 20), north(900, 20)], highway="cycleway"),
+           way([north(400, -30), north(400, -90)], highway="pedestrian")]
+    looks = sorted(r[0] for r in osm.build(route(), {"elements": els}, None)["roads"])
+    assert looks == ["path", "path"]
+
+
 def test_side_roads_leave_out_the_road_ridden():
     """Roads beside the route are kept as polylines with their look and width; the way the
     route rides along is left out, a road meeting it keeps its piece to the centreline."""
