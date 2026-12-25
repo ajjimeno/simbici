@@ -700,6 +700,83 @@ function bareCrown(m, leafU) {
   return m;
 }
 
+// Rain and snow falling around the camera (weather.js falling): streaks and flakes in a box that
+// moves with the camera, placed and wrapped in the vertex shader (no work per frame on the CPU);
+// density (0..1) shows that share of them.
+function makePrecip() {
+  const BOX = new THREE.Vector3(44, 26, 44);
+  const u = { uT: { value: 0 }, uCam: { value: new THREE.Vector3() }, uBox: { value: BOX } };
+  // the renderer's depth is logarithmic: the shaders write it as three.js's own do (else the drops
+  // lose the depth test to everything but the sky)
+  const VERT = (body) => `
+    #include <common>
+    #include <logdepthbuf_pars_vertex>
+    attribute vec3 base;
+    attribute float tip;
+    uniform float uT, uSpeed, uLen, uDensity;
+    uniform vec3 uCam, uBox;
+    varying float vShow;
+    varying float vFade;
+    void main() {
+      vec3 p = base * uBox;
+      p.y -= uT * uSpeed;
+      ${body}
+      p = uCam + mod(p - uCam, uBox) - uBox * 0.5;
+      vShow = step(fract(base.x * 7.31 + base.z * 3.17 + base.y * 1.7), uDensity);
+      vec3 rel = p - uCam;
+      vFade = 1.0 - smoothstep(0.35, 0.5, max(abs(rel.x) / uBox.x, abs(rel.z) / uBox.z));
+      p.y -= tip * uLen;
+      vec4 mv = viewMatrix * vec4(p, 1.0);
+      gl_Position = projectionMatrix * mv;
+      gl_PointSize = clamp(60.0 / -mv.z, 1.5, 7.0);
+      #include <logdepthbuf_vertex>
+    }`;
+  const mk = (n, perDrop, speed, len, frag, Kind, body) => {
+    const base = new Float32Array(n * perDrop * 3), tip = new Float32Array(n * perDrop);
+    for (let i = 0; i < n; i++) {
+      const b = [Math.random(), Math.random(), Math.random()];
+      for (let k = 0; k < perDrop; k++) { base.set(b, (i * perDrop + k) * 3); tip[i * perDrop + k] = k; }
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * perDrop * 3), 3));
+    g.setAttribute('base', new THREE.BufferAttribute(base, 3));
+    g.setAttribute('tip', new THREE.BufferAttribute(tip, 1));
+    const m = new THREE.ShaderMaterial({ transparent: true, depthWrite: false,
+      uniforms: { ...u, uSpeed: { value: speed }, uLen: { value: len }, uDensity: { value: 0 } },
+      vertexShader: VERT(body), fragmentShader: frag });
+    const o = new Kind(g, m);
+    o.frustumCulled = false; o.visible = false; o.renderOrder = 2;
+    return o;
+  };
+  // rain: 9 m/s, streaks as long as the drop falls in ~1/20 s, slanted a little by the wind
+  const rain = mk(5000, 2, 9, 0.45, `
+    #include <logdepthbuf_pars_fragment>
+    varying float vShow; varying float vFade;
+    void main() {
+      #include <logdepthbuf_fragment>
+      if (vShow < 0.5) discard; gl_FragColor = vec4(0.72, 0.75, 0.8, 0.32 * vFade); }`,
+  THREE.LineSegments, 'p.x += uT * 1.2;');
+  // snow: 1.1 m/s, flakes swaying as they fall
+  const snow = mk(12000, 1, 1.1, 0, `
+    #include <logdepthbuf_pars_fragment>
+    varying float vShow; varying float vFade;
+    void main() {
+      #include <logdepthbuf_fragment>
+      if (vShow < 0.5 || length(gl_PointCoord - 0.5) > 0.5) discard;
+      gl_FragColor = vec4(0.95, 0.96, 0.98, 0.85 * vFade);
+    }`, THREE.Points, 'p.x += uT * 0.6 + sin(uT * 0.9 + base.y * 40.0) * 0.6; p.z += cos(uT * 0.7 + base.x * 40.0) * 0.5;');
+  const group = new THREE.Group();
+  group.add(rain, snow);
+  group.userData = {
+    set(rainFall, snowFall) {
+      rain.material.uniforms.uDensity.value = rainFall; rain.visible = rainFall > 0;
+      snow.material.uniforms.uDensity.value = snowFall; snow.visible = snowFall > 0;
+    },
+    update(camera, dt) { u.uT.value = (u.uT.value + dt) % 3600; u.uCam.value.copy(camera.position); },
+  };
+  return group;
+}
+
 // Summer-dry grass: open ground the aerial picture shows green (greener than it is red or blue,
 // and lighter than tree canopy) turns straw-gold, keeping its brightness, by the uniform dry
 // (0..1, trees.js groundDryness). Linear colour: the imagery is decoded from sRGB.
@@ -1730,6 +1807,8 @@ export class World {
     this.scene.fog = new THREE.FogExp2(0xb9cbe0, 1 / 26000);     // (colour: sunLighting)
     this.clouds = this.q.clouds ? makeClouds() : null;
     if (this.clouds) this.scene.add(this.clouds);
+    this.precip = makePrecip();
+    this.scene.add(this.precip);
 
     // sun with a shadow box that follows the rider
     const sunL = this.sunLight = new THREE.DirectionalLight(0xfff1dc, 2.8);
@@ -2491,6 +2570,7 @@ export class World {
     this.snowU.value = w.snowLine === Infinity ? 1e6 : w.snowLine === -Infinity ? -1e4 : w.snowLine;
     this.treeSnowU.value = w.treeSnow;
     ROAD_WET.wet.value = w.wet;
+    this.precip?.userData.set(w.rainFall, w.snowFall);
     ROAD_WET.sky.value.copy(this.scene.fog.color);
     const su = this.sky.material.uniforms;
     su.turbidity.value = w.turbidity; su.mieCoefficient.value = 0.003 + 0.02 * w.overcast;
@@ -4059,6 +4139,7 @@ export class World {
       this.placeSunLight(rp, subj ? subj.dir : dir);
     }
     if (this.clouds) this.clouds.userData.update(this.camera, dt, this.geo ? this.geo.y[0] : 0);
+    if (this.precip && (this.precip.children[0].visible || this.precip.children[1].visible)) this.precip.userData.update(this.camera, dt);
     this.renderer.render(this.scene, this.camera);
   }
 
