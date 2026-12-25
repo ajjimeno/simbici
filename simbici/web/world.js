@@ -41,7 +41,7 @@ import { farBridgeArrays, rgb } from './farbridges.js';
 import { levelRevisits } from './revisits.js';
 import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } from './uturn.js';
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
-import { treeRegion, treeMix, pickKind, seaKind, treeShape, CONE, groundDryness, bushShape, BUSH_BAND, leafOff, DECIDUOUS } from './trees.js';
+import { treeRegion, treeMix, pickKind, seaKind, seaCover, treeShape, CONE, groundDryness, bushShape, BUSH_BAND, leafOff, DECIDUOUS } from './trees.js';
 import { mergeGeometries } from './vendor/jsm/utils/BufferGeometryUtils.js';
 import { hash2, pierGeometry, breakwaterParts, rowAngle } from './coast.js';
 import { Mesher, addBuilding, regionOf, drawAtlas, atlasPixels, sampleRoof, ATLAS, ATLAS_GLSL, setTriangulator, hashStr } from './buildings.js';
@@ -3712,6 +3712,9 @@ export class World {
         const s = [X, 0, Z, lum]; s.road = road;
         if (cv[0] > 60 && cv[0] < 170) s.scrub = true;      // the map's scrub: shrubs, not trees
         s.sea = seaDistance(t.sea, u, v, w / 256);
+        const sc = seaCover(s.sea, cv[0] > 200, Math.random());     // open coasts: scrub, not woods
+        if (!sc) continue;
+        if (sc === 'shrub') s.scrub = true;
         (inTown && inTown.has(X, Z) ? townSpots : spots).push(s);
       }
     }

@@ -97,6 +97,18 @@ export function treeShape(kind, rnd = Math.random) {
   }
 }
 
+// Whether a dark-green spot in the imagery by the sea is a tree at all (sea: metres to the
+// shore; wood: the map marks a wood there). The wind and salt keep open coasts to grass and
+// scrub, which the imagery shows as dark as a canopy: unmapped within 250 m, few are trees
+// (1 in 10 at the shore, all at 250 m), most of the rest scrub, some bare. The map's woods by
+// the sea (pinewoods, cypress) stand. rand: 0..1. 'tree', 'shrub' or null.
+export function seaCover(sea, wood, rand) {
+  if (wood || !(sea < 250)) return 'tree';
+  const t = 0.1 + 0.9 * (sea / 250) ** 2;
+  if (rand < t) return 'tree';
+  return rand < t + (1 - t) * 0.6 ? 'shrub' : null;
+}
+
 // How dry the open ground is (0 green .. 1 straw) on a day: where summers are dry (the
 // A tree's kind by the sea (sea: metres to the shore): the wind keeps broadleaf trees and gums
 // low, mostly scrub within 100 m; pines and firs stand tall by the shore (the Mediterranean's
