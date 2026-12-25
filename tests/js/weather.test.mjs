@@ -45,4 +45,11 @@ assert.equal(wetness({ cloud: 1, rain: 0, code: 3 }), 0);
 assert.ok(wetness({ cloud: 1, rain: 0.3, code: 61 }) >= 0.5 && wetness({ cloud: 1, rain: 3, code: 63 }) === 1);
 assert.equal(wetness({ cloud: 1, rain: 0, code: 80 }), 0.5);
 assert.equal(weatherLook(null).wet, 0);
+// what falls: nothing dry; rain; heavier with the amount; snow by its code
+const { falling } = await import(new URL('../../simbici/web/weather.js', import.meta.url));
+assert.deepEqual(falling(null), { rainFall: 0, snowFall: 0 });
+assert.deepEqual(falling({ cloud: 1, rain: 0, code: 3 }), { rainFall: 0, snowFall: 0 });
+assert.ok(falling({ cloud: 1, rain: 0.2, code: 61 }).rainFall > 0.3 && falling({ cloud: 1, rain: 6, code: 65 }).rainFall === 1);
+assert.ok(falling({ cloud: 1, rain: 0, code: 73 }).snowFall === 0.3 && falling({ cloud: 1, rain: 0, code: 73 }).rainFall === 0);
+assert.equal(weatherLook(null).rainFall, 0);
 console.log('weather look ok');

@@ -39,6 +39,18 @@ export function wetness(w) {
   return Math.max(r, Number.isFinite(w.code) && RAIN_CODES(w.code) ? 0.5 : 0);
 }
 
+// What falls from the sky now (0 none .. 1 a downpour or a blizzard), by the WMO code: snow
+// (71-77, 85-86), else rain (drizzle 51-57, rain 61-67, showers 80-82, thunderstorms 95-99), more
+// with the hour's amount (mm/h, water).
+const SNOW_CODES = (c) => (c >= 71 && c <= 77) || c === 85 || c === 86;
+const WET_CODES = (c) => (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95;
+export function falling(w) {
+  const c = w && Number.isFinite(w.code) ? w.code : -1, mm = w && w.rain > 0 ? w.rain : 0;
+  const k = mm > 0 || SNOW_CODES(c) || WET_CODES(c) ? 0.3 + 0.7 * smooth(mm, 0, 4) : 0;
+  if (SNOW_CODES(c)) return { rainFall: 0, snowFall: k };
+  return { rainFall: k, snowFall: 0 };
+}
+
 export function weatherLook(w) {
   const cloud = w && Number.isFinite(w.cloud) ? clamp(w.cloud, 0, 1) : FAIR.cloud;
   const rain = w && w.rain > 0 ? w.rain : 0;
@@ -59,6 +71,7 @@ export function weatherLook(w) {
     fog,
     turbidity: 1.8 + 8 * overcast,           // the sky shader: a white-grey, sunless sky
     wet: wetness(w),
+    ...falling(w),
     snowLine: snowLine(w),
     treeSnow: treeSnow(w),
   };
