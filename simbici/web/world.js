@@ -40,6 +40,7 @@ import { railwayArrays } from './railways.js';
 import { farBridgeArrays, rgb } from './farbridges.js';
 import { levelRevisits } from './revisits.js';
 import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } from './uturn.js';
+import { parkedCars, parkedOnRoute, carParts, CAR_COLOURS, CAR_LEN } from './cars.js';
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
 import { treeRegion, treeMix, pickKind, seaKind, seaCover, treeShape, CONE, groundDryness, bushShape, BUSH_BAND, leafOff, DECIDUOUS } from './trees.js';
 import { mergeGeometries } from './vendor/jsm/utils/BufferGeometryUtils.js';
@@ -2029,6 +2030,11 @@ export class World {
     }
     this.setRoadside(sc);
     this.town = townCells(sc, this.origin);
+    // cars parked along the town's side streets (cars.js), drawn with the near tile under them
+    this.cars = this.q.maxTrees ? parkedCars(this.sideRoads, this.town, (x, z) => {
+      const r = this.geo.nearest(x, z, 20);
+      return r ? r.dist - r.half : Infinity;
+    }).concat(parkedOnRoute(this.geo, this.sideRoads, this.town, Math.random, 20000, this.roadsideCrossings || [])) : [];
     this.makeTunnels(sc.tunnels);
     this.buildingRings = (sc.buildings || []).filter((b) => Array.isArray(b?.p) && b.p.length >= 3 && !b.pt)
       .map((b) => b.p.map(([la, lo]) => this.origin.toLocal(lo, la)));
@@ -2661,7 +2667,7 @@ export class World {
     this.sun.copy(sunDirection(lat0));
     this.sky.material.uniforms.sunPosition.value.copy(this.sun);
     this.sunLighting();
-    this.scenery = null; this.sideRoads = null; this.rsTiles = null; this.roadsideCrossings = null; this.town = null;
+    this.scenery = null; this.sideRoads = null; this.cars = null; this.rsTiles = null; this.roadsideCrossings = null; this.town = null;
     this.buildingRings = null;
     this.makeTunnels(null);
     this.setSkyline(null);
@@ -3230,6 +3236,7 @@ export class World {
       m.receiveShadow = true;
       this.scene.add(m); t.roads.push(m);
     }
+    this.makeTileCars(t);
     // a bank from the ridden road's shoulder down to the ground where it falls away, in the
     // tile's own material (its picture; steep: rock)
     const e = embankmentArrays(this.geo, (x, z) => this.groundAt(x, z, t), t.bounds, 0.02, (x, z) => this.geo.nearest(x, z, 12));
@@ -3488,6 +3495,44 @@ export class World {
   dropTileRoads(t) {
     for (const m of t.roads || []) { this.scene.remove(m); m.geometry.dispose(); }
     t.roads = null;
+    if (t.cars) { this.scene.remove(t.cars); t.cars.dispose(); t.cars = null; }
+  }
+
+  // The parked cars on a near tile (this.cars): one instanced mesh, each car in its colour,
+  // standing on the tile's ground and pitched with it.
+  makeTileCars(t) {
+    const b = t.bounds, mine = (this.cars || []).filter(([x, z]) => x >= b.x0 && x < b.x1 && z >= b.z0 && z < b.z1);
+    if (!mine.length) return;
+    if (!this.carKit) {
+      const gs = carParts().map(({ size, at, shade }) => {
+        const g = new THREE.BoxGeometry(...size).translate(...at);
+        const n = g.attributes.position.count;
+        g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(shade), 3));
+        return g;
+      });
+      this.carKit = { geo: mergeGeometries(gs), mat: new THREE.MeshLambertMaterial({ vertexColors: true }) };
+      gs.forEach((g) => g.dispose());
+    }
+    const im = new THREE.InstancedMesh(this.carKit.geo, this.carKit.mat, mine.length);
+    const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
+    mine.forEach(([x, z, yaw, col, ry, slope], i) => {
+      let y, pitch;
+      if (ry !== undefined) {         // on the ridden road: its surface now (fitted to the ground since)
+        const r = this.geo.nearest(x, z, 8);
+        y = (r ? r.y : ry) + 0.12; pitch = Math.atan(slope);
+      }
+      else {
+        const fx = Math.sin(yaw) * CAR_LEN / 2, fz = Math.cos(yaw) * CAR_LEN / 2;
+        const yf = this.groundAt(x + fx, z + fz, t), yb = this.groundAt(x - fx, z - fz, t);
+        y = (yf + yb) / 2 + 0.02; pitch = Math.atan2(yf - yb, CAR_LEN);
+      }
+      e.set(-pitch, yaw, 0);
+      m.compose(p.set(x, y, z), q.setFromEuler(e), one);
+      im.setMatrixAt(i, m);
+      im.setColorAt(i, c.setHex(CAR_COLOURS[col]));
+    });
+    im.castShadow = true; im.receiveShadow = true;
+    this.scene.add(im); t.cars = im;
   }
 
   nearMaterial(map, sea, fields = fieldTexture(null)) {
