@@ -66,6 +66,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - The project website has a new landing page: a full-screen hero, the road, race and track screenshots, the features, and how to get it in two minutes. The guide pages share its dark look.
 - Trees follow the season and the snow: deciduous trees (beech, maple, and the street and park trees where those are deciduous) are bare between leaf fall and leaf-out, by the date and the hemisphere; the evergreens carry snow above the snow line only after a fresh fall (Open-Meteo's snowfall over the last two days), since branches shed it within a day or two.
 - Forests have the region's trees, mixed by altitude: Aleppo-style pines and oaks around the Mediterranean, oak woodland and grey pines in California, beech below spruce and fir in the Alps and the Jura, conifers in the Pacific Northwest and the north, eucalypts in Australia. Before, everywhere but Australia had firs. Same number of trees, so no slower.
+- When it rains at the route's place (the weather from Open-Meteo), the roads are wet: the asphalt darker, the grey sky shining on it looking along the road, and puddles off the wheel tracks.
 
 ### Fixed
 - The START and FINISH arches now stand square across a straight stretch of road, as wide as the road. They used to sit askew over a junction where a route begins or ends with a turn or a short spur, as on Mt Donna Buang.
