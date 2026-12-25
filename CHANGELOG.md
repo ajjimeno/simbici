@@ -64,6 +64,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - Scrub, heath and maquis grow low shrubs instead of tall trees, and trees near the sea stay low: mostly shrubs within 100 m of the shore, shorter wind-bent trees out to 200 m. Pines and firs still stand tall by the shore.
 - Cycle paths and pedestrian streets beside the route are drawn as pale paving, not as black asphalt roads: a greenway beside the road no longer looks like a wide black band (Castelló–Benicàssim).
 - The project website has a new landing page: a full-screen hero, the road, race and track screenshots, the features, and how to get it in two minutes. The guide pages share its dark look.
+- Trees follow the season and the snow: deciduous trees (beech, maple, and the street and park trees where those are deciduous) are bare between leaf fall and leaf-out, by the date and the hemisphere; the evergreens carry snow above the snow line only after a fresh fall (Open-Meteo's snowfall over the last two days), since branches shed it within a day or two.
 - Forests have the region's trees, mixed by altitude: Aleppo-style pines and oaks around the Mediterranean, oak woodland and grey pines in California, beech below spruce and fir in the Alps and the Jura, conifers in the Pacific Northwest and the north, eucalypts in Australia. Before, everywhere but Australia had firs. Same number of trees, so no slower.
 
 ### Fixed
