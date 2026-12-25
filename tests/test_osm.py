@@ -54,6 +54,22 @@ def test_road_widths_bridges_and_surface():
     assert osm.surface_at(s, 900) == "gravel" and osm.surface_at(s, 100) == "paved"
 
 
+def test_country_lanes_and_streets_are_plain():
+    # no painted lines on a lane or a street, unless lane_markings says there are; and the
+    # other way round on a bigger road
+    assert osm.plain_road({"highway": "unclassified"}) and osm.plain_road({"highway": "residential"})
+    assert not osm.plain_road({"highway": "secondary"})
+    assert not osm.plain_road({"highway": "residential", "lane_markings": "yes"})
+    assert osm.plain_road({"highway": "tertiary", "lane_markings": "no"})
+    assert not osm.plain_road({"highway": "residential", "lanes": "2"})   # a collector street, lines marked
+    lane = lambda a, b, **t: way([north(a), north(b)], **t)
+    s = osm.build(route(), {"elements": [lane(-5, 300, highway="secondary"), lane(300, 700, highway="unclassified"),
+                                         lane(700, 1005, highway="tertiary", lane_markings="no")]}, None)
+    [(a, b)] = s["plain"]                                        # the lane and the unpainted tertiary: one stretch
+    assert abs(a - 300) <= 10 and b >= 990
+    assert osm.build(route(), raw(), None)["plain"] == []          # secondary roads all along
+
+
 def test_buildings_and_rails():
     s = osm.build(route(), raw(), flat_dem)
     assert len(s["buildings"]) == 1
