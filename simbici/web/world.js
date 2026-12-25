@@ -3,6 +3,28 @@
 // a rider, sky and a chase camera.
 import * as THREE from 'three';
 import { Sky } from './vendor/Sky.js';
+
+// Haze thins with height (aerosols, ~1.5 km scale height): the fog's density along each ray is
+// the air's mean density on it, exp(-y / HAZE_H) at height y. So from a summit one sees farther,
+// and the valleys below lie in their haze. sunLighting scales the density so that a level view
+// at the route's start (where the weather's visibility was measured) is as before. Patched
+// into three's own fog chunks, so every material with fog has it.
+const HAZE_H = 1500;
+{
+  const C = THREE.ShaderChunk, swap = (k, a, b) => {
+    if (!C[k].includes(a)) throw new Error('fog chunk ' + k + ' changed');
+    C[k] = C[k].replace(a, b);
+  };
+  swap('fog_pars_vertex', 'varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying float vFogDy;');
+  // the height over the camera: world up in view space (the view matrix's 2nd column) . the offset
+  swap('fog_vertex', 'vFogDepth = - mvPosition.z;', 'vFogDepth = - mvPosition.z;\n\tvFogDy = dot(viewMatrix[1].xyz, mvPosition.xyz);');
+  swap('fog_pars_fragment', 'varying float vFogDepth;', 'varying float vFogDepth;\n\tvarying float vFogDy;');
+  swap('fog_fragment', 'float fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth );',
+    `float hazeK = exp(-cameraPosition.y / ${HAZE_H.toFixed(1)});
+\t\tfloat hazeU = vFogDy / ${HAZE_H.toFixed(1)};
+\t\tif (abs(hazeU) > 1e-3) hazeK *= (1.0 - exp(-hazeU)) / hazeU;
+\t\tfloat fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth * hazeK );`);
+}
 import { makeRider, figureGeometry } from './rider.js';
 import { lodPlan, safeColor } from './race.js';
 import { layoutLabels, LABEL } from './labels.js';
@@ -2566,7 +2588,8 @@ export class World {
     this.hemi.intensity *= w.sky;
     this.hemi.color.lerp(new THREE.Color(0xd4d8dc), w.grey);
     this.scene.fog.color.lerp(grey, w.grey);
-    this.scene.fog.density = w.fog;
+    // HAZE_H: as dense as the weather says at the start's height
+    this.scene.fog.density = w.fog * Math.exp((this.geo ? this.geo.y[0] : 0) / (2 * HAZE_H));
     this.snowU.value = w.snowLine === Infinity ? 1e6 : w.snowLine === -Infinity ? -1e4 : w.snowLine;
     this.treeSnowU.value = w.treeSnow;
     ROAD_WET.wet.value = w.wet;
