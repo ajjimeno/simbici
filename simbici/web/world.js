@@ -3389,7 +3389,7 @@ export class World {
 
   nearMaterial(map, sea, fields = fieldTexture(null)) {
     const m = new THREE.MeshLambertMaterial({ map, color: new THREE.Color(1.12, 1.12, 1.1) });
-    const detail = this.detail, dry = this.dryU, seaU = { value: sea }, waterT = this.waterT;
+    const detail = this.detail, dry = this.dryU, seaU = { value: sea }, waterT = this.waterT, snowU = this.snowU;
     m.userData.seaU = seaU;     // the mask is swapped when the town's buildings come (retown)
     m.onBeforeCompile = (sh) => {
       sh.uniforms.detailMap = { value: detail };
@@ -3397,6 +3397,7 @@ export class World {
       sh.uniforms.seaMap = seaU;
       sh.uniforms.fieldMap = { value: fields };
       sh.uniforms.waterT = waterT;
+      sh.uniforms.snowLine = snowU;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW2;\nvarying vec3 vWN2;')
         .replace('#include <project_vertex>', `#include <project_vertex>
           vW2 = (modelMatrix * vec4(transformed, 1.0)).xyz;
