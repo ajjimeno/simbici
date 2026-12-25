@@ -644,6 +644,32 @@ const SNOW_GLSL = (h, ny, jit) => `if (snowLine < 1e5) {
     }
   }`;
 
+// Snow lying on the trees above the snow line (snowU, SNOW_GLSL's): white on what faces up, the
+// green showing through on the sides and underneath.
+function snowyCrown(m, snowU) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.snowLine = snowU;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSnY;\nvarying float vSnUp;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        {
+          mat4 wm = modelMatrix;
+          #ifdef USE_INSTANCING
+            wm = modelMatrix * instanceMatrix;
+          #endif
+          vSnY = (wm * vec4(transformed, 1.0)).y;
+          vSnUp = normalize(mat3(wm) * objectNormal).y;
+        }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSnY;\nvarying float vSnUp;\nuniform float snowLine;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        if (snowLine < 1e5) {
+          float s = smoothstep(snowLine - 50.0, snowLine + 50.0, vSnY) * smoothstep(0.05, 0.65, vSnUp);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.83, 0.88), s * 0.72);
+        }`);
+  };
+  m.customProgramCacheKey = () => 'snowy-crown';
+  return m;
+}
+
 // Summer-dry grass: open ground the aerial picture shows green (greener than it is red or blue,
 // and lighter than tree canopy) turns straw-gold, keeping its brightness, by the uniform dry
 // (0..1, trees.js groundDryness). Linear colour: the imagery is decoded from sRGB.
@@ -3456,7 +3482,7 @@ export class World {
     if (!this.treeMats) {
       const trunkG = new THREE.CylinderGeometry(0.16, 0.32, 1, 6, 1, true); trunkG.translate(0, 0.5, 0);
       this.treeMats = { trunkG, trunk: new THREE.MeshLambertMaterial({ color: 0x8f8373 }),   // grey-brown bark
-        crown: new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }) };
+        crown: snowyCrown(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }), this.snowU) };
     }
     this.crownG = this.crowns[k];
     return { hi: this.crowns[k], lo: this.crownsLo[k], ...this.treeMats };
