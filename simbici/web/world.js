@@ -1376,7 +1376,7 @@ function withRoadVarying(shader) {
 // darker in the wheel tracks, with broad changes of tone every few tens of metres.
 // side: a road beside the route (drawn under the ridden one where they meet); paint: its lines;
 // color: a tint (gravel).
-function roadMaterial(map, { side = false, paint = true, color = 0xffffff } = {}) {
+function roadMaterial(map, { side = false, paint = true, color = 0xffffff, pale = null } = {}) {
   const m = new THREE.MeshStandardMaterial({ map, color, roughness: color === 0xffffff ? 0.88 : 0.97, polygonOffset: true,
     polygonOffsetFactor: side ? -1 : -2, polygonOffsetUnits: side ? -3 : -4 });
   m.onBeforeCompile = (shader) => {
@@ -1387,6 +1387,7 @@ function roadMaterial(map, { side = false, paint = true, color = 0xffffff } = {}
         float fx = max(fwidth(vRoad.x), 1e-4), fz = max(fwidth(along), 1e-4);
         float tone = rNoise(vec2(vRoad.x * 0.4, along / 23.0)) * 0.6 + rNoise(vec2(vRoad.x * 0.1, along / 71.0)) * 0.4;
         diffuseColor.rgb *= 0.9 + 0.2 * tone;
+        ${pale ? `diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${pale.join(', ')}) * (0.85 + 0.3 * tone), 0.85);   // paving, not asphalt` : ''}
         float lane = hw * 0.5, track = 1.0 - smoothstep(0.15, 0.55, abs(ax - lane));
         diffuseColor.rgb *= 1.0 - 0.07 * track;                        // polished wheel tracks
         diffuseColor.rgb *= 1.0 + 0.16 * smoothstep(hw - 0.55, hw, ax);  // dusty, untrodden edges
@@ -1400,7 +1401,7 @@ function roadMaterial(map, { side = false, paint = true, color = 0xffffff } = {}
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.80, 0.76), paint * ${paint ? '0.9' : '0.0'});
       }`);
   };
-  m.customProgramCacheKey = () => 'road-' + (paint ? 1 : 0) + (side ? 's' : '');   // the same onBeforeCompile source, another shader
+  m.customProgramCacheKey = () => 'road-' + (paint ? 1 : 0) + (side ? 's' : '') + (pale ? 'p' : '');   // the same onBeforeCompile source, another shader
   return m;
 }
 
@@ -1427,7 +1428,9 @@ function shoulderMaterial(detail) {
 // last 10 m and runs on under it, so the junction is filled.
 function sideRoadMaterials(map) {
   return [roadMaterial(map, { side: true }), roadMaterial(map, { side: true, paint: false }),
-    roadMaterial(map, { side: true, paint: false, color: 0xc9b493 })];
+    roadMaterial(map, { side: true, paint: false, color: 0xc9b493 }),
+    // a cycle path or a pedestrian street: pale, not a road's dark asphalt
+    roadMaterial(map, { side: true, paint: false, pale: [0.42, 0.38, 0.33] })];
 }
 
 // Where an arch goes: the first point from d0 (stepping `way`: 1 on, -1 back) within 150 m where

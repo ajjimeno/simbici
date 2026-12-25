@@ -4,8 +4,8 @@
 // here: plain arrays (tests/js/side-roads.test.mjs runs it under node).
 
 const ASPHALT_M = 4;                     // the asphalt texture's size (world.js)
-export const SIDE_LOOKS = ['painted', 'plain', 'gravel'];
-const SIDE_LIFT = [0.1, 0.08, 0.06];     // where two cross, the bigger road is on top
+export const SIDE_LOOKS = ['painted', 'plain', 'gravel', 'path'];
+const SIDE_LIFT = [0.1, 0.08, 0.06, 0.04];     // where two cross, the bigger road is on top
 const SIDE_STEP = 4;                     // m between the points that follow the ground
 export class SideRoads {
   constructor(list, origin) {
