@@ -1,0 +1,27 @@
+// The weather's look (simbici/web/weather.js) under node, run by tests/test_weather.py.
+import assert from 'node:assert/strict';
+
+const { weatherLook, FAIR } = await import(new URL('../../simbici/web/weather.js', import.meta.url));
+
+// no weather: today's fair-weather sky exactly (clouds cut at 0.57, haze 1/26000, full sun)
+const f = weatherLook(null);
+assert.ok(Math.abs(f.cut - 0.57) < 1e-9);
+assert.equal(f.fog, 1 / 26000);
+assert.equal(f.sun, 1); assert.equal(f.overcast, 0); assert.equal(f.turbidity, 1.8);
+assert.deepEqual(weatherLook(FAIR), f);
+
+// a clear day: fewer clouds, the same light
+const c = weatherLook({ cloud: 0, visibility: 50000, rain: 0 });
+assert.ok(c.cut > f.cut && c.sun === 1 && c.fog === 1 / 25000);
+
+// overcast: a covered sky, a weak sun, more light from the sky, greyer, hazier
+const o = weatherLook({ cloud: 1, visibility: 20000, rain: 0 });
+assert.ok(o.cut < 0.15 && o.overcast === 1);     // closed: no blue between the clouds
+assert.ok(o.sun < 0.35 && o.sky > 1.4 && o.grey > 0.8 && o.fog >= 1 / 14000);
+
+// rain under broken cloud still greys the light
+assert.ok(weatherLook({ cloud: 0.5, visibility: null, rain: 1 }).overcast >= 0.8);
+
+// fog: the visibility sets the haze
+assert.equal(weatherLook({ cloud: 1, visibility: 500, rain: 0 }).fog, 2 / 500);
+console.log('weather look ok');

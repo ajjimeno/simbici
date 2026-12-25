@@ -31,7 +31,7 @@ from . import ghost as ghosts
 from . import group as groups
 from . import keep_awake
 from . import netguard
-from . import farbuildings, mapillary, osm, road_ends, skyline, surface, wallphotos
+from . import farbuildings, mapillary, osm, road_ends, skyline, surface, wallphotos, weather
 from . import riders, sample_routes
 from . import training_api
 from . import motivation_api
@@ -540,6 +540,22 @@ class App:
         async with lock:
             data = await asyncio.to_thread(skyline.fetch, route, config.cache_dir(), DemSampler(self.tiles))
         return web.json_response(data if data else {"retry": True})
+
+    async def route_weather(self, request):
+        """The weather at a route's start now (weather.py): {"cloud", "visibility", "rain", "code"},
+        {"off": true} with it turned off, or {"none": true} when it can't be read."""
+        rid = request.match_info["id"]
+        try:
+            route = self.routes.get(rid)
+        except KeyError:
+            raise web.HTTPNotFound()
+        if not self.settings.weather_from_place:
+            return web.json_response({"off": True})
+        pts = route.get("points") or []
+        if not pts:
+            return web.json_response({"none": True})
+        data = await asyncio.to_thread(weather.fetch, pts[0][0], pts[0][1])
+        return web.json_response(data if data else {"none": True})
 
     async def _ground(self, route: dict) -> Optional[list]:
         """ground_along for a route, worked out once (the elevation tiles are read from disk)."""
@@ -1978,6 +1994,7 @@ def make_app(sim: bool = False, starter: bool = False) -> web.Application:
     r.add_post("/api/routes/samples", core.api_add_samples)
     r.add_get("/api/routes/{id}/scenery", core.route_scenery)
     r.add_get("/api/routes/{id}/skyline", core.route_skyline)
+    r.add_get("/api/routes/{id}/weather", core.route_weather)
     r.add_get("/api/workouts", core.list_workouts)
     r.add_post("/api/workouts", core.upload_workout)
     r.add_post("/api/workouts/import-zwift", core.import_zwift_workouts)
