@@ -48,6 +48,7 @@ release it becomes that version's section. Don't edit this file by hand.
 ### Changed
 - The ground within 50 m of the rider is sharper: grass gets tufts (dark clumps, lighter yellow-green tips) and bare ground a fine grit, where the aerial photo was a smooth smear.
 - California's coast ranges (the Santa Cruz Mountains west of the bay, Marin, Big Sur, the north coast) are drawn as redwood and Douglas fir forest with tanoak and madrone, not oak woodland. Redwoods are 35 to 60 m tall, with a narrow crown high on a bare trunk. Inland hills such as Diablo and Hamilton keep their oaks.
+- Where the ground falls away beside the road (a road built out from a mountainside, the outside of a hairpin), an embankment now runs from the road's edge down to the ground, so the road no longer hangs over the hillside (Sa Calobra, Cap de Formentor, Mt Buller).
 - Race server: when closing a rider's old, refused or banned connection fails, the reason is in the log (it was dropped silently).
 - Ride screen and phone companion: each number (power, heart rate, cadence, speed, distance, time, incline, W′bal, TSS, ghost) has an icon in its own colour; on narrow screens the icons stay when the labels go.
 - The incline number and its % are larger.
