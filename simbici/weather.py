@@ -18,21 +18,25 @@ from .osm import USER_AGENT
 log = logging.getLogger(__name__)
 
 URL = ("https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&elevation={ele}"
-       "&current=cloud_cover,visibility,precipitation,weather_code,snow_depth&timezone=GMT")
+       "&current=cloud_cover,visibility,precipitation,weather_code,snow_depth"
+       "&daily=snowfall_sum&past_days=2&forecast_days=1&timezone=GMT")
 KEEP_S = 1800
 _cache: dict[tuple, tuple[float, Optional[dict]]] = {}
 
 
 def parse(data) -> Optional[dict]:
     """Open-Meteo's answer -> {"cloud": 0..1, "visibility": m, "rain": mm/h, "code": WMO code,
-    "snow": [[elevation m, snow depth m], ...]}. A list of answers (the start, then the route's
+    "snow": [[elevation m, snow depth m, fresh snow cm (two days and today)], ...]}. A list of answers (the start, then the route's
     top): the weather is the start's, the snow each one's at its own height."""
     places = data if isinstance(data, list) else [data]
     snow = []
     for p in places:
         c = (p or {}).get("current") or {}
         if isinstance(c.get("snow_depth"), (int, float)) and isinstance((p or {}).get("elevation"), (int, float)):
-            snow.append([float(p["elevation"]), max(0.0, float(c["snow_depth"]))])
+            # the snow that fell over the last two days and today (cm): what the trees still carry
+            daily = ((p or {}).get("daily") or {}).get("snowfall_sum") or []
+            fresh = sum(float(x) for x in daily if isinstance(x, (int, float)))
+            snow.append([float(p["elevation"]), max(0.0, float(c["snow_depth"])), round(fresh, 1)])
     data = places[0] if places else {}
     cur = (data or {}).get("current") or {}
     cloud = cur.get("cloud_cover")

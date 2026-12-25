@@ -91,11 +91,13 @@ def test_the_snow_at_the_start_and_at_the_top_of_the_climb_in_one_request():
     answer = [{"elevation": 640.0, "current": {"cloud_cover": 40, "visibility": 24000, "precipitation": 0,
                                                "weather_code": 2, "snow_depth": 0.0}},
               {"elevation": 2150.0, "current": {"cloud_cover": 90, "visibility": 3000, "precipitation": 0.4,
-                                                "weather_code": 71, "snow_depth": 0.35}}]
+                                                "weather_code": 71, "snow_depth": 0.35},
+               "daily": {"snowfall_sum": [0.0, 2.5, 4.25]}}]
     w = weather.fetch(46.512, 8.03, 640.4, (46.53, 8.11, 2150.2), opener=_opener(answer, seen))
     assert "latitude=46.5,46.5" in seen[0] and "longitude=8.0,8.1" in seen[0] and "elevation=640,2150" in seen[0]
     assert w["cloud"] == 0.4 and w["visibility"] == 24000      # the weather: the start's
-    assert w["snow"] == [[640.0, 0.0], [2150.0, 0.35]]
+    assert w["snow"] == [[640.0, 0.0, 0.0], [2150.0, 0.35, 6.8]]     # (fresh: 6.75 cm, to 0.1)
+    assert "daily=snowfall_sum&past_days=2" in seen[0]
     # no height known: Open-Meteo's own terrain height ("nan")
     weather.fetch(10, 10, opener=_opener({"current": {"cloud_cover": 0}}, seen))
     assert "elevation=nan" in seen[-1]

@@ -124,3 +124,17 @@ console.log('ok: bushes');
   assert.ok(count('broadleaf', 10, 'shrub') > 700 && count('broadleaf', 150, 'broadleaf') === 1000);
 }
 console.log('trees by the sea ok');
+
+// leaves: bare in the northern winter, in leaf in summer; the south six months on; none lost in the tropics
+{
+  const { leafOff, DECIDUOUS } = await import(new URL('../../simbici/web/trees.js', import.meta.url));
+  assert.ok(leafOff(46.4, new Date(2026, 11, 25)) > 0.9);      // the Jura at Christmas
+  assert.equal(leafOff(46.4, new Date(2026, 6, 10)), 0);       // July
+  assert.equal(leafOff(-37, new Date(2026, 11, 25)), 0);       // Victoria at Christmas: summer
+  assert.ok(leafOff(-37, new Date(2026, 6, 10)) > 0.9);
+  assert.equal(leafOff(10, new Date(2026, 0, 10)), 0);
+  const a = leafOff(46, new Date(2026, 3, 1)), b = leafOff(46, new Date(2026, 4, 1));
+  assert.ok(a > b && b > 0 && a < 1, 'leaves come out through April');
+  assert.ok(DECIDUOUS.has('broadleaf') && !DECIDUOUS.has('oak') && !DECIDUOUS.has('eucalypt'));
+  console.log('leaf-off ok');
+}

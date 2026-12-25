@@ -22,6 +22,14 @@ export function snowLine(w) {
   return (below[below.length - 1][0] + lo) / 2;
 }
 
+// How much snow the trees carry (0..1): branches shed it within a day or two of falling, so it
+// follows the fresh snow (w.snow's third value: cm over the last two days and today), not what
+// lies on the ground; 1 cm starts it, 5 cm is a full load.
+export function treeSnow(w) {
+  const fresh = Math.max(0, ...(w && Array.isArray(w.snow) ? w.snow : []).map((p) => (Number.isFinite(p[2]) ? p[2] : 0)));
+  return smooth(fresh, 1, 5);
+}
+
 export function weatherLook(w) {
   const cloud = w && Number.isFinite(w.cloud) ? clamp(w.cloud, 0, 1) : FAIR.cloud;
   const rain = w && w.rain > 0 ? w.rain : 0;
@@ -42,5 +50,6 @@ export function weatherLook(w) {
     fog,
     turbidity: 1.8 + 8 * overcast,           // the sky shader: a white-grey, sunless sky
     snowLine: snowLine(w),
+    treeSnow: treeSnow(w),
   };
 }

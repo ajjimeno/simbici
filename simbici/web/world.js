@@ -19,7 +19,7 @@ import { farBridgeArrays, rgb } from './farbridges.js';
 import { levelRevisits } from './revisits.js';
 import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } from './uturn.js';
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
-import { treeRegion, treeMix, pickKind, seaKind, treeShape, CONE, groundDryness, bushShape, BUSH_BAND } from './trees.js';
+import { treeRegion, treeMix, pickKind, seaKind, treeShape, CONE, groundDryness, bushShape, BUSH_BAND, leafOff, DECIDUOUS } from './trees.js';
 import { mergeGeometries } from './vendor/jsm/utils/BufferGeometryUtils.js';
 import { hash2, pierGeometry, breakwaterParts, rowAngle } from './coast.js';
 import { Mesher, addBuilding, regionOf, drawAtlas, atlasPixels, sampleRoof, ATLAS, ATLAS_GLSL, setTriangulator, hashStr } from './buildings.js';
@@ -644,11 +644,13 @@ const SNOW_GLSL = (h, ny, jit) => `if (snowLine < 1e5) {
     }
   }`;
 
-// Snow lying on the trees above the snow line (snowU, SNOW_GLSL's): white on what faces up, the
-// green showing through on the sides and underneath.
-function snowyCrown(m, snowU) {
+// Snow lying on the evergreen trees above the snow line (snowU, SNOW_GLSL's) after a fresh fall
+// (treeSnowU: weather.js treeSnow): white on what faces up, the green showing through on the
+// sides and underneath.
+function snowyCrown(m, snowU, treeSnowU) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.snowLine = snowU;
+    sh.uniforms.treeSnow = treeSnowU;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSnY;\nvarying float vSnUp;')
       .replace('#include <project_vertex>', `#include <project_vertex>
         {
@@ -659,14 +661,42 @@ function snowyCrown(m, snowU) {
           vSnY = (wm * vec4(transformed, 1.0)).y;
           vSnUp = normalize(mat3(wm) * objectNormal).y;
         }`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSnY;\nvarying float vSnUp;\nuniform float snowLine;')
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vSnY;\nvarying float vSnUp;\nuniform float snowLine;\nuniform float treeSnow;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-        if (snowLine < 1e5) {
-          float s = smoothstep(snowLine - 50.0, snowLine + 50.0, vSnY) * smoothstep(0.05, 0.65, vSnUp);
+        if (snowLine < 1e5 && treeSnow > 0.0) {
+          float s = treeSnow * smoothstep(snowLine - 50.0, snowLine + 50.0, vSnY) * smoothstep(0.05, 0.65, vSnUp);
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.8, 0.83, 0.88), s * 0.72);
         }`);
   };
   m.customProgramCacheKey = () => 'snowy-crown';
+  return m;
+}
+
+// A deciduous tree's crown out of leaf (leafU: trees.js leafOff, 0 in leaf .. 1 bare): grey-brown
+// twigs, the sky and what is behind seen through them (cells of ~35 cm left out at random).
+function bareCrown(m, leafU) {
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.leafOff = leafU;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBareW;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        {
+          mat4 wm = modelMatrix;
+          #ifdef USE_INSTANCING
+            wm = modelMatrix * instanceMatrix;
+          #endif
+          vBareW = (wm * vec4(transformed, 1.0)).xyz;
+        }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBareW;\nuniform float leafOff;')
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        if (leafOff > 0.0) {
+          vec3 c = floor(mod(vBareW, 4096.0) / 0.35);
+          float h = fract(sin(dot(c, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+          if (h < leafOff * 0.72) discard;
+          float l = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.26, 0.22) * (0.7 + 0.6 * h), leafOff * 0.9);
+        }`);
+  };
+  m.customProgramCacheKey = () => 'bare-crown';
   return m;
 }
 
@@ -1700,6 +1730,8 @@ export class World {
     this.detail = detailTexture();
     this.dryU = { value: 0 };   // summer-dry grass on the ground (DRY_GLSL), set per route
     this.snowU = { value: 1e6 };   // the snow line, m above the sea (SNOW_GLSL; 1e6: no snow)
+    this.treeSnowU = { value: 0 };  // fresh snow on the evergreens (weather.js treeSnow)
+    this.leafU = { value: 0 };      // deciduous trees out of leaf (trees.js leafOff), set per route
     this.waterT = { value: 0 };   // seconds, for the water's moving ripples (wrapped: precision)
 
     // rider detail per preset (rider.js); our own rider may use ~/.simbici/models/rider.glb
@@ -2438,6 +2470,7 @@ export class World {
     this.scene.fog.color.lerp(grey, w.grey);
     this.scene.fog.density = w.fog;
     this.snowU.value = w.snowLine === Infinity ? 1e6 : w.snowLine === -Infinity ? -1e4 : w.snowLine;
+    this.treeSnowU.value = w.treeSnow;
     const su = this.sky.material.uniforms;
     su.turbidity.value = w.turbidity; su.mieCoefficient.value = 0.003 + 0.02 * w.overcast;
     if (this.clouds) {
@@ -2533,6 +2566,7 @@ export class World {
       if (d && !isNaN(d)) day = d;
     } catch { /* storage blocked */ }
     this.dryU.value = groundDryness(this.treeRegion, lat0, day, lon0);
+    this.leafU.value = leafOff(lat0, day);
     this.updateTiles(true);
   }
 
@@ -3228,7 +3262,10 @@ export class World {
       if (!these.length) continue;
       const n = these.length;
       const trunks = new THREE.InstancedMesh(kit.trunkG, kit.trunk, n);
-      const crown = new THREE.InstancedMesh(needle ? crowns.conifer : crowns.eucalypt, kit.crown, n);
+      // a broadleaf street or park tree loses its leaves where the region's own broadleaf trees do
+      // (planes and limes in the Jura; not Mallorca's or Victoria's evergreens)
+      const bare = !needle && (treeMix(this.treeRegion, 500).broadleaf || 0) >= 0.4;
+      const crown = new THREE.InstancedMesh(needle ? crowns.conifer : crowns.eucalypt, bare ? kit.bare : kit.crown, n);
       crown.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3);
       these.forEach(([x, z, h0], i) => {
         const r = (((Math.floor(x * 7.3) * 73856093) ^ (Math.floor(z * 5.1) * 19349663)) >>> 0) / 4294967296;
@@ -3243,6 +3280,7 @@ export class World {
         crown.setColorAt(i, col);
       });
       for (const o of [trunks, crown]) { o.castShadow = true; o.computeBoundingSphere(); out.push(o); }
+      if (bare && this.leafU.value >= 0.5) crown.castShadow = false;
     }
     return out;
   }
@@ -3482,7 +3520,8 @@ export class World {
     if (!this.treeMats) {
       const trunkG = new THREE.CylinderGeometry(0.16, 0.32, 1, 6, 1, true); trunkG.translate(0, 0.5, 0);
       this.treeMats = { trunkG, trunk: new THREE.MeshLambertMaterial({ color: 0x8f8373 }),   // grey-brown bark
-        crown: snowyCrown(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }), this.snowU) };
+        crown: snowyCrown(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }), this.snowU, this.treeSnowU),
+        bare: bareCrown(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }), this.leafU) };
     }
     this.crownG = this.crowns[k];
     return { hi: this.crowns[k], lo: this.crownsLo[k], ...this.treeMats };
@@ -3577,10 +3616,11 @@ export class World {
     for (const s of spots) if (s.sea < 200) s.windK = 0.55 + 0.45 * Math.max(0, s.sea - 60) / 140;
     t.treeData = [];
     const meshes = [];
-    for (const cone of [true, false]) {
-      const idx = []; kinds.forEach((k, i) => { if (CONE.has(k) === cone) idx.push(i); });
+    // the cones; the evergreen crowns; the deciduous ones (bare in winter: their own material)
+    for (const [cone, bare] of [[true, false], [false, false], [false, true]]) {
+      const idx = []; kinds.forEach((k, i) => { if (CONE.has(k) === cone && DECIDUOUS.has(k) === bare) idx.push(i); });
       if (!idx.length) continue;
-      const g = this.treeGroup(idx.map((i) => spots[i]), idx.map((i) => kinds[i]), cone);
+      const g = this.treeGroup(idx.map((i) => spots[i]), idx.map((i) => kinds[i]), cone, bare);
       t.treeData.push(g); meshes.push(...g.meshes);
     }
     return [...meshes, ...town];      // updateTreeLod sorts each group's meshes
@@ -3706,7 +3746,7 @@ export class World {
   // A tile's trees of one crown shape: every tree's place, trunk and crown matrices and colour
   // (updateTreeLod copies them into the meshes: near ones get a trunk and the full crown, far
   // ones the low-poly crown).
-  treeGroup(spots, kinds, cone) {
+  treeGroup(spots, kinds, cone, bare = false) {
     const n = spots.length, kit = this.treeMats;
     const d = { n, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n),
       trunk: new Float32Array(16 * n), crown: new Float32Array(16 * n), col: new Float32Array(3 * n) };
@@ -3726,13 +3766,15 @@ export class World {
     });
     const hiG = cone ? this.crowns.conifer : this.crowns.eucalypt, loG = cone ? this.crownsLo.conifer : this.crownsLo.eucalypt;
     const trunks = new THREE.InstancedMesh(kit.trunkG, kit.trunk, n);
-    const hi = new THREE.InstancedMesh(hiG, kit.crown, n), lo = new THREE.InstancedMesh(loG, kit.crown, n);
+    const cm = bare ? kit.bare : kit.crown;
+    const hi = new THREE.InstancedMesh(hiG, cm, n), lo = new THREE.InstancedMesh(loG, cm, n);
     for (const c of [hi, lo]) c.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3);
     // one bounding sphere for the group (the counts change, the sphere needn't)
     lo.instanceMatrix.array.set(d.crown); lo.computeBoundingSphere();
     const sph = lo.boundingSphere.clone(); sph.radius += 40;
     for (const c of [trunks, hi, lo]) { c.boundingSphere = sph.clone(); c.count = 0; c.instanceMatrix.setUsage(THREE.DynamicDrawUsage); }
-    trunks.castShadow = hi.castShadow = true;   // far crowns are outside the shadow box anyway
+    trunks.castShadow = true;
+    hi.castShadow = !bare || this.leafU.value < 0.5;   // (bare twigs: only the trunk's shadow; far crowns are outside the shadow box anyway)
     lo.castShadow = false;
     d.meshes = [trunks, hi, lo];
     return d;

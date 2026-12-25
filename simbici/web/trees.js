@@ -126,6 +126,19 @@ export function groundDryness(region, lat, date = new Date(), lon = 0) {
   return k * (DRY_MONTHS[i] * (1 - f) + DRY_MONTHS[(i + 1) % 12] * f);
 }
 
+// Deciduous trees ('broadleaf': beech, maple; the oaks here are holm and live oaks, evergreen like
+// the eucalypts and the conifers) lose their leaves in winter: how bare they are on `date` at
+// latitude `lat` (0 in leaf, 1 bare), by month in the north and six months on in the south;
+// none in the tropics, where they keep them.
+export const DECIDUOUS = new Set(['broadleaf']);
+const LEAF_OFF = [1, 1, 0.9, 0.45, 0.05, 0, 0, 0, 0, 0.1, 0.6, 0.95];   // the middle of Jan..Dec
+export function leafOff(lat, date = new Date()) {
+  if (Math.abs(lat) < 23.5) return 0;
+  const m = date.getMonth() + (date.getDate() - 1) / 31, mm = lat < 0 ? (m + 6) % 12 : m;
+  const i = Math.floor(mm), f = mm - i;
+  return LEAF_OFF[i] * (1 - f) + LEAF_OFF[(i + 1) % 12] * f;
+}
+
 // The bushes along the road: maquis and chaparral (dense, dark olive or grey-green) where
 // summers are dry, bramble and hazel (fresher green) elsewhere. rx: half-width, ry: half-height
 // (metres), hsl the colour before the imagery's tint.

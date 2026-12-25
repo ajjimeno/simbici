@@ -31,4 +31,11 @@ assert.equal(snowLine({ snow: [[640, 0], [2150, 0.01]] }), Infinity);
 assert.equal(snowLine({ snow: [[640, 0.2], [2150, 0.8]] }), -Infinity);
 assert.equal(snowLine({ snow: [[2150, 0.35], [640, 0]] }), 1395);
 assert.equal(weatherLook(null).snowLine, Infinity);
+// the trees: fresh snow only
+const { treeSnow } = await import(new URL('../../simbici/web/weather.js', import.meta.url));
+assert.equal(treeSnow(null), 0);
+assert.equal(treeSnow({ snow: [[640, 0.3, 0], [2150, 0.9, 0.4]] }), 0);     // old snow: bare branches
+assert.equal(treeSnow({ snow: [[640, 0, 0], [2150, 0.9, 8.5]] }), 1);
+assert.ok(treeSnow({ snow: [[2150, 0.5, 3]] }) > 0.3 && treeSnow({ snow: [[2150, 0.5, 3]] }) < 0.7);
+assert.equal(treeSnow({ snow: [[640, 0.2]] }), 0);                          // (no fresh value)
 console.log('weather look ok');
