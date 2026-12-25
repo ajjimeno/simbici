@@ -4,7 +4,7 @@
 
 export const CAR_LEN = 4.4, CAR_WIDTH = 1.8;
 const SLOT = 6.2;            // m of kerb per car (with the gap to the next)
-const FULL = 0.55;           // share of the slots taken
+const FULL = 0.7;            // share of the slots taken (town kerbs are mostly full)
 const JUNCTION = 9;          // m kept clear of the ridden road's edge (side streets)
 const CROSSING = 8;          // m along the road kept clear each side of a marked crossing
 const REACH = 5.2;           // m along the kerb past the car's middle that no other road may cross

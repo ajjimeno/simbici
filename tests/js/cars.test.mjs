@@ -17,7 +17,7 @@ const side = new SideRoads([
 const cars = parkedCars(side, town, far, rand);
 // on the main street, at both kerbs, about half the slots
 const main = cars.filter((c) => Math.abs(c[0]) < 10 && Math.abs(c[1] - 150) > 30);
-assert.ok(main.length > 28 && main.length < 60, String(main.length));   // 240 m: 39 slots a side, 55% taken
+assert.ok(main.length > 40 && main.length < 70, String(main.length));   // 240 m: 39 slots a side, 70% taken
 assert.ok(main.some((c) => c[0] > 0) && main.some((c) => c[0] < 0));
 assert.ok(main.every((c) => Math.abs(Math.abs(c[0]) - 2.85) < 1e-6));
 // none on the path; the 4 m lane is too narrow
@@ -43,7 +43,7 @@ const N = 41, geo = { n: N, x: new Float64Array(N), z: Float64Array.from({ lengt
   bridge: new Uint8Array(N), tunnel: new Uint8Array(N), length: 400, y: Float64Array.from({ length: N }, (_, i) => i * 0.5) };
 geo.x = new Float64Array(N).fill(1000);      // away from the side streets above
 const rc = parkedOnRoute(geo, side, town, rand);
-assert.ok(rc.length > 50 && rc.length < 110, String(rc.length));            // 340 m: 55 slots a side
+assert.ok(rc.length > 60 && rc.length < 100, String(rc.length));            // 340 m: 55 slots a side, 70%
 assert.ok(rc.every((c) => Math.abs(Math.abs(c[0] - 1000) - 3.85) < 1e-6));  // at the kerb, 3.85 m out
 assert.ok(rc.every((c) => c[1] >= 30 && c[1] <= 370));
 geo.half.fill(3.8);
