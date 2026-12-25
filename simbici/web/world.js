@@ -1124,7 +1124,13 @@ function terrainGeometry(b, dem, segs, road, skirt, carve = true, surf = null, c
     uv[k * 2] = u; uv[k * 2 + 1] = 1 - v;
   }
   if (road) clearRoad(pos, b, segs, road, !carve);
-  if (road && carve) fillRoad(pos, b, segs, road);
+  if (road && carve) {
+    fillRoad(pos, b, segs, road);
+    // a triangle (~19 m across) can reach from a pavement's outer edge, raised to the paving's
+    // top, over the road itself: the road wins (it was under the ground where a town street
+    // starts, Kings Mountain at Woodside)
+    clearRoad(pos, b, segs, road, false);
+  }
   const idx = [];
   for (let j = 0; j < segs; j++) for (let i = 0; i < segs; i++) {
     const a = j * n + i, b2 = a + 1, c = a + n, d = c + 1;
