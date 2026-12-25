@@ -789,6 +789,7 @@ class RouteGeo {
   // the spatial hash for "nearest road" queries
   reset() {
     this.half = new Float32Array(this.n).fill(ROAD_HALF);
+    this.paint = new Float32Array(this.n).fill(1);   // its painted lines: 1, or 0 on a lane or a street (osm.plain_road)
     this.bridge = new Uint8Array(this.n);
     this.tunnel = new Uint8Array(this.n);
     this.cell = 40;
@@ -854,6 +855,7 @@ class RouteGeo {
       this.half[i] = w ? Math.max(1.6, Math.min(4.6, w[2] / 2 - 0.15)) : ROAD_HALF;
       this.bridge[i] = this.d[i] >= 0 && this.d[i] <= this.length && inRange(sc.bridges, this.d[i]) ? 1 : 0;
       this.tunnel[i] = this.d[i] >= 0 && this.d[i] <= this.length && inRange(sc.tunnels, this.d[i]) ? 1 : 0;
+      this.paint[i] = inRange(sc.plain, Math.max(0, Math.min(this.length, this.d[i]))) ? 0 : 1;
     }
     // ease width changes over ~60 m so the road never steps
     const h = Float32Array.from(this.half);
@@ -861,6 +863,13 @@ class RouteGeo {
       let s = 0, c = 0;
       for (let k = Math.max(0, i - 3); k <= Math.min(this.n - 1, i + 3); k++) { s += h[k]; c++; }
       this.half[i] = s / c;
+    }
+    // the lines end over ~20 m where a painted road becomes a lane
+    const p = Float32Array.from(this.paint);
+    for (let i = 0; i < this.n; i++) {
+      let s = 0, c = 0;
+      for (let k = Math.max(0, i - 1); k <= Math.min(this.n - 1, i + 1); k++) { s += p[k]; c++; }
+      this.paint[i] = s / c;
     }
   }
   // out and back: past `turn` the same road, reversed; repeated, every 2 × turn starts again
@@ -1328,7 +1337,9 @@ function ribbon(geo, extra, lift, vScale, uMetres = 0) {
     const v = geo.d[i] / vScale;
     if (uMetres) uv.set([half / uMetres, v, -half / uMetres, v], i * 4);
     else uv.set([0, v, 1, v], i * 4);
-    road.set([half, geo.half[i], geo.d[i], half, -half, geo.half[i], geo.d[i], half], i * 8);
+    // the 4th: the strip's half-width; on the road itself (extra 0), its paint (roadMaterial)
+    const w = ex === 0 && geo.paint ? geo.paint[i] : half;
+    road.set([half, geo.half[i], geo.d[i], w, -half, geo.half[i], geo.d[i], w], i * 8);
     if (i < n - 1) { const k = i * 2; idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3); }
   }
   const g = new THREE.BufferGeometry();
@@ -1385,7 +1396,7 @@ function roadMaterial(map, { side = false, paint = true, color = 0xffffff } = {}
         float centre = (1.0 - smoothstep(0.06 - fx, 0.06 + fx, ax)) * dash * step(2.75, hw);
         float wear = rNoise(vec2(vRoad.x * 9.0, along * 1.7)) * 0.5 + rNoise(vec2(vRoad.x * 2.0, along * 0.3)) * 0.5;
         float paint = max(edge, centre) * (0.7 + 0.3 * smoothstep(0.1, 0.45, wear));   // worn, never gone
-        ${side ? 'paint *= clamp(vRoad.w, 0.0, 1.0);    // none across a junction (side-roads.js)' : ''}
+        paint *= clamp(vRoad.w, 0.0, 1.0);    // none across a junction (side-roads.js), none on a lane (RouteGeo.paint)
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.80, 0.76), paint * ${paint ? '0.9' : '0.0'});
       }`);
   };

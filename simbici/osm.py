@@ -28,7 +28,7 @@ OVERPASS = [
     "https://overpass.private.coffee/api/interpreter",
 ]
 USER_AGENT = "simbici/0.1 (source-available indoor cycling; route scenery)"
-VERSION = 15                # bump when the cached format changes (3: side roads, 4: shop fronts, 5: roadside, 6: trees, 7: names, 8: roads beside a path, 9: rides, 10: theatres, 11: power lines, 12: crossings 12 m apart, 13: railways, 14: motorways within 400 m, 15: streets on past the route's ends)
+VERSION = 16                # bump when the cached format changes (3: side roads, 4: shop fronts, 5: roadside, 6: trees, 7: names, 8: roads beside a path, 9: rides, 10: theatres, 11: power lines, 12: crossings 12 m apart, 13: railways, 14: motorways within 400 m, 15: streets on past the route's ends, 16: plain (unpainted) stretches)
 BUILDING_RADIUS = 250       # m either side of the route
 # one marked crossing per this many metres of road: a crossing mapped twice, or seen in several
 # street photos a few metres apart (mapillary.py), is one (a junction's two are 15 m and more apart)
@@ -802,6 +802,20 @@ def surface_of(tags: dict) -> str:
     return "paved"
 
 
+# Roads with no painted lines as a rule: country lanes, streets, tracks (OSM lane_markings says
+# otherwise where it's mapped).
+_PLAIN_ROADS = {"unclassified", "residential", "living_street", "road", "service", "track", "cycleway", "path"}
+
+
+def plain_road(tags: dict) -> bool:
+    """No edge lines or centre dashes on this road: its lane_markings, else its class (a lane
+    or street mapped with two lanes or more has them: OSM's lanes counts the marked ones)."""
+    m = tags.get("lane_markings")
+    if m in ("no", "yes"):
+        return m == "no"
+    return tags.get("highway", "") in _PLAIN_ROADS and not (_num(tags.get("lanes")) or 0) >= 2
+
+
 def road_name(tags: dict) -> Optional[str]:
     """What a street sign would say: the road's name, its number (ref) with it or alone."""
     name = (tags.get("name") or "").strip()
@@ -887,6 +901,7 @@ def build(route: dict, osm: dict, dem: Optional[Callable] = None) -> dict:
             for c in cells:
                 grid.setdefault(c, []).append((ri, k))
     width, bridge, surface, names, tunnel = [None] * n, [None] * n, [None] * n, [None] * n, [None] * n
+    plain = [None] * n
     ridden = set()          # the ways (objects) the route rides along: left out of the side roads
     for i in range(n):
         x, y = idx.p[i]
@@ -913,9 +928,10 @@ def build(route: dict, osm: dict, dem: Optional[Callable] = None) -> dict:
             # through a hill (not under a building, nor a culvert): the terrain above isn't the road
             tunnel[i] = True if t.get("tunnel", "no") not in ("no", "", "building_passage", "culvert") else None
             surface[i] = surface_of(t)
+            plain[i] = plain_road(t)
             names[i] = road_name(t)
     # fill short gaps (junctions, mapping seams) from the neighbours
-    for arr in (width, surface):
+    for arr in (width, surface, plain):
         last = None
         for i in range(n):
             if arr[i] is None:
@@ -1050,6 +1066,7 @@ def build(route: dict, osm: dict, dem: Optional[Callable] = None) -> dict:
         "bridges": bridges,
         "tunnels": tunnels,
         "surface": [r for r in _ranges(surface, d) if r[2] != "paved"],
+        "plain": [[a, b] for a, b, v in _ranges(plain, d, min_len=30) if v],
         "names": _name_ranges(names, d),
         "rails": rails,
         "buildings": blds,
