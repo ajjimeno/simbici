@@ -13,8 +13,9 @@ export const EMB_MIN = 0.35;    // m the ground must lie under the shoulder for 
 // geo: the ridden road (x, y, z, d, half, bridge, tunnel, n: RouteGeo); groundY(x, z): the
 // drawn ground; b: the tile's bounds {x0, x1, z0, z1} (the points whose road is on the tile);
 // surf: the road's drawn height over geo.y at the shoulder. Returns {pos, uv, idx} (uv: the
-// tile's own, so the bank takes its picture) or null.
-export function embankmentArrays(geo, groundY, b, surf = 0.02) {
+// tile's own, so the bank takes its picture) or null. roadNear(x, z): the nearest stretch of road
+// ({dist, half}: RouteGeo.nearest), so a bank stops short of another (the other leg of a hairpin).
+export function embankmentArrays(geo, groundY, b, surf = 0.02, roadNear = null) {
   const pos = [], uv = [], idx = [];
   const w = b.x1 - b.x0, h = b.z1 - b.z0;
   const push = (x, y, z) => { pos.push(x, y, z); uv.push((x - b.x0) / w, 1 - (z - b.z0) / h); return pos.length / 3 - 1; };
@@ -33,9 +34,12 @@ export function embankmentArrays(geo, groundY, b, surf = 0.02) {
       // out down the slope until the bank meets the ground (or EMB_MAX)
       let s = 0;
       for (let k = 1; k <= EMB_MAX * 2; k++) {
+        const r = roadNear && roadNear(ix + nx * (k / 2), iz + nz * (k / 2));
+        if (r && r.dist < r.half + EMB_OUT) break;      // another stretch of road: stop short of it
         s = k / 2;
         if (top - s / EMB_SLOPE <= groundY(ix + nx * s, iz + nz * s)) break;
       }
+      if (s === 0) { prev = null; continue; }
       const ox = ix + nx * s, oz = iz + nz * s;
       const cur = [push(ix, top, iz), push(ox, groundY(ox, oz) - 0.05, oz)];   // (a little into the ground: no seam)
       if (prev) {

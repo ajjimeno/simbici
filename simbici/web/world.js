@@ -2956,7 +2956,7 @@ export class World {
     }
     // a bank from the ridden road's shoulder down to the ground where it falls away, in the
     // tile's own material (its picture; steep: rock)
-    const e = embankmentArrays(this.geo, (x, z) => this.groundAt(x, z, t), t.bounds);
+    const e = embankmentArrays(this.geo, (x, z) => this.groundAt(x, z, t), t.bounds, 0.02, (x, z) => this.geo.nearest(x, z, 12));
     if (e) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(e.pos, 3));

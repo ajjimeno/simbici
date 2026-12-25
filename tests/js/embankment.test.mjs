@@ -67,5 +67,13 @@ assert.equal(embankmentArrays(geo, () => 100, b), null);
   const c = embankmentArrays(geo, ground, { x0: -100, x1: 100, z0: 50, z1: 100 });
   for (let i = 0; i < c.pos.length; i += 3) assert.ok(c.pos[i + 2] >= 45 && c.pos[i + 2] <= 105);
 }
+// another stretch of road 12 m west, down the cliff (a hairpin's other leg): the bank stops short of it
+{
+  const near = (x) => (Math.abs(x + 12) < Math.abs(x) ? { dist: Math.abs(x + 12), half: 3 } : { dist: Math.abs(x), half: 3 });
+  const c = embankmentArrays(geo, (x) => (x < -3.5 ? 40 : 100), b, 0.02, near);
+  for (let i = 1; i < c.pos.length / 3; i += 2) assert.ok(c.pos[i * 3] >= -12 + 3 + EMB_OUT, `short of the other road: ${c.pos[i * 3]}`);
+  // right against it: no bank
+  assert.equal(embankmentArrays(geo, (x) => (x < -3.5 ? 40 : 100), b, 0.02, (x) => ({ dist: Math.abs(x + 4.4), half: 0 })), null);
+}
 console.log('level, cliff, bridge, tile ok');
 void EMB_SLOPE;
