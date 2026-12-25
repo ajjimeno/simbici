@@ -141,6 +141,7 @@
       "water_from_overture": "Sea, lakes, rivers and beaches (Overture Maps)",
       "weather_from_place": "Clouds, light and haze as the weather is there now (Open-Meteo)",
       "cars": "Cars: parked in towns and coming the other way",
+      "people": "People on the pavements in towns",
       "furniture_from_mapillary": "Add street lamps, poles and signs seen in Mapillary photos (needs the Mapillary token)",
       "walls_from_mapillary": "Colour walls as Mapillary photos show them (needs the Mapillary token)",
       "accounts_url": "simbici accounts address (empty: no online account)",

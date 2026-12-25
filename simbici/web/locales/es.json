@@ -141,6 +141,7 @@
       "water_from_overture": "Mar, lagos, ríos y playas (Overture Maps)",
       "weather_from_place": "Nubes, luz y calima según el tiempo que hace allí ahora (Open-Meteo)",
       "cars": "Coches: aparcados en los pueblos y viniendo de frente",
+      "people": "Gente en las aceras de los pueblos",
       "furniture_from_mapillary": "Añadir farolas, postes y señales vistos en fotos de Mapillary (necesita el token de Mapillary)",
       "walls_from_mapillary": "Colorear las fachadas como se ven en las fotos de Mapillary (necesita el token de Mapillary)",
       "accounts_url": "Dirección de cuentas de simbici (vacía: sin cuenta en línea)",
