@@ -114,6 +114,15 @@ console.log('ok: bushes');
 // by the sea: redwoods keep back from the spray (scrub or a lesser conifer within 300 m),
 // broadleaf trees turn to scrub within 100 m, pines and firs stand tall on the shore
 {
+  // open coasts: few trees by the shore, all from 250 m; the map's woods stand
+  const cover = (sea, wood, want) => { let n = 0; for (let i = 0; i < 1000; i++) if (T.seaCover(sea, wood, i / 1000) === want) n++; return n; };
+  assert.equal(cover(10, false, 'tree') < 150, true);
+  assert.equal(cover(10, false, 'shrub') > 450, true);
+  assert.equal(cover(10, false, null) > 250, true);
+  assert.equal(cover(10, true, 'tree'), 1000);
+  assert.equal(cover(300, false, 'tree'), 1000);
+  assert.equal(cover(Infinity, false, 'tree'), 1000);
+  assert.ok(cover(200, false, 'tree') > 600);
   const count = (k, sea, want) => { let n = 0; for (let i = 0; i < 1000; i++) if (T.seaKind(k, sea, i / 1000) === want) n++; return n; };
   assert.equal(count('redwood', 20, 'redwood'), 0, 'no redwood on a bluff 20 m from the sea');
   assert.ok(count('redwood', 20, 'shrub') > 700);
