@@ -1479,12 +1479,24 @@ function withRoadVarying(shader) {
 // darker in the wheel tracks, with broad changes of tone every few tens of metres.
 // side: a road beside the route (drawn under the ridden one where they meet); paint: its lines;
 // color: a tint (gravel).
+// The rain on every road (world.js setWeather): wet 0..1, sky: the colour a wet road shows of the
+// sky (the horizon's haze), shared by all the roads' materials.
+const ROAD_WET = { wet: { value: 0 }, sky: { value: new THREE.Color(0xb9cbe0) } };
 function roadMaterial(map, { side = false, paint = true, color = 0xffffff, pale = null } = {}) {
   const m = new THREE.MeshStandardMaterial({ map, color, roughness: color === 0xffffff ? 0.88 : 0.97, polygonOffset: true,
     polygonOffsetFactor: side ? -1 : -2, polygonOffsetUnits: side ? -3 : -4 });
   m.onBeforeCompile = (shader) => {
     withRoadVarying(shader);
-    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    shader.uniforms.roadWet = ROAD_WET.wet;
+    shader.uniforms.roadSky = ROAD_WET.sky;
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float roadWet;\nuniform vec3 roadSky;\nfloat wetRefl = 0.0;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      // wet: the sky in the water on the road, strongest looking along it (Fresnel), more in the puddles
+      if (wetRefl > 0.0) {
+        float fres = pow(1.0 - abs(dot(normalize(vViewPosition), normal)), 4.0);
+        totalEmissiveRadiance += roadSky * (0.06 + 0.7 * fres) * wetRefl;
+      }`)
+      .replace('#include <map_fragment>', `#include <map_fragment>
       {
         float ax = abs(vRoad.x), hw = vRoad.y, along = vRoad.z;
         float fx = max(fwidth(vRoad.x), 1e-4), fz = max(fwidth(along), 1e-4);
@@ -1524,6 +1536,13 @@ function roadMaterial(map, { side = false, paint = true, color = 0xffffff, pale 
         float paint = max(edge, centre) * (0.7 + 0.3 * smoothstep(0.1, 0.45, wear));   // worn, never gone
         paint *= clamp(vRoad.w, 0.0, 1.0);    // none across a junction (side-roads.js), none on a lane (RouteGeo.paint)
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.80, 0.76), paint * ${paint ? '0.9' : '0.0'});
+        if (roadWet > 0.0) {
+          // puddles in the low spots off the wheel tracks; the asphalt darker, soaked
+          float pn = rNoise(vec2(vRoad.x * 0.7, along / 2.3)) * 0.65 + rNoise(vec2(vRoad.x * 2.1, along / 0.9)) * 0.35;
+          float puddle = smoothstep(0.6, 0.68, pn) * (1.0 - 0.8 * track) * smoothstep(0.3, 1.0, roadWet);
+          diffuseColor.rgb *= 1.0 - roadWet * (0.35 + 0.3 * puddle);
+          wetRefl = roadWet * (0.35 + 0.65 * puddle);
+        }
       }`);
   };
   m.customProgramCacheKey = () => 'road2-' + (paint ? 1 : 0) + (side ? 's' : '') + (pale ? 'p' : '');   // the same onBeforeCompile source, another shader
@@ -2471,6 +2490,8 @@ export class World {
     this.scene.fog.density = w.fog;
     this.snowU.value = w.snowLine === Infinity ? 1e6 : w.snowLine === -Infinity ? -1e4 : w.snowLine;
     this.treeSnowU.value = w.treeSnow;
+    ROAD_WET.wet.value = w.wet;
+    ROAD_WET.sky.value.copy(this.scene.fog.color);
     const su = this.sky.material.uniforms;
     su.turbidity.value = w.turbidity; su.mieCoefficient.value = 0.003 + 0.02 * w.overcast;
     if (this.clouds) {

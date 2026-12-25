@@ -38,4 +38,11 @@ assert.equal(treeSnow({ snow: [[640, 0.3, 0], [2150, 0.9, 0.4]] }), 0);     // o
 assert.equal(treeSnow({ snow: [[640, 0, 0], [2150, 0.9, 8.5]] }), 1);
 assert.ok(treeSnow({ snow: [[2150, 0.5, 3]] }) > 0.3 && treeSnow({ snow: [[2150, 0.5, 3]] }) < 0.7);
 assert.equal(treeSnow({ snow: [[640, 0.2]] }), 0);                          // (no fresh value)
+// wet roads: dry with no rain, wet when it rains, more in heavy rain; a rain code alone wets them
+const { wetness } = await import(new URL('../../simbici/web/weather.js', import.meta.url));
+assert.equal(wetness(null), 0);
+assert.equal(wetness({ cloud: 1, rain: 0, code: 3 }), 0);
+assert.ok(wetness({ cloud: 1, rain: 0.3, code: 61 }) >= 0.5 && wetness({ cloud: 1, rain: 3, code: 63 }) === 1);
+assert.equal(wetness({ cloud: 1, rain: 0, code: 80 }), 0.5);
+assert.equal(weatherLook(null).wet, 0);
 console.log('weather look ok');
