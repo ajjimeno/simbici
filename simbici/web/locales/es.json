@@ -1891,6 +1891,8 @@
       "start": "la salida",
       "finish": "la llegada",
       "foot": "pie de la subida {n} ({at})",
+      "foot_named": "pie de {name} ({at})",
+      "top_named": "cima de {name}, {ele} ({at})",
       "top": "cima de la subida {n}, {ele} ({at})"
     },
     "repeat": {

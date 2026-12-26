@@ -27,6 +27,8 @@ const s = partStops(r);
 assert.deepEqual(s.from.map((x) => [x.kind, x.m]), [['start', 0], ['foot', 3000], ['foot', 7000]]);
 assert.deepEqual(s.to.map((x) => [x.kind, x.m]), [['top', 5000], ['top', 8500], ['finish', 10000]]);
 assert.equal(partStops({ ...r, climbs: [] }), null);
+// each climb stop carries the climb's id (its name, when the pass at the top has one)
+assert.deepEqual(s.to.slice(0, 2).map((x) => x.id), ['3000-5000', '7000-8500']);
 
 // a saved choice snaps to the stops; a whole-route or backwards one is no part
 assert.deepEqual(fitPart(r, [7010, 8490]), [7000, 8500]);
