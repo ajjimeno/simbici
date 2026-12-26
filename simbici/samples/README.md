@@ -138,9 +138,9 @@ the D936 climbs to the D1005 above the col: a Cat 2 (6.9 km, 332 m, 4.8%, about 
 steepest) to 1,321 m, then about 1.5 km almost flat along the D1005 to the col. Published
 height of the col: 1,323 m.
 
-## California Alps: Monitor, Ebbetts and Carson passes (Markleeville, CA)
+## California Alps: Monitor, Ebbetts, Pacific Grade and Carson passes (Markleeville, CA)
 
-The five passes, one file per climb:
+One file per climb, and the Death Ride's whole course:
 
 | File | Climb | Distance | Climbing | Start → summit |
 | --- | --- | --- | --- | --- |
@@ -149,9 +149,17 @@ The five passes, one file per climb:
 | `ebbetts-pass-east.gpx` | Ebbetts Pass from Monitor Junction, CA 4 | 21.1 km | 910 m | 1,741 → 2,652 m |
 | `ebbetts-pass-west.gpx` | Ebbetts Pass from Hermit Valley, CA 4 | 8.1 km | 496 m | 2,167 → 2,665 m |
 | `carson-pass.gpx` | Carson Pass from Woodfords, CA 88 | 23.9 km | 917 m | 1,712 → 2,617 m |
+| `pacific-grade-east.gpx` | Pacific Grade from Hermit Valley, CA 4 | 4.8 km | 297 m | 2,162 → 2,458 m |
+| `pacific-grade-west.gpx` | Pacific Grade from Lake Alpine, CA 4 | 10.5 km | 263 m | 2,236 → 2,460 m |
+| `death-ride.gpx` | The Death Ride (Tour of the California Alps) course: from Turtle Rock Park, Monitor Pass both sides (turning at US 395), Ebbetts Pass and Pacific Grade out to the Lake Alpine turnaround, and back | 169.9 km | 4,076 m | 1,849 → 2,661 m |
 
 Published summit elevations: Monitor 2,534 m (8,314 ft), Ebbetts 2,661 m (8,730 ft),
-Carson 2,613 m (8,574 ft).
+Carson 2,613 m (8,574 ft), Pacific Grade 2,454 m (8,050 ft).
+
+The Death Ride course follows the organiser's 2026-27 description (Turtle Rock Park, "both sides of
+three mountain passes", "a turnaround point at Lake Alpine"; 103 miles): the climbs' order is the
+natural one from Markleeville. The organiser's climbing figure (14,000-15,000 ft) is higher than
+the elevation model's 13,400 ft, as such figures usually are.
 
 ## San Francisco Bay Area (CA)
 
