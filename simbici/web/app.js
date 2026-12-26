@@ -2188,6 +2188,14 @@ $('#btn-tour').onclick = () => startTour();
 // the first time simbici opens: the tour (not for someone who has ridden already, nor mid-ride)
 if (!tourSeen() && !app.riding && !app.spectating) {
   fetch('/api/activities').then(r => r.json()).then(list => {
-    if (!app.riding && !app.spectating && !(Array.isArray(list) && list.length) && !openModal()) startTour();
+    if (Array.isArray(list) && list.length) return;
+    // a dialog open as the page starts (Who's riding?, a restore): the tour waits for it, a minute at most
+    let tries = 30;
+    const go = () => {
+      if (app.riding || app.spectating || tourSeen()) return;
+      if (openModal() && --tries > 0) { setTimeout(go, 2000); return; }
+      if (!openModal()) startTour();
+    };
+    go();
   }).catch(() => {});
 }
