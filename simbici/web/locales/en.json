@@ -2335,6 +2335,10 @@
     "you_tag": "(you)",
     "draft_title": "Air drag saved by riding behind others",
     "draft": "Sheltered: −{pct}% air drag",
+    "cheer_title": "Give {name} a thumbs-up",
+    "cheered": "Thumbs-up to {name}",
+    "cheered_you": "{name} gave you a thumbs-up!",
+    "rider": "your fellow rider",
     "online": {
       "title": "Your online ride",
       "join_with": "Other riders join with the relay {relay} and the code {code}"

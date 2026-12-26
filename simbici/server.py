@@ -107,6 +107,7 @@ class App:
         # group rides: this rider's id on the network, the riders we host, the host we joined
         self.rider_id = secrets.token_hex(6)
         self.hub = groups.GroupHub(self.rider_id)
+        self.cheer: Optional[dict] = None     # the last thumbs-up we gave: {"to": id, "n": count}
         self.link: Optional[groups.GroupLink] = None
         self.lan = False                  # started with `serve --lan`: others can join us
         self.addresses: list[str] = []
@@ -234,13 +235,15 @@ class App:
         s = self.session
         name = self.settings.rider_name.strip() or "Rider"
         if s is None:
-            return {"id": self.rider_id, "name": name, "state": "menu", "look": self.settings.look or None}
+            return {"id": self.rider_id, "name": name, "state": "menu", "look": self.settings.look or None,
+                    "cheer": self.cheer}
         snap = s.snapshot()
         return {"id": self.rider_id, "name": name, "route_id": s.route.id, "route_name": s.route.name,
                 "route_hash": self._session_route_hash(s),
                 "out_and_back": bool(s.route.data.get("out_and_back")), "state": snap["state"],
                 "distance": snap["distance"], "speed_kmh": snap["speed_kmh"], "power": snap["power"],
-                "wkg": snap["wkg"], "elapsed": snap["elapsed"], "look": self.settings.look or None}
+                "wkg": snap["wkg"], "elapsed": snap["elapsed"], "look": self.settings.look or None,
+                "cheer": self.cheer}
 
     def _session_route_hash(self, s: RideSession) -> Optional[str]:
         """The fingerprint of the stored route a ride is on (worked out once per ride)."""
@@ -1105,6 +1108,18 @@ class App:
         self.settings.rider_name = str(d.get("name") or "").strip()[:24]
         self.settings.save()
         return web.json_response(self.group_info())
+
+    async def group_cheer(self, request):
+        """A thumbs-up to another rider in the group ride (they see it with our next state)."""
+        try:
+            d = await request.json()
+        except ValueError:
+            d = None
+        to = str(d.get("to") or "") if isinstance(d, dict) else ""
+        if not re.fullmatch(r"[A-Za-z0-9_-]{1,32}", to) or to == self.rider_id:
+            return web.json_response({"error": "no such rider"}, status=400)
+        self.cheer = {"to": to, "n": min(1_000_000, (self.cheer or {}).get("n", 0) + 1)}
+        return web.json_response({"ok": True})
 
     async def group_route(self, request):
         """Make sure we have the route another rider is on (copied from the host if needed).
@@ -2122,6 +2137,7 @@ def make_app(sim: bool = False, starter: bool = False) -> web.Application:
     r.add_post("/api/group/online", core.group_online)
     r.add_post("/api/group/name", core.group_name)
     r.add_post("/api/group/route", core.group_route)
+    r.add_post("/api/group/cheer", core.group_cheer)
     r.add_delete("/api/group", core.group_leave)
     r.add_get("/api/group/ws", core.group_ws)
     r.add_get("/api/race", core.race_status)

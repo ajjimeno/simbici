@@ -2335,6 +2335,10 @@
     "you_tag": "(tú)",
     "draft_title": "Resistencia del aire que te ahorras rodando a rueda",
     "draft": "A rebufo: −{pct} % de resistencia del aire",
+    "cheer_title": "Dale ánimos a {name}",
+    "cheered": "Ánimos para {name}",
+    "cheered_you": "¡{name} te da ánimos!",
+    "rider": "tu compañero",
     "online": {
       "title": "Tu salida en línea",
       "join_with": "Los demás se unen con el relé {relay} y el código {code}"

@@ -60,6 +60,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - Mountain event plan: a 12-week training plan that ends on your event's date (a gran fondo, the Death Ride, the Marmotte), built around a weekly long ride with long climbs that grows to 5 hours, then a taper; the plan shows the days to go.
 - Rain and snow now fall around you when the weather at the route's place has them (from Open-Meteo): rain in streaks, snow in slow, drifting flakes, more of them the heavier it falls.
 - A first-ride tour: the first time simbici opens, ten short steps light up where things are (routes, importing, devices, your rider settings, workouts, the ride bar, the keys while riding, activities). The ? button at the top of the menu shows it again. English and Spanish.
+- Group rides: a thumbs-up button beside each rider in the list gives them a thumbs-up, and they see who cheered them.
 - Guides with screenshots, in English and Spanish: [your first ride](docs/guides/first-ride.md) (install to the end of the ride) and [training for a mountain event](docs/guides/mountain-event.md) (riding part of the course, Time & food, altitude, the event plan), linked from the README. `scripts/readme_shots.py` takes their pictures.
 - Time & food names the climbs in the app's language ("Subida 1", not "Climb 1").
 - Race server: when closing a rider's old, refused or banned connection fails, the reason is in the log (it was dropped silently).
