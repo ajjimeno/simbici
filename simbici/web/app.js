@@ -2238,7 +2238,10 @@ $('#btn-tour').onclick = () => startTour();
 app.tourState = 'off';
 if (!tourSeen() && !app.riding && !app.spectating) {
   app.tourState = 'asking';
-  fetch('/api/activities').then(r => r.json()).then(list => {
+  // (a fetch can fail while the page is still loading everything else: try again a few times)
+  const activities = (n = 5) => fetch('/api/activities').then(r => r.json())
+    .catch(e => { if (n <= 1) throw e; app.tourState = `asking again: ${e && e.message}`; return new Promise(ok => setTimeout(ok, 2000)).then(() => activities(n - 1)); });
+  activities().then(list => {
     if (Array.isArray(list) && list.length) { app.tourState = 'has rides'; return; }
     // a dialog open as the page starts (Who's riding?, a restore): the tour waits for it, 3 minutes at most
     let tries = 90;
