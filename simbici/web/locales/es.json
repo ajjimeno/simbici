@@ -413,7 +413,12 @@
     "rider_switch_restoring": "Hay una restauración en curso: prueba dentro de un momento.",
     "rider_switch_unavailable": "Este simbici no puede cambiar de ciclista. Arráncalo con simbici serve.",
     "rider_changed": "Ahora pedalea otro ciclista: la página se vuelve a cargar.",
-    "rider_switching": "Cambiando de ciclista: un momento."
+    "rider_switching": "Cambiando de ciclista: un momento.",
+    "intervals_calendar_failed": "intervals.icu no ha enviado el calendario ({status})",
+    "intervals_workout_gone": "Ese entrenamiento ya no está en tu calendario de intervals.icu",
+    "intervals_workout_failed": "intervals.icu no ha enviado el entrenamiento ({status})",
+    "intervals_workout_unreadable": "intervals.icu ha enviado un entrenamiento que simbici no puede leer",
+    "intervals_unreachable": "No se puede conectar con intervals.icu"
   },
   "progress": {
     "rider_type": {
@@ -1906,7 +1911,23 @@
       "surge_n": "Cambio de ritmo {i}/{n}"
     },
     "import_title": "Entrenamientos en .zwo, .erg, .mrc o FIT",
-    "import_workout": "Importar entrenamiento"
+    "import_workout": "Importar entrenamiento",
+    "intervals": {
+      "button": "De intervals.icu",
+      "title": "Los entrenamientos planificados en tu calendario de intervals.icu (tu clave de API en Ciclista)",
+      "heading": "Planificados en intervals.icu",
+      "col_date": "Día",
+      "col_name": "Entrenamiento",
+      "col_time": "Tiempo",
+      "col_load": "Carga",
+      "import": "Importar",
+      "again": "Importar otra vez",
+      "done": "En la biblioteca",
+      "none": "No hay salidas planificadas en tu calendario de intervals.icu en las dos próximas semanas.",
+      "failed": "No se pudo leer tu calendario de intervals.icu",
+      "imported": "{name} está en tus entrenamientos",
+      "replaced": "{name} actualizado en tus entrenamientos"
+    }
   },
   "devices": {
     "scan": "Buscar dispositivos",

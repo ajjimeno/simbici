@@ -737,6 +737,41 @@ const workoutEditor = initWorkoutEditor({ app, toast, drawWorkout, zoneColor, es
   updateSelection: () => updateSelection() });
 $('#btn-new-workout').onclick = () => workoutEditor.open();
 
+// intervals.icu: the next two weeks' planned rides (intervals_plan.py), each imported into the
+// library with one click (again: replaced, the coach may have changed it)
+const icuDlg = $('#icu-dialog');
+async function openIntervals() {
+  let j;
+  try {
+    const r = await fetch('/api/workouts/intervals');
+    j = await r.json();
+    if (!r.ok) { toast(errorText(j, t('workouts.intervals.failed')), 7000); return; }
+  } catch { toast(t('workouts.intervals.failed')); return; }
+  const list = j.workouts || [];
+  icuDlg.innerHTML = `<div class="box wide"><h2>${t('workouts.intervals.heading')}</h2>
+    ${list.length ? `<table class="iv"><tr><th>${t('workouts.intervals.col_date')}</th><th>${t('workouts.intervals.col_name')}</th><th>${t('workouts.intervals.col_time')}</th><th>${t('workouts.intervals.col_load')}</th><th></th></tr>
+      ${list.map(w => `<tr><td>${esc(w.date ? fmt.date(new Date(w.date + 'T12:00:00'), { weekday: 'short', day: 'numeric', month: 'short' }) : '')}</td>
+        <td>${esc(w.name)}${w.description ? `<br><small class="hint">${esc(w.description.slice(0, 140))}</small>` : ''}</td>
+        <td>${w.duration_s ? fmtTime(w.duration_s) : '--'}</td><td>${w.load ?? '--'}</td>
+        <td><button data-icu="${w.id}">${w.imported ? t('workouts.intervals.again') : t('workouts.intervals.import')}</button></td></tr>`).join('')}</table>`
+      : `<p class="hint">${t('workouts.intervals.none')}</p>`}
+    <div class="row"><button id="icu-close">${t('common.close')}</button></div></div>`;
+  icuDlg.classList.remove('hidden');
+  $('#icu-close').onclick = () => { icuDlg.classList.add('hidden'); icuDlg.innerHTML = ''; };
+}
+icuDlg.addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-icu]'); if (!b) return;
+  b.disabled = true;
+  const r = await fetch(`/api/workouts/intervals/${encodeURIComponent(b.dataset.icu)}`, { method: 'POST' }).catch(() => null);
+  const j = r ? await r.json().catch(() => ({})) : {};
+  b.disabled = false;
+  if (!r || !r.ok) { toast(errorText(j, t('workouts.intervals.failed')), 7000); return; }
+  b.textContent = t('workouts.intervals.done');
+  toast(t(j.replaced ? 'workouts.intervals.replaced' : 'workouts.intervals.imported', { name: j.name }));
+  await loadWorkouts();
+});
+$('#btn-intervals').onclick = openIntervals;
+
 $('#btn-import-zwift').onclick = async () => {
   const j = await (await fetch('/api/workouts/import-zwift', { method: 'POST' })).json();
   if (!j.results.length) toast(t('workouts.zwift_none'), 6000);

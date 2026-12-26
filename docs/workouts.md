@@ -13,6 +13,11 @@ workout editor.
 - Built-in workouts are original sessions in the standard `.zwo` format.
 - **Your Zwift custom workouts**: Workouts → *Import from my Zwift folder* (it looks in
   `Documents/Zwift/Workouts`), or `simbici workout import-zwift [FOLDER]`.
+- **Your intervals.icu calendar**: Workouts → *From intervals.icu* lists the rides planned for
+  the next two weeks (by you or your coach), with their day, time and load; *Import* puts one in
+  your workouts, and *Import again* replaces it after it was changed on intervals.icu. It uses the
+  API key under Rider (intervals.icu → Settings → Developer), sent to intervals.icu only. Runs,
+  notes and other events are left out.
 - **Any `.zwo` file**: drag and drop it into the app, or `simbici workout add file.zwo`.
   Free `.zwo` files are easy to find online, and TrainerRoad / intervals.icu / WhatsOnZwift can
   export them.
