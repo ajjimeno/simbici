@@ -673,11 +673,48 @@ const SNOW_GLSL = (h, ny, jit) => `if (snowLine < 1e5) {
 // Snow lying on the evergreen trees above the snow line (snowU, SNOW_GLSL's) after a fresh fall
 // (treeSnowU: weather.js treeSnow): white on what faces up, the green showing through on the
 // sides and underneath.
+// Trees in the wind: the crowns lean downwind and sway (~0.4 Hz) in slow gusts, each tree in
+// its own phase. Wind from the place's weather (setWeather), else a breeze.
+export const SWAY_U = {
+  swayT: { value: 0 },
+  swayWind: { value: new THREE.Vector3(0.6, 0, 0) },   // downwind (x east, z south) times m/s
+};
+const SWAY_GLSL = `
+        {
+          mat4 swm = modelMatrix;
+          #ifdef USE_INSTANCING
+            swm = modelMatrix * instanceMatrix;
+          #endif
+          // a crown moves mostly as a whole, its top a little more: by its own size S (m), so a big
+          // tree's top travels further than a shrub's; the trunk under it stays (hidden in the crown)
+          vec3 org = (swm * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+          vec4 wp = swm * vec4(transformed, 1.0);
+          float S = length(swm[1].xyz), ws = min(15.0, length(swayWind));
+          if (ws > 0.01) {
+            float up = clamp((wp.y - org.y) / S + 0.5, 0.0, 1.5);
+            float ph = dot(org.xz, vec2(0.37, 0.23));
+            float gust = 0.65 + 0.35 * sin(swayT * 0.31 + ph * 0.11);
+            float k = 0.006 * S * ws * gust * (0.45 + 0.55 * up);
+            float osc = sin(swayT * 2.5 + ph) * 0.7 + sin(swayT * 4.1 + ph * 1.7) * 0.2;
+            vec3 dir = swayWind / length(swayWind), side = vec3(-dir.z, 0.0, dir.x);
+            wp.xyz += (dir * (1.0 + osc) + side * 0.25 * sin(swayT * 1.9 + ph * 2.3)) * k;
+            mvPosition = viewMatrix * wp;
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        }`;
+function sway(sh) {
+  Object.assign(sh.uniforms, SWAY_U);
+  if (!sh.vertexShader.includes('#include <project_vertex>')) throw new Error('sway: shader changed');
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float swayT;\nuniform vec3 swayWind;')
+    .replace('#include <project_vertex>', '#include <project_vertex>' + SWAY_GLSL);
+}
+
 function snowyCrown(m, snowU, treeSnowU) {
   m.onBeforeCompile = (sh) => {
     cloudShadow(sh);      // the clouds' shadows drift over it
     sh.uniforms.snowLine = snowU;
     sh.uniforms.treeSnow = treeSnowU;
+    sway(sh);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vSnY;\nvarying float vSnUp;')
       .replace('#include <project_vertex>', `#include <project_vertex>
         {
@@ -705,6 +742,7 @@ function bareCrown(m, leafU) {
   m.onBeforeCompile = (sh) => {
     cloudShadow(sh);      // the clouds' shadows drift over it
     sh.uniforms.leafOff = leafU;
+    sway(sh);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBareW;')
       .replace('#include <project_vertex>', `#include <project_vertex>
         {
@@ -916,12 +954,13 @@ function makeClouds() {
     painted = key; paint(cut, grey); tex.needsUpdate = true;
   };
   mesh.userData.tex = tex;
+  mesh.userData.wind = wind;
   mesh.userData.drift = new THREE.Vector2();
   mesh.userData.update = (camera, dt, baseEle) => {
     t += dt;
-    mesh.userData.drift.set(wind.x * t, wind.y * t);
+    const dr = mesh.userData.drift.addScaledVector(wind, dt);    // (the wind may change: integrated)
     mesh.position.set(camera.position.x, Math.max(baseEle, camera.position.y) + 2600, camera.position.z);
-    tex.offset.set((camera.position.x - wind.x * t) / TILE, -(camera.position.z - wind.y * t) / TILE);
+    tex.offset.set((camera.position.x - dr.x) / TILE, -(camera.position.z - dr.y) / TILE);
   };
   return mesh;
 }
@@ -2721,6 +2760,11 @@ export class World {
   // The weather at the route's place now (weather.py), or null: the fair-weather sky.
   setWeather(w) {
     this.weather = w && Number.isFinite(w.cloud) ? w : null;
+    // the trees lean and the clouds drift with the place's wind (from where it blows: toward +180°)
+    const ws = this.weather && Number.isFinite(w.wind) ? w.wind : 0.6;
+    const to = THREE.MathUtils.degToRad(((this.weather && Number.isFinite(w.wind_from) ? w.wind_from : 270) + 180) % 360);
+    SWAY_U.swayWind.value.set(Math.sin(to), 0, -Math.cos(to)).multiplyScalar(Math.max(0.6, ws));
+    if (this.clouds) this.clouds.userData.wind.set(Math.sin(to), -Math.cos(to)).multiplyScalar(Math.max(2, ws * 1.8));
     this.sunLighting();
   }
 
@@ -4401,6 +4445,7 @@ export class World {
     }
     if (this.clouds) {
       this.clouds.userData.update(this.camera, dt, this.geo ? this.geo.y[0] : 0);
+      SWAY_U.swayT.value += dt;
       const dr = this.clouds.userData.drift;
       CLOUD_U.cloudU.value.set(dr.x, dr.y, this.clouds.position.y, this.cloudShadowK ?? 0.45);
       CLOUD_U.cloudSun.value.copy(this.sun).normalize();
