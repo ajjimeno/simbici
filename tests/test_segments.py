@@ -82,3 +82,48 @@ def test_live_tracker_compares_with_best_metre_by_metre():
     assert s["vs_pb_s"] == pytest.approx(20, abs=3)
     assert tr.state(800, 3500) is None                                # no more climbs
     assert SegmentTracker([], {}, lambda a: None).state(0, 0) is None
+
+
+def road(parts, step=20.0, bend_at=None):
+    """profile() laid out on the ground: east along the equator, turning north at ``bend_at`` m."""
+    pts = profile(parts, step)
+    for p in pts:
+        d = p[3]
+        if bend_at is not None and d > bend_at:
+            p[0], p[1] = (d - bend_at) / 110540.0, bend_at / 111320.0
+        else:
+            p[1] = d / 111320.0
+    return pts
+
+
+def test_sprints_on_flat_straight_road_away_from_climbs():
+    pts = road([(6000, 0), (2000, 6), (6000, 0.5)])
+    cs = find_climbs(pts)
+    sp = segments.find_sprints(pts, cs)
+    assert 1 <= len(sp) <= segments.SPRINT_MAX
+    for s in sp:
+        assert s["category"] == "Sprint" and s["id"].startswith("s") and s["length_m"] == pytest.approx(500, abs=21)
+        assert s["start_m"] >= segments.SPRINT_FROM_M
+        assert all(s["end_m"] <= c["start_m"] - 199 or s["start_m"] >= c["end_m"] + 199 for c in cs)
+    starts = [s["start_m"] for s in sp]
+    assert starts == sorted(starts) and all(b - a >= segments.SPRINT_GAP_M for a, b in zip(starts, starts[1:]))
+    assert [s["name"] for s in sp] == ([f"Sprint {n}" for n in range(1, len(sp) + 1)] if len(sp) > 1 else ["The sprint"])
+
+
+def test_no_sprints_on_climbs_short_roads_or_bends():
+    assert segments.find_sprints(road([(8000, 5)]), find_climbs(road([(8000, 5)]))) == []
+    assert segments.find_sprints(road([(900, 0)]), []) == []
+    # a right-angle bend in the only flat stretch long enough
+    bent = road([(1400, 0)], bend_at=850)
+    assert segments.find_sprints(bent, []) == []
+    assert segments.find_sprints(road([(1400, 0)]), []) != []
+
+
+def test_sprints_are_timed_with_speed_and_bests(tmp_path):
+    pts = road([(6000, 0)])
+    sp = segments.find_sprints(pts, [])
+    r = time_segments(ride(speed_flat=12.5, pts=pts), sp)[0]
+    assert r["category"] == "Sprint" and r["speed_kmh"] == pytest.approx(45, abs=1)
+    assert r["time_s"] == pytest.approx(40, abs=2)
+    climbs_only = time_segments(ride(pts=road([(1000, 0), (2000, 6), (1000, 0)])), find_climbs(road([(1000, 0), (2000, 6), (1000, 0)])))
+    assert all("speed_kmh" not in x for x in climbs_only)

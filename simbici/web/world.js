@@ -1996,6 +1996,7 @@ export class World {
     for (const o of [this.road, this.shoulder, this.startArch, this.finishArch, ...(this.furniture || [])]) if (o) this.dropObject(o);
     this.furniture = [];
     this.dropClimbSigns(); this.signSpec = null;
+    this.setSprints([]);
     this.road = this.shoulder = this.startArch = this.finishArch = null;
     for (const m of this.sideMats || []) m.dispose();   // their texture went with the road's
     this.sideMats = null; this.sideRoads = null; this.rsTiles = null; this.roadsideCrossings = null; this.town = null;
@@ -2111,7 +2112,7 @@ export class World {
     this.scenery = sc;
     if (Array.isArray(sc.ground)) this.groundRoad = this.geo.toGround(sc.ground, sc.bridges, sc.tunnels);
     this.geo.setEnds(sc.ends);
-    for (const a of [this.startArch, this.finishArch]) if (a && Number.isFinite(a.userData.d)) a.position.y = this.geo.at(a.userData.d).y;
+    for (const a of [this.startArch, this.finishArch, ...(this.sprintArches || [])]) if (a && Number.isFinite(a.userData.d)) a.position.y = this.geo.at(a.userData.d).y;
     this.uturns = null;
     this.geo.applyScenery(sc);
     this.sideRoads = Array.isArray(sc.roads) && sc.roads.length ? new SideRoads(sc.roads, this.origin) : null;
@@ -3303,6 +3304,17 @@ export class World {
   // The arch goes square across the road on the first straight stretch from d (back from the end
   // for the finish): a route can begin with a turn or a short spur (Mt Donna Buang's turns back
   // after 15 m), where an arch would stand askew across the junction.
+  // Sprints (segments.find_sprints): a purple SPRINT arch where each starts and where it ends.
+  setSprints(sprints) {
+    for (const a of this.sprintArches || []) this.dropObject(a);
+    this.sprintArches = [];
+    if (!this.geo) return;
+    for (const s of sprints || []) {
+      if (!(s.end_m < this.geo.length)) continue;
+      this.sprintArches.push(this.placeArch('SPRINT', 0x6b3fc4, s.start_m), this.placeArch('SPRINT', 0x6b3fc4, s.end_m));
+    }
+  }
+
   placeArch(text, color, d) {
     const g = this.geo, back = d >= g.length;
     const spot = archSpot((x) => { const p = g.at(x); return [p.x, p.z]; }, g.length, back ? g.length - 15 : d, back ? -1 : 1);

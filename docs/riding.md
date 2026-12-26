@@ -105,6 +105,11 @@ the trainer's growing resistance until it stalls, as on a real trainer, unless E
   The climb panel shows the climb you're on, the distance to the top, and your time against your best
   on it, metre by metre. After the ride every completed climb gets its time, watts and VAM, with
   🏆 for a personal record.
+- **Sprints**: the flattest, straightest 500 m of road on a route (up to three, at least
+  4 km apart and away from the climbs) are sprints, with a purple SPRINT arch where each starts
+  and ends. The climb panel shows one as you get near (distance to the line, your time, your
+  best and how far ahead or behind it you are), and the ride's summary lists each sprint's time,
+  power and average speed with your personal best, like the climbs. Hilly roads may have none.
 - **Climb signs**: on every categorised climb, a roadside plate every km (every mile in
   imperial units) with the distance to the top and the grade of the next km, banded green,
   blue, red or black like the signs on the French and Spanish cols; at the top a summit sign

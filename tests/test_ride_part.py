@@ -59,3 +59,11 @@ def test_climb_records_count_on_parts_and_the_whole_route(tmp_path):
     part = part_of(r, 2500, 9000, climbs)
     b = segments.best_times(tmp_path, "r1", part["part_climbs"], part_from=2500)
     assert b[cid]["time_s"] == 380 and b[cid]["shift"] == -3500
+
+
+def test_part_keeps_the_whole_routes_sprints_inside_it():
+    r = {"id": "r", "name": "R", "points": [[0, i * 100 / 111320.0, 10.0, i * 100.0] for i in range(121)]}
+    sprints = [{"id": "s1000-1500", "start_m": 1000.0, "end_m": 1500.0}, {"id": "s9000-9500", "start_m": 9000.0, "end_m": 9500.0}]
+    p = part_of(r, 800, 5000, [], sprints)
+    assert p["part_sprints"] == [{"id": "s1000-1500", "start_m": 200.0, "end_m": 700.0}]
+    assert "part_sprints" not in part_of(r, 800, 5000, [])

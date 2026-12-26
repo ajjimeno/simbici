@@ -2049,7 +2049,9 @@
       "efforts": {
         "one": "ridden once",
         "other": "ridden {count} times, best shown"
-      }
+      },
+      "sprint": "Sprint",
+      "title_sprints": "Climbs and sprints"
     },
     "stats": {
       "distance": "Distance",
@@ -2234,7 +2236,12 @@
     "not_saved": "Not saved",
     "not_saved_title": "Test ride: it won't be saved",
     "side_left": "Riding on the left",
-    "side_right": "Riding on the right"
+    "side_right": "Riding on the right",
+    "sprint": {
+      "to_line": "{dist} to the line",
+      "name_one": "The sprint",
+      "name_n": "Sprint {n}"
+    }
   },
   "ride_devices": {
     "button": "Devices",
