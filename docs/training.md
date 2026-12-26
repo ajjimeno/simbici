@@ -89,6 +89,22 @@ The Progress tab reads a small cache, `training/index.json` (each ride's date, T
 efforts), updated with new or changed rides when it is opened and rebuilt from `activities/`
 if it is deleted; a few hundred rides take a second or two the first time.
 
+### Progression levels
+
+The Progress tab shows a level of 1-10 for each kind of effort: endurance, tempo, sweet spot,
+threshold, VO2max and anaerobic (like TrainerRoad's progression levels).
+
+- Each workout interval counts in the zone of its target (as a share of the ride's FTP: tempo
+  76-87 %, sweet spot 88-94 %, threshold 95-105 %, VO2max 106-120 %, anaerobic over that), when
+  you rode it well: an [execution score](workouts.md#execution-score) of 70 or more.
+- A ride's level in a zone grows with its time there and its longest interval there: 3 × 10 min
+  of sweet spot is about 4, 2 × 20 min about 5.4, 2 × 40 min about 8.8; 5 × 3 min at VO2max about 5.
+- Your level is your best ride of the last 90 days, fading 0.15 a week once that ride is over two
+  weeks old: what you can do now. Free rides (no targets) don't count.
+- Old rides count too: the levels are worked out from each ride's samples.
+
+To progress, pick a workout a little above your level in the zone you are working on.
+
 ## Goals & achievements
 
 On by default and kept out of the way; untick *Goals & achievements* in the Rider tab to turn it
