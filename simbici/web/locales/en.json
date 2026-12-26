@@ -193,7 +193,8 @@
       "corner_braking": "Brake for corners on descents: slow down before tight bends (never in races)",
       "cp_w": "Critical power for W′bal (W, 0 = FTP)",
       "w_prime_kj": "W′: work above critical power (kJ)",
-      "hud_training": "Training numbers on the ride screen (W′bal, TSS, IF, NP)"
+      "hud_training": "Training numbers on the ride screen (W′bal, TSS, IF, NP)",
+      "time_of_day": "Time of day: where the sun is"
     },
     "option": {
       "virtual_shifting": {
@@ -227,6 +228,11 @@
       "climb_milestones_every": {
         "10": "10% of the climb",
         "25": "25% of the climb"
+      },
+      "time_of_day": {
+        "morning": "Mid-morning",
+        "noon": "Midday",
+        "evening": "Evening (low sun, long shadows)"
       }
     },
     "quality": {

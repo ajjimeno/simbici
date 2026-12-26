@@ -205,7 +205,8 @@ _NON_NEGATIVE = {"bike_weight_kg", "crr", "trainer_difficulty", "cp_w"}
 # the ride screen's text sizes (100%, 125%, 150%: web/app.js HUD_TEXT_SIZES)
 HUD_TEXT_SIZES = ("normal", "large", "xlarge")
 # Settings that are one of a few choices: anything else is refused (keeps the current value)
-_CHOICES = {"climb_milestones": ("off", "visual", "voice"), "climb_milestones_every": (10, 25)}
+_CHOICES = {"climb_milestones": ("off", "visual", "voice"), "climb_milestones_every": (10, 25),
+            "time_of_day": ("morning", "noon", "evening")}
 
 
 def _choice(k: str, v, cur):
@@ -335,6 +336,7 @@ class Settings:
     weather_from_place: bool = True           # clouds, light and haze as the weather is there now (Open-Meteo: weather.py)
     cars: bool = True                         # parked and oncoming cars in the 3D view (cars.js, traffic.js)
     people: bool = True                       # people on the town's pavements in the 3D view (people.js)
+    time_of_day: str = "morning"              # where the sun is: morning, noon or evening (web/sun.js)
     furniture_from_mapillary: bool = True     # lamps, poles, signs... OpenStreetMap lacks, from Mapillary (needs mapillary_token)
     walls_from_mapillary: bool = True         # wall colours OpenStreetMap lacks, from Mapillary's photos (wallphotos.py)
     # group rides: your name on the road, the code others need to join you, the last host you joined
