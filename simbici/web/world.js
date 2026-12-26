@@ -644,9 +644,20 @@ const WATER_GLSL = (ripple, town = false) => `{ vec4 sf = texture2D(seaMap, vMap
     w = mix(w, vec3(0.22, 0.33, 0.45), pow(1.0 - cosT, 5.0) * 0.8);
     ${ripple}
     float surf = smoothstep(0.08, 0.3, sea) * (1.0 - smoothstep(0.3, 0.55, sea)) * sf.b;
+    ${ripple ? SURF_GLSL : ''}
     w = mix(w, vec3(0.62, 0.66, 0.66), surf * 0.55);
     diffuseColor.rgb = mix(diffuseColor.rgb, w, smoothstep(0.15, 0.5, sea));
   } }`;
+
+// Near the rider the surf moves: lines of foam roll in toward the beach (the mask's sea value
+// grows away from the shore, so a wave of it falling with time runs landward), broken up by the
+// detail texture, whiter as they reach the sand, with calm water between them.
+const SURF_GLSL = `{
+    float n = texture2D(detailMap, vWXZ2 / 31.0).r;
+    float ph = sea * 46.0 + waterT * 0.9 + n * 5.0;
+    float crest = smoothstep(0.55, 0.95, sin(ph)) * (0.55 + 0.9 * smoothstep(0.45, 0.6, texture2D(detailMap, vWXZ2 / 7.0 + vec2(waterT * 0.03, 0.0)).r));
+    surf = surf * (0.35 + 1.1 * crest * fade) + crest * smoothstep(0.02, 0.12, sea) * (1.0 - smoothstep(0.35, 0.6, sea)) * sf.b * 0.6 * fade;
+  }`;
 
 // The water near the rider moves: two ripple layers drifting across each other with the wind
 // (waterT: seconds), and where their crests meet, glints of the sky's light, fewer far off.
