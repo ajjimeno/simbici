@@ -16,6 +16,9 @@ from typing import Optional
 MIN_GAIN_M = 25.0        # smaller rises are rollers, not climbs
 MIN_LENGTH_M = 400.0
 MIN_GRADE = 2.5          # average %, over the whole climb
+# ...or a long, gentle one: this much height at this average (a pass with a flat middle, like
+# the Pacific Grade from Lake Alpine: 226 m over 9.8 km)
+LONG_GAIN_M, LONG_MIN_GRADE = 150.0, 2.0
 
 # (score = length_m x average grade %) -> category, the usual scale
 CATEGORIES = [(80000, "HC"), (64000, "Cat 1"), (32000, "Cat 2"), (16000, "Cat 3"), (8000, "Cat 4")]
@@ -66,7 +69,7 @@ def _maybe_add(climbs: list, points: list, s: int, t: int) -> None:
     if length < MIN_LENGTH_M or gain < MIN_GAIN_M:
         return
     grade = gain / length * 100
-    if grade < MIN_GRADE:
+    if grade < MIN_GRADE and not (gain >= LONG_GAIN_M and grade >= LONG_MIN_GRADE):
         return
     # steepest 200 m, for the description
     steep = 0.0
