@@ -39,7 +39,12 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from smoke_browser import ROOT, Browser, _on_signal, _reap, _spawn, find_chrome, free_port, upload, wait_http  # noqa: E402
 
-SHOTS = ("routes", "look", "activity", "climb", "town", "track", "derny", "race", "hero-road", "hero-track")
+SHOTS = ("routes", "look", "activity", "climb", "town", "track", "derny", "race", "hero-road", "hero-track",
+         "guide-tour", "guide-devices", "guide-part", "guide-estimate", "guide-plan")
+# the guides' pictures (docs/guides/img; --lang es adds "-es" to their names):
+#   python scripts/readme_shots.py --out docs/guides/img --only guide-tour,guide-devices,guide-part,guide-estimate,guide-plan [--lang es]
+GUIDE_ROUTE = "Death Ride"
+SUFFIX = ""
 QUALITY = 80
 RIDER = {"rider_weight_kg": 70, "ftp_w": 260, "max_hr": 188, "language": "en", "units": "metric",
          "scenery_from_osm": True, "auto_pause": False, "hud_text_size": "normal"}
@@ -260,6 +265,69 @@ class Shooter:
         await self.b.until("!document.querySelector('#menu').classList.contains('hidden')", 20, "back to the menu")
 
     # ------------------------------------------------------------------ the shots --
+    # ---------------------------------------------------------------- guides --
+    async def guide_tour(self) -> None:
+        """The first-ride tour, on its "Set up the ride and go" step."""
+        await self.select_route("Mt Buller")
+        await self.settled("guide-tour")
+        await self.b.js("document.querySelector('#btn-tour').click();")
+        for _ in range(6):
+            await self.b.js("document.querySelector('#tour [data-go=\"1\"]').click();")
+            await asyncio.sleep(0.4)
+        await asyncio.sleep(1)
+        await self.shot("guide-tour" + SUFFIX)
+        await self.b.js("document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));")
+
+    async def guide_devices(self) -> None:
+        await self.b.js("document.querySelector('[data-tab=devices]').click();")
+        await asyncio.sleep(2)
+        await self.shot("guide-devices" + SUFFIX)
+        await self.b.js("document.querySelector('[data-tab=routes]').click();")
+
+    async def guide_part(self) -> None:
+        """From / to on the Death Ride: the foot of the first climb to its top."""
+        await self.select_route(GUIDE_ROUTE)
+        await self.b.until("!document.querySelector('#part-box').classList.contains('hidden')", 60, "From / to")
+        await self.b.js("""const f = document.querySelector('#part-from'); f.value = f.options[1].value; f.dispatchEvent(new Event('change'));
+          const t = document.querySelector('#part-to'); t.value = t.options[0].value; t.dispatchEvent(new Event('change'));""")
+        await self.settled("guide-part")
+        await self.shot("guide-part" + SUFFIX)
+        await self.b.js("""const f = document.querySelector('#part-from'); f.value = f.options[0].value; f.dispatchEvent(new Event('change'));
+          const t = document.querySelector('#part-to'); t.value = t.options[t.options.length - 1].value; t.dispatchEvent(new Event('change'));""")
+
+    async def guide_estimate(self) -> None:
+        """Time & food on the whole Death Ride: 65 % of FTP from 5:00, aiming for 10 h, living low."""
+        await self.select_route(GUIDE_ROUTE)
+        await self.settled("guide-estimate")
+        await self.b.js("document.querySelector('#btn-estimate').click();")
+        await self.b.until("document.querySelector('#est-dialog #est-target')", 60, "Time & food")
+        # the panel's own fields (each change works the estimate out again)
+        await self.b.js("""const set = (sel, v) => { const e = document.querySelector(sel); e.value = v; e.dispatchEvent(new Event('change')); };
+          document.querySelector('#est-pct').value = '0.65'; document.querySelector('#est-start').value = '05:00';
+          document.querySelector('#est-alt').value = 'low'; set('#est-target', '10');""")
+        await self.b.until("document.querySelector('#est-dialog .est-need')", 60, "Time & food's target")
+        await asyncio.sleep(1)
+        await self.shot("guide-estimate" + SUFFIX)
+        await self.b.js("document.querySelector('#est-close').click();")
+
+    async def guide_plan(self) -> None:
+        """The Mountain event plan, ending on the Death Ride's day (10 July 2027)."""
+        await self.b.js("""await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ training_enabled: true }) });
+          await fetch('/api/training/plan', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ template: 'mountain12', days_per_week: 5, event: '2027-07-10', event_name: 'Death Ride' }) });
+          localStorage.setItem('simbici.tour', '1'); location.reload();""")
+        await asyncio.sleep(2)
+        await self.b.until("window.simbici && window.simbici.app.routes.length", 90, "app boot")
+        await self.b.until("!document.querySelector('[data-tab=progress]').classList.contains('hidden')", 30, "Progress tab")
+        await self.b.js("document.querySelector('[data-tab=progress]').click();")
+        await self.b.until("document.querySelector('.tr-event-line')", 60, "the plan")
+        await self.b.js("document.querySelector('.tr-event-line').scrollIntoView({ block: 'start' });")
+        await asyncio.sleep(2)
+        await self.shot("guide-plan" + SUFFIX)
+        await self.b.js("""await fetch('/api/training/plan/action', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'quit' }) });
+          await fetch('/api/settings', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ training_enabled: false }) });
+          document.querySelector('[data-tab=routes]').click();""")
+
     async def routes(self) -> None:
         """The route list, grouped by country, over the preview of a route."""
         await self.select_route("Mt Buller")
@@ -584,7 +652,11 @@ def main() -> int:
     ap.add_argument("--cache", default=str(Path(tempfile.gettempdir()) / "simbici-readme-shots-cache"),
                     help="map tiles and OpenStreetMap downloads kept between runs (not your ~/.simbici)")
     ap.add_argument("--gl", default="gpu", choices=["gpu", "swiftshader"], help="WebGL on the graphics card or in software")
+    ap.add_argument("--lang", default="en", help="the app's language (the guides' Spanish pictures: es, named *-es.jpg)")
     a = ap.parse_args()
+    global SUFFIX
+    if a.lang != "en":
+        RIDER["language"], SUFFIX = a.lang, "-" + a.lang
     chrome = find_chrome(a.chrome)
     if not chrome:
         print("Chrome/Chromium/Edge not found; pass --chrome PATH")

@@ -64,6 +64,10 @@ It's a small, portable **Python core with a CLI** (Bluetooth, physics, routes, r
   [Strava and intervals.icu](#strava-and-intervalsicu) · [Backup & restore](#backup--restore) ·
   [Where things are stored](#where-things-are-stored) · [Command line](#command-line)
 - [Map data and terms](#map-data-and-terms) · [Trademarks](#trademarks) · [License](#license)
+- Guides: [your first ride](docs/guides/first-ride.md) ·
+  [training for a mountain event](docs/guides/mountain-event.md) ·
+  en español: [tu primera salida](docs/guides/es/primera-salida.md) ·
+  [entrenar para un evento de montaña](docs/guides/es/evento-de-montana.md)
 - More in [`docs/`](docs): [troubleshooting](docs/troubleshooting.md),
   [running a race server or relay](docs/race-server.md),
   [running the accounts service](docs/accounts-server.md), [security](docs/security.md),

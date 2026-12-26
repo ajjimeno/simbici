@@ -506,7 +506,7 @@ async function openEstimate() {
       <div><span>${t('estimate.drink')}</span><b>${fmt.dec(hours * 0.5, 1)}–${fmt.dec(hours * 0.75, 1)} L</b><em>${t('estimate.drink_h')}</em></div>
     </div>
     ${e.climbs.length ? `<h3>${t('estimate.climbs')}</h3><div class="ivwrap"><table class="iv"><tr><th>#</th><th>${t('estimate.from_km')}</th><th>${t('estimate.gain')}</th><th>${t('estimate.time')}</th></tr>
-      ${e.climbs.map((x, i) => `<tr><td>${esc(x.name || String(i + 1))}</td><td>${fmt.distance(x.start_m, 1)}</td><td>${fmt.elevation(x.gain_m || 0)}</td><td>${hm(x.time_s)}</td></tr>`).join('')}</table></div>` : ''}
+      ${e.climbs.map((x, i) => `<tr><td>${esc(x.name ? climbName(x.name) : String(i + 1))}</td><td>${fmt.distance(x.start_m, 1)}</td><td>${fmt.elevation(x.gain_m || 0)}</td><td>${hm(x.time_s)}</td></tr>`).join('')}</table></div>` : ''}
     ${e.altitude_loss > 0.005 ? `<p class="hint">${t('estimate.alt_loss', { pct: Math.round(e.altitude_loss * 100), top: fmt.elevation(e.top_m) })}</p>` : ''}
     <p class="hint">${t('estimate.hint')}</p>
     <div class="row"><button id="est-close">${t('common.close')}</button></div></div>`;
