@@ -46,7 +46,7 @@ def test_climb_records_count_on_parts_and_the_whole_route(tmp_path):
         s = {"id": aid, "route_id": route_id, "segments": [{"id": cid, "time_s": t}]}
         if part:
             s["part"] = part
-        (tmp_path / f"{aid}.json").write_text(json.dumps({"summary": s, "samples": []}))
+        (tmp_path / f"{aid}.json").write_text(json.dumps({"summary": s, "samples": []}), encoding="utf-8")
     save("20270101-080000", "r1", None, 400)
     save("20270102-080000", "r1:part:6000-10000", [6000, 10000], 380)
     save("20270103-080000", "other", None, 100)
