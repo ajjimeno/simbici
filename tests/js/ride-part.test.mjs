@@ -20,7 +20,7 @@ assert.ok(Math.abs(p.points[p.points.length - 1][3] - 6500) < 0.2);
 assert.deepEqual(p.climbs.map((c) => [c.id, c.start_m]), [['3000-5000', 500], ['7000-8500', 4500]]);
 assert.equal(p.name, 'Hills (km 2.5-9.0)');
 assert.equal(partOf(r, 0, 10000), r);
-assert.equal(partOf({ ...r, loop: true }, 1000, 5000).loop, true);
+assert.equal(partOf({ ...r, loop: true }, 1000, 5000).loop, false);   // a part of a loop: from A to B
 
 // stops: start and the feet of the climbs; their tops and the finish
 const s = partStops(r);

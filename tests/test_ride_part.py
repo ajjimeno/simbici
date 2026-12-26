@@ -1,7 +1,7 @@
 import json
 
 from simbici import segments
-from simbici.route import part_of
+from simbici.route import part_of, ride_plan
 
 
 def _route(n=200, step=50.0):
@@ -29,12 +29,16 @@ def test_part_cuts_and_rebases():
     assert "(km 6.0-10.0)" in only_second["name"]
 
 
-def test_whole_or_tiny_parts_and_loops_are_the_route():
+def test_whole_or_tiny_parts_are_the_route_and_a_loops_part_is_not_a_loop():
     r = _route()
     assert part_of(r, 0, r["points"][-1][3]) is r
     assert part_of(r, 4000, 4050) is r
     loop = dict(r, loop=True)
-    assert part_of(loop, 1000, 5000) is loop
+    p = part_of(loop, 1000, 5000)                        # (the Death Ride starts and ends in one park)
+    assert p is not loop and p["loop"] is False and p["distance_m"] == 4000
+    assert part_of(loop, 0, loop["points"][-1][3]) is loop
+    up_and_back = ride_plan(p, True, 1, False)           # and out and back like any road
+    assert abs(up_and_back.data["points"][-1][3] - 8000) < 1
 
 
 def test_climb_records_count_on_parts_and_the_whole_route(tmp_path):

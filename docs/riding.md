@@ -79,7 +79,7 @@ the trainer's growing resistance until it stalls, as on a real trainer, unless E
 
 ## Repeats, climbs and descents
 
-- **From / to** (a route with climbs, not a loop): ride only part of it, from the start or the
+- **From / to** (a route with climbs; on a loop too, ridden from one place to the other): ride only part of it, from the start or the
   foot of a climb to the top of a climb or the finish — one pass of a long mountain day (the
   Death Ride's Monitor Pass, say) or the climbs you want. Remembered per route; Repeat applies to
   the part (out and back, hill repeats). A climb's best counts on the whole route and on every
