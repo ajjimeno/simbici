@@ -798,6 +798,10 @@ def test_route_estimate_and_for_a_part(env):
             assert (await c.get("/api/routes/nope/estimate")).status == 404
             bad = await (await c.get(f"/api/routes/{body['id']}/estimate?pct=nan")).json()
             assert bad["pct"] == 0.65
+            hi = await (await c.get(f"/api/routes/{body['id']}/estimate?pct=0.7&altitude=low")).json()
+            assert hi["time_s"] > e["time_s"] and hi["altitude_loss"] > 0
+            odd = await (await c.get(f"/api/routes/{body['id']}/estimate?pct=0.7&altitude=moon")).json()
+            assert odd["time_s"] == e["time_s"]
         finally:
             await c.close()
     run(go())

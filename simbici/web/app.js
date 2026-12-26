@@ -471,7 +471,7 @@ function rideLength(r, c) {
 // Time & food (estimate.py): how long the route (or the part chosen) takes at a share of FTP,
 // each climb's time, energy, carbohydrate and drink; the effort and start time are remembered.
 const estDlg = $('#est-dialog');
-const estPrefs = (() => { try { return { pct: 0.65, start: '07:00', ...JSON.parse(localStorage.getItem('simbici.estimate') || '{}') }; } catch { return { pct: 0.65, start: '07:00' }; } })();
+const estPrefs = (() => { try { return { pct: 0.65, start: '07:00', altitude: 'low', ...JSON.parse(localStorage.getItem('simbici.estimate') || '{}') }; } catch { return { pct: 0.65, start: '07:00', altitude: 'low' }; } })();
 const hm = (s) => {
   const m = Math.round(s / 60), h = Math.floor(m / 60);
   return h ? `${h} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
@@ -481,7 +481,7 @@ async function openEstimate() {
   if (!r) return;
   const c = repeatChoice(app.route && app.route.id === r.id ? app.route : r);
   const q = `pct=${estPrefs.pct}` + (c.part ? `&part_from=${c.part[0]}&part_to=${c.part[1]}` : '')
-    + (estPrefs.target > 0 ? `&target_h=${estPrefs.target}` : '');
+    + (estPrefs.target > 0 ? `&target_h=${estPrefs.target}` : '') + (estPrefs.altitude ? `&altitude=${estPrefs.altitude}` : '');
   let e;
   try { e = await (await fetch(`/api/routes/${encodeURIComponent(r.id)}/estimate?${q}`)).json(); } catch { toast(t('estimate.failed')); return; }
   if (!e || e.time_s == null) { toast(t('estimate.failed')); return; }
@@ -493,6 +493,7 @@ async function openEstimate() {
   estDlg.innerHTML = `<div class="box wide"><h2>${t('estimate.heading')}</h2><div>${esc(name)}</div>
     <div class="row est-opts"><label>${t('estimate.effort')} <select id="est-pct">${pcts.map(p => `<option value="${p}"${Math.abs(p - estPrefs.pct) < 1e-6 ? ' selected' : ''}>${Math.round(p * 100)} % · ${Math.round(p * (app.settings.ftp_w || 0))} W</option>`).join('')}</select></label>
       <label>${t('estimate.start')} <input type="time" id="est-start" value="${esc(estPrefs.start)}"></label>
+      <label title="${t('estimate.altitude_title')}">${t('estimate.altitude')} <select id="est-alt">${['low', 'acclimatised', ''].map(k => `<option value="${k}"${(estPrefs.altitude || '') === k ? ' selected' : ''}>${t(`estimate.alt_${k || 'off'}`)}</option>`).join('')}</select></label>
       <label title="${t('estimate.target_title')}">${t('estimate.target')} <input type="number" id="est-target" min="0" max="48" step="0.25" value="${estPrefs.target > 0 ? estPrefs.target : ''}" style="width:5em"> h</label></div>
     ${e.target ? `<p class="est-need">${e.target.power_w ? t('estimate.need', { h: fmt.dec(e.target.hours, 2), w: e.target.power_w, pct: Math.round(e.target.pct * 100) })
       + (e.target.pct > 0.75 ? ` <span class="bad">${t('estimate.need_hard')}</span>` : e.target.pct <= 0.65 ? ` <span class="good">${t('estimate.need_ok')}</span>` : '') : t('estimate.need_none', { h: fmt.dec(e.target.hours, 2) })}</p>` : ''}
@@ -505,13 +506,14 @@ async function openEstimate() {
     </div>
     ${e.climbs.length ? `<h3>${t('estimate.climbs')}</h3><div class="ivwrap"><table class="iv"><tr><th>#</th><th>${t('estimate.from_km')}</th><th>${t('estimate.gain')}</th><th>${t('estimate.time')}</th></tr>
       ${e.climbs.map((x, i) => `<tr><td>${esc(x.name || String(i + 1))}</td><td>${fmt.distance(x.start_m, 1)}</td><td>${fmt.elevation(x.gain_m || 0)}</td><td>${hm(x.time_s)}</td></tr>`).join('')}</table></div>` : ''}
+    ${e.altitude_loss > 0.005 ? `<p class="hint">${t('estimate.alt_loss', { pct: Math.round(e.altitude_loss * 100), top: fmt.elevation(e.top_m) })}</p>` : ''}
     <p class="hint">${t('estimate.hint')}</p>
     <div class="row"><button id="est-close">${t('common.close')}</button></div></div>`;
   estDlg.classList.remove('hidden');
   $('#est-close').onclick = () => { estDlg.classList.add('hidden'); estDlg.innerHTML = ''; };
   const save = () => { estPrefs.pct = Number($('#est-pct').value); estPrefs.start = $('#est-start').value || '07:00';
-    estPrefs.target = Math.max(0, Number($('#est-target').value) || 0); localStorage.setItem('simbici.estimate', JSON.stringify(estPrefs)); openEstimate(); };
-  $('#est-pct').onchange = save; $('#est-start').onchange = save; $('#est-target').onchange = save;
+    estPrefs.target = Math.max(0, Number($('#est-target').value) || 0); estPrefs.altitude = $('#est-alt').value; localStorage.setItem('simbici.estimate', JSON.stringify(estPrefs)); openEstimate(); };
+  $('#est-pct').onchange = save; $('#est-start').onchange = save; $('#est-target').onchange = save; $('#est-alt').onchange = save;
 }
 $('#btn-estimate').onclick = openEstimate;
 

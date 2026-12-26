@@ -562,14 +562,17 @@ class App:
         climbs = data.get("part_climbs", whole)
         s = self.settings
         bike = BikeModel(mass_kg=s.system_mass, cda=s.cda_m2, crr=s.crr, efficiency=s.drivetrain_efficiency)
-        out = await asyncio.to_thread(estimate.estimate, data["points"], bike, s.ftp_w, pct, climbs)
+        # power lost up high: "low" (you live low, there for days), "acclimatised" (weeks there), or not counted
+        alt = request.query.get("altitude")
+        alt = alt if alt in estimate.ALTITUDE else None
+        out = await asyncio.to_thread(estimate.estimate, data["points"], bike, s.ftp_w, pct, climbs, alt)
         # a target riding time (hours): the climbing power it takes, and that as a share of FTP
         try:
             hours = float(request.query.get("target_h", "nan"))
         except ValueError:
             hours = float("nan")
         if math.isfinite(hours) and 0.2 <= hours <= 48:
-            need = await asyncio.to_thread(estimate.power_for, data["points"], bike, hours)
+            need = await asyncio.to_thread(estimate.power_for, data["points"], bike, hours, None, alt)
             out["target"] = {"hours": hours, "power_w": need["power_w"], "pct": round(need["power_w"] / max(1, s.ftp_w), 2)} \
                 if need else {"hours": hours, "power_w": None}
         return web.json_response(out)

@@ -88,7 +88,10 @@ the trainer's growing resistance until it stalls, as on a real trainer, unless E
   climbs at the share of FTP you pick, flats a little under it, descents easy (under 55 km/h),
   with the thinner air of high passes counted; each climb's time, the finish time from your start
   time, the energy (kJ, about the kcal you burn), 60-90 g of carbohydrate and 0.5-0.75 L of drink
-  an hour. Riding time only: stops come on top. For a long mountain day (the Death Ride's 170 km
+  an hour. *Altitude* counts the power you lose up high (Bassett et al. 1999): living low and
+  there for a few days, about 12 % less at 2,000 m and 18 % at 2,700 m; used to it after weeks
+  there, 8 % and 13 %. The efforts and watts shown are then sea-level ones (what your FTP measures).
+  Riding time only: stops come on top. For a long mountain day (the Death Ride's 170 km
   and 4,000 m), pick the effort you can hold all day — usually 60-70 % of FTP on the climbs.
 - **Repeat**: beside the Ride button, choose how many times to ride the route. A
   point-to-point route: *Once*, *Out and back* (turn at the top and descend the same road;

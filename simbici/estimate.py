@@ -24,6 +24,23 @@ DESCENT_SHARE = 0.2
 DESCENT_CAP = 55 / 3.6        # m/s
 CARBS_G_H = (60, 90)
 
+# Aerobic power at altitude, as a share of sea level's, x = height in km (Bassett et al. 1999,
+# "Comparing cycling world hour records, 1967-1996", Med Sci Sports Exerc 31(11)): someone
+# living low and up there for 1-7 days, or acclimatised by weeks there. At 2.5 km: 84 % / 88 %.
+ALTITUDE = {
+    "low": lambda x: 0.178 * x ** 3 - 1.43 * x ** 2 - 4.07 * x + 100.0,
+    "acclimatised": lambda x: -1.12 * x ** 2 - 1.90 * x + 99.9,
+}
+
+
+def altitude_share(ele_m: float, mode: Optional[str]) -> float:
+    """The share of sea-level power a rider holds at ``ele_m`` (1.0 for mode None / "off" and below 500 m)."""
+    f = ALTITUDE.get(mode or "")
+    if f is None or ele_m < 500:
+        return 1.0
+    x = min(5.0, ele_m / 1000.0)
+    return max(0.5, min(1.0, f(x) / f(0.0)))
+
 
 def _speed(bike: BikeModel, power: float, grade: float, ele: float, cache: dict) -> float:
     key = (round(power), round(grade, 1), round(ele, -1))
@@ -34,9 +51,10 @@ def _speed(bike: BikeModel, power: float, grade: float, ele: float, cache: dict)
 
 
 def estimate(points: Sequence[Sequence[float]], bike: BikeModel, ftp: float, pct: float,
-             climbs: Optional[list] = None) -> dict:
+             climbs: Optional[list] = None, altitude: Optional[str] = None) -> dict:
     """{"time_s", "kj", "kcal", "carbs_g": [lo, hi], "climbs": [{id, time_s, power_w}],
-    "power_w", "pct"} for [lat, lon, ele, dist] points ridden at ``pct`` (0..1.5) of ``ftp``."""
+    "power_w", "pct", "altitude_loss"} for [lat, lon, ele, dist] points ridden at ``pct``
+    (0..1.5) of ``ftp`` (at sea level: ``altitude`` "low" / "acclimatised" holds less up high)."""
     p_climb = max(1.0, ftp * pct)
     t = kj = 0.0
     cache: dict = {}
@@ -61,6 +79,7 @@ def estimate(points: Sequence[Sequence[float]], bike: BikeModel, ftp: float, pct
             power = p_climb * DESCENT_SHARE
         else:
             power = p_climb * FLAT_SHARE
+        power *= altitude_share(ele, altitude)
         v = _speed(bike, power, grade, ele, cache)
         if grade <= DESCENT_GRADE:
             v = min(v, DESCENT_CAP)
@@ -90,26 +109,27 @@ def estimate(points: Sequence[Sequence[float]], bike: BikeModel, ftp: float, pct
         out_climbs.append({"id": c["id"], "name": c.get("name"), "start_m": c["start_m"], "end_m": c["end_m"],
                            "gain_m": c.get("gain_m"), "time_s": round(ct)})
     h = t / 3600.0
-    return {"pct": round(pct, 2), "power_w": round(p_climb), "time_s": round(t), "kj": round(kj),
+    top = max((p[2] for p in points), default=0.0)
+    return {"altitude_loss": round(1.0 - altitude_share(top, altitude), 3), "top_m": round(top),"pct": round(pct, 2), "power_w": round(p_climb), "time_s": round(t), "kj": round(kj),
             "kcal": round(kj), "carbs_g": [round(CARBS_G_H[0] * h), round(CARBS_G_H[1] * h)],
             "climbs": out_climbs}
 
 
 def power_for(points: Sequence[Sequence[float]], bike: BikeModel, hours: float,
-              climbs: Optional[list] = None) -> Optional[dict]:
+              climbs: Optional[list] = None, altitude: Optional[str] = None) -> Optional[dict]:
     """The climbing power (W) that rides ``points`` in ``hours`` of riding (the same pacing as
     estimate: flats at 90 % of it, descents easy), with that estimate; None when it is out of
     reach of 40-600 W."""
     target = hours * 3600.0
     lo, hi = 40.0, 600.0
-    if estimate(points, bike, 1.0, hi)["time_s"] > target or estimate(points, bike, 1.0, lo)["time_s"] < target:
+    if estimate(points, bike, 1.0, hi, None, altitude)["time_s"] > target or estimate(points, bike, 1.0, lo, None, altitude)["time_s"] < target:
         return None
     for _ in range(24):
         mid = (lo + hi) / 2
-        if estimate(points, bike, 1.0, mid)["time_s"] > target:
+        if estimate(points, bike, 1.0, mid, None, altitude)["time_s"] > target:
             lo = mid
         else:
             hi = mid
-    out = estimate(points, bike, 1.0, hi, climbs)
+    out = estimate(points, bike, 1.0, hi, climbs, altitude)
     out["power_w"] = round(hi)
     return out

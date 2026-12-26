@@ -48,6 +48,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - "Who's riding?": several people can share one computer without the command line. The button with your jersey at the top of the menu switches rider or adds one, and simbici asks when it starts once there are two. Each rider has their own settings, rides, goals and accounts; routes are shared. `simbici serve --rider NAME` starts as one directly.
 
 ### Changed
+- Time & food counts altitude: up high you hold less power (about 12 % less at 2,000 m if you live low, 8 % if you're used to it), so mountain passes take longer and a target time needs more effort. Choose "I live low", "Used to it" or "Not counted".
 - The haze thins with height, as the air does: from high on a long climb the distant mountains are clearer, and looking down the valleys keep more of their haze. At the route's start, where the weather's visibility is measured, it is as before.
 - The ground within 50 m of the rider is sharper: grass gets tufts (dark clumps, lighter yellow-green tips) and bare ground a fine grit, where the aerial photo was a smooth smear.
 - The clouds cast shadows: patches of shade drift over the hills, roads, trees and buildings with the wind, sharp in sunshine and gone under a closed grey sky.
