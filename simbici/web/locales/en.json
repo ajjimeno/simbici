@@ -384,6 +384,23 @@
     "rider_switching": "Changing rider: one moment."
   },
   "progress": {
+    "rider_type": {
+      "title": "Rider type",
+      "sprinter": "Sprinter",
+      "puncheur": "Puncheur",
+      "pursuiter": "Pursuiter",
+      "time_trialist": "Time-trialist",
+      "all_rounder": "All-rounder",
+      "sprinter_about": "Your 5-second power stands out: you win the dash to the line.",
+      "puncheur_about": "Your 1-minute power stands out: short, steep kicks and attacks suit you.",
+      "pursuiter_about": "Your 5-minute power stands out: hard efforts of a few minutes, short climbs and breakaways.",
+      "time_trialist_about": "Your FTP is strong for your punch: long steady efforts, time trials and long climbs suit you.",
+      "all_rounder_about": "No duration stands far out: you can ride a bit of everything.",
+      "sprint": "Sprint 5 s",
+      "anaerobic": "Anaerobic 1 min",
+      "vo2max": "VO2max 5 min",
+      "hint": "From your best efforts of the last 90 days and your FTP, in W/kg. Each bar spans Coggan's power profile from untrained to world class; the type compares your short efforts with your FTP against a typical rider's."
+    },
     "levels": {
       "title": "Progression levels",
       "title_hint": "How far your training has come in each kind of effort, 1-10",

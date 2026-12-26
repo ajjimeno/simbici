@@ -26,7 +26,7 @@ from itertools import accumulate
 from pathlib import Path
 from typing import Iterable, Optional
 
-from . import config, progression
+from . import config, progression, rider_type
 
 # the durations of the power curve, in seconds
 CURVE_DURATIONS = [1, 2, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 420, 600,
@@ -506,6 +506,9 @@ def progress(settings, today: Optional[date] = None, index: Optional[TrainingInd
         est["suggested"] = None
         est["dismissed"] = sug["ftp"]
     chart = pmc(rides, today)
+    # the rider type from the last 90 days' bests (all time if those lack a 5 s, 1 min or 5 min best)
+    kind = rider_type.profile(power_curve(rides, today - timedelta(days=90)), settings.ftp_w, settings.rider_weight_kg) \
+        or rider_type.profile(power_curve(rides), settings.ftp_w, settings.rider_weight_kg)
     return {
         "today": today.isoformat(), "rides": len(rides), "ftp": settings.ftp_w, "weight_kg": settings.rider_weight_kg,
         "curve": {"durations": CURVE_DURATIONS, "all": power_curve(rides),
@@ -514,5 +517,6 @@ def progress(settings, today: Optional[date] = None, index: Optional[TrainingInd
         "pmc": chart[-365:], "now": chart[-1] if chart else {"ctl": 0, "atl": 0, "tsb": 0},
         "weekly": weekly_totals(rides, today),
         "levels": progression.levels(rides, today),
+        "rider_type": kind,
         "index": {**idx.stats, "ms": round((time.perf_counter() - t0) * 1000)},
     }

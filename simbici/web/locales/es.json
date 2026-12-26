@@ -384,6 +384,23 @@
     "rider_switching": "Cambiando de ciclista: un momento."
   },
   "progress": {
+    "rider_type": {
+      "title": "Tipo de ciclista",
+      "sprinter": "Esprínter",
+      "puncheur": "Puncheur",
+      "pursuiter": "Perseguidor",
+      "time_trialist": "Contrarrelojista",
+      "all_rounder": "Completo",
+      "sprinter_about": "Destaca tu potencia de 5 segundos: ganas el sprint a la línea.",
+      "puncheur_about": "Destaca tu potencia de 1 minuto: te van los repechos y los ataques cortos.",
+      "pursuiter_about": "Destaca tu potencia de 5 minutos: esfuerzos duros de unos minutos, subidas cortas y escapadas.",
+      "time_trialist_about": "Tu FTP es fuerte para tu chispa: te van los esfuerzos largos y constantes, las contrarrelojes y los puertos largos.",
+      "all_rounder_about": "Ninguna duración destaca mucho: te defiendes en todo.",
+      "sprint": "Sprint 5 s",
+      "anaerobic": "Anaeróbico 1 min",
+      "vo2max": "VO2máx 5 min",
+      "hint": "De tus mejores esfuerzos de los últimos 90 días y tu FTP, en W/kg. Cada barra va del perfil de potencia de Coggan de no entrenado a nivel mundial; el tipo compara tus esfuerzos cortos con tu FTP frente a los de un ciclista típico."
+    },
     "levels": {
       "title": "Niveles de progresión",
       "title_hint": "Cuánto ha avanzado tu entrenamiento en cada tipo de esfuerzo, de 1 a 10",
