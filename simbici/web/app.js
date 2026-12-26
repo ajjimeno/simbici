@@ -270,6 +270,7 @@ async function selectRoute(id) {
   updateSelection();   // now with the route's climbs
   world.setRoute(r);
   showClimbSigns(r);
+  loadClimbNames(id);
   world.setPreview(true);
   // buildings, guardrails, bridges, road widths: cached after the first download (which can take a while)
   loadScenery(id, 10);      // (the walls' colours: up to 5 minutes the first time)
@@ -321,6 +322,24 @@ function loadSkyline(id, ask) {
   }).catch(() => {});
 }
 
+// The climbs' names from the passes and peaks at their tops (summits.py): "Ebbetts Pass" for
+// "Climb 3". Kept for one route (its base id: a part keeps the whole route's climb ids); the
+// signs are drawn again with them.
+function loadClimbNames(id, tries = 3) {
+  fetch(`/api/routes/${id}/summits`).then(x => x.ok ? x.json() : null).then(s => {
+    if (app.routeId !== id || !s) return;
+    if (s.names) {
+      app.climbNames = { route: id, names: s.names };
+      if (Object.keys(s.names).length) showClimbSigns(app.rideRoute || app.route);
+    } else if (s.retry && tries > 0) setTimeout(() => loadClimbNames(id, tries - 1), 300000);
+  }).catch(() => {});
+}
+// a climb's own name on route `rid` (default: the route selected), or null
+function passName(id, rid = app.routeId) {
+  const c = app.climbNames;
+  return c && id != null && rid != null && c.route === String(rid).split(':')[0] ? c.names[id] || null : null;
+}
+
 // The street you're on: OpenStreetMap's name (or number) for the road under the route at d
 // metres, from the scenery's [[d0, d1, name], ...]; '' where the road has none.
 function streetAt(names, d) {
@@ -355,7 +374,7 @@ function showAttribution() {
 // categorised climb of the road as ridden (an out and back's way back has its own climbs).
 function showClimbSigns(r) {
   if (!r || world.routeId !== String(r.id).split(':')[0]) return;
-  world.setClimbSigns(signPlan(r.climbs || [], r.points || [], { name: baseName(r.name), category: climbCat }));
+  world.setClimbSigns(signPlan(r.climbs || [], r.points || [], { name: baseName(r.name), category: climbCat, names: (c) => passName(c.id, r.id) }));
   world.setSprints(r.sprints || []);       // (segments.find_sprints) a SPRINT arch at each end
 }
 
@@ -508,7 +527,7 @@ async function openEstimate() {
       <div><span>${t('estimate.drink')}</span><b>${fmt.dec(hours * 0.5, 1)}–${fmt.dec(hours * 0.75, 1)} L</b><em>${t('estimate.drink_h')}</em></div>
     </div>
     ${e.climbs.length ? `<h3>${t('estimate.climbs')}</h3><div class="ivwrap"><table class="iv"><tr><th>#</th><th>${t('estimate.from_km')}</th><th>${t('estimate.gain')}</th><th>${t('estimate.time')}</th></tr>
-      ${e.climbs.map((x, i) => `<tr><td>${esc(x.name ? climbName(x.name) : String(i + 1))}</td><td>${fmt.distance(x.start_m, 1)}</td><td>${fmt.elevation(x.gain_m || 0)}</td><td>${hm(x.time_s)}</td></tr>`).join('')}</table></div>` : ''}
+      ${e.climbs.map((x, i) => `<tr><td>${esc(passName(x.id, r.id) || (x.name ? climbName(x.name) : String(i + 1)))}</td><td>${fmt.distance(x.start_m, 1)}</td><td>${fmt.elevation(x.gain_m || 0)}</td><td>${hm(x.time_s)}</td></tr>`).join('')}</table></div>` : ''}
     ${e.altitude_loss > 0.005 ? `<p class="hint">${t('estimate.alt_loss', { pct: Math.round(e.altitude_loss * 100), top: fmt.elevation(e.top_m) })}</p>` : ''}
     <p class="hint">${t('estimate.hint')}</p>
     <div class="row"><button id="est-close">${t('common.close')}</button></div></div>`;
@@ -1384,10 +1403,10 @@ function lapsDone(s) {
   return r && r.laps_done > 0 ? ' · ' + t('ride.repeat.laps', { count: r.laps_done }) : '';
 }
 
-function segmentTable(segs) {
+function segmentTable(segs, rid = null) {
   if (!segs || !segs.length) return '';
   return `<h3>${t(segs.some(x => x.category === 'Sprint') ? 'activity.climbs.title_sprints' : 'activity.climbs.title')}</h3><div class="ivwrap"><table class="iv"><tr><th>${t('activity.climbs.climb')}</th><th></th><th>${t('activity.climbs.length')}</th><th>${t('activities.col.time')}</th><th>${t('activity.climbs.best_before')}</th><th>${t('activities.col.avg_w')}</th><th>VAM</th><th>${t('activities.col.avg_hr')}</th></tr>
-    ${segs.map(x => `<tr data-seg="${esc(x.id || '')}"><td>${esc(climbName(x.name))}${x.efforts > 1 ? ` <small class="hint" title="${esc(t('activity.climbs.efforts', { count: x.efforts }))}">×${x.efforts}</small>` : ''}</td><td><small class="hint">${esc(climbCat(x.category))}</small></td>
+    ${segs.map(x => `<tr data-seg="${esc(x.id || '')}"><td>${esc((rid && passName(x.id, rid)) || climbName(x.name))}${x.efforts > 1 ? ` <small class="hint" title="${esc(t('activity.climbs.efforts', { count: x.efforts }))}">×${x.efforts}</small>` : ''}</td><td><small class="hint">${esc(climbCat(x.category))}</small></td>
     <td>${fmt.distance(x.length_m)} @ ${fmt.dec(x.avg_grade, 1)}%</td>
     <td class="${x.pr ? 'pr' : ''}">${fmtDur(x.time_s)}${x.pr ? (x.pb_s != null ? ' 🏆 ' + t('activity.climbs.pr') : ' · ' + t('activity.climbs.first_time')) : ''}</td>
     <td>${x.pb_s != null ? `${fmtDur(x.pb_s)} <small class="hint">(${x.time_s <= x.pb_s ? '−' : '+'}${fmtDur(Math.abs(x.time_s - x.pb_s))})</small>` : '--'}</td>
@@ -1495,7 +1514,7 @@ function updateClimbPanel(c) {
   panel.classList.toggle('hidden', !c && !badgeOn);
   el.classList.toggle('hidden', !c);
   if (!c) return;
-  const head = `<div class="cname"><span>${esc(climbName(c.name))}${c.count > 1 ? ` <small class="hint">${c.index}/${c.count}</small>` : ''}</span><span class="cat${c.category === 'Sprint' ? ' sprint' : ''}">${esc(climbCat(c.category))}</span></div>
+  const head = `<div class="cname"><span>${esc(passName(c.id, (app.rideRoute || app.route || {}).id) || climbName(c.name))}${c.count > 1 ? ` <small class="hint">${c.index}/${c.count}</small>` : ''}</span><span class="cat${c.category === 'Sprint' ? ' sprint' : ''}">${esc(climbCat(c.category))}</span></div>
     <div>${fmt.distance(c.length_m)} @ ${fmt.dec(c.avg_grade, 1)}%</div>`;
   if (c.phase === 'next') {
     el.innerHTML = `${head}<div>${t('hud.climb.starts_in', { dist: `<b>${fmt.distanceAuto(c.in_m)}</b>` })}${c.pb_s != null ? ' · ' + t('hud.climb.best', { time: fmtDur(c.pb_s) }) : ''}</div>`;
@@ -1615,7 +1634,7 @@ async function showActivity(id) {
     ${rideAssist.summaryBlock(s)}
     <canvas id="act-chart" style="width:100%;height:180px"></canvas>
     ${zonesBlock(s)}
-    ${segmentTable(s.segments)}
+    ${segmentTable(s.segments, s.route_id)}
     ${intervalTable(a.intervals, s.execution)}
     <div class="row"><a class="upload primary" href="/api/activities/${id}.tcx">${t('activity.download_tcx')}</a><a class="upload" href="/api/activities/${id}.json">${t('activity.download_json')}</a> ${uploadButtons(id, s)}
     <span class="sep" style="flex:1"></span><button id="act-del" class="danger">${t('common.delete')}</button><button id="act-close">${t('common.close')}</button></div></div>`;
@@ -2167,7 +2186,7 @@ function showSummary(m) {
     ${statsGrid(s)}
     ${rideAssist.summaryBlock(s)}
     ${zonesBlock(s)}
-    ${segmentTable(s.segments)}
+    ${segmentTable(s.segments, s.route_id)}
     ${intervalTable(m.intervals, s.execution)}
     <div class="row">${m.activity_id ? `<span class="hint">${t('summary.saved')}</span><a class="primary upload" href="/api/activities/${m.activity_id}.tcx">${t('activity.download_tcx')}</a> <button id="sum-detail">${t('summary.charts')}</button> ${uploadButtons(m.activity_id, s)}
       <button id="sum-del" class="danger">${t('common.delete')}</button>`

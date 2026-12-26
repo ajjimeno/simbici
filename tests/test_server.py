@@ -807,6 +807,23 @@ def test_ride_a_part_over_websocket_and_its_ghosts(env, monkeypatch):
     run(go())
 
 
+def test_route_summits_endpoint(env, monkeypatch):
+    from simbici import summits
+    async def go():
+        c = await client()
+        try:
+            body = await (await upload(c, "/api/routes", ROOT / "simbici" / "samples" / "ebbetts-pass-east.gpx")).json()
+            monkeypatch.setattr(summits.osm, "overpass", lambda q, urls=None: {"elements": []})
+            j = await (await c.get(f"/api/routes/{body['id']}/summits")).json()
+            assert j == {"names": {}}
+            assert (await c.get("/api/routes/nope/summits")).status == 404
+            c.server.app[server.CORE].settings.scenery_from_osm = False
+            assert await (await c.get(f"/api/routes/{body['id']}/summits")).json() == {"off": True}
+        finally:
+            await c.close()
+    run(go())
+
+
 def test_route_estimate_and_for_a_part(env):
     async def go():
         c = await client()

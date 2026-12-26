@@ -51,6 +51,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - Time & food counts altitude: up high you hold less power (about 12 % less at 2,000 m if you live low, 8 % if you're used to it), so mountain passes take longer and a target time needs more effort. Choose "I live low", "Used to it" or "Not counted".
 - The haze thins with height, as the air does: from high on a long climb the distant mountains are clearer, and looking down the valleys keep more of their haze. At the route's start, where the weather's visibility is measured, it is as before.
 - Birds: small flocks wheel over the land ahead, beating their wings and gliding (none in rain or snow).
+- Climbs are called by the pass or peak at their top (from OpenStreetMap: "Monitor Pass", "Col de la Faucille") instead of "Climb 3", on the climb panel, the summit signs, Time & food and the climbs table.
 - The ride summary's climbs table has a Plan column: each climb's Time & food estimate at your chosen effort, and how far ahead or behind you rode it.
 - The ground within 50 m of the rider is sharper: grass gets tufts (dark clumps, lighter yellow-green tips) and bare ground a fine grit, where the aerial photo was a smooth smear.
 - The clouds cast shadows: patches of shade drift over the hills, roads, trees and buildings with the wind, sharp in sunshine and gone under a closed grey sky.

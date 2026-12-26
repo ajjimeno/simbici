@@ -61,6 +61,10 @@ assert.equal(baseName('Mt Hamilton'), 'Mt Hamilton');
   assert.deepEqual(signPlan([{ ...climb, category: 'Uncategorised' }], points), []);
   const two = signPlan([climb, { ...climb, id: 'b', start_m: 6000, end_m: 6500, category: 'Cat 4' }], points, { name: 'Route' });
   assert.deepEqual(two.filter(s => s.kind === 'top').map(s => s.name), ['Climb 1', 'Climb 2']);
+  // a climb with its own name (a pass at the top) is called by it; the others keep their number
+  const named = signPlan([climb, { ...climb, id: 'b', start_m: 6000, end_m: 6500, category: 'Cat 4' }], points,
+    { name: 'Route', names: (c) => (c.id === 'b' ? 'Ebbetts Pass' : null) });
+  assert.deepEqual(named.filter(s => s.kind === 'top').map(s => s.name), ['Climb 1', 'Ebbetts Pass']);
   // a climb shorter than a km has only its summit sign
   assert.equal(two.filter(s => s.climb === 'b').length, 1);
   // in ride order

@@ -56,6 +56,11 @@ the trainer's growing resistance until it stalls, as on a real trainer, unless E
   browser's language), the volume, or *Beeps only*. Without speech in the browser, cues fall
   back to beeps. Cues follow the Sound switch (`M`), so they're silent when sound is off, and
   they never play in races.
+- **Climb names**: a climb takes the name of the mountain pass or peak at its top when
+  OpenStreetMap has one within 600 m ("Ebbetts Pass", "Col de la Faucille"; a pass before a
+  peak a little nearer), else it stays "Climb 3". Downloaded once per route (with *Scenery from
+  OpenStreetMap* on) and shown on the climb panel, the summit signs, *Time & food* and the
+  climbs table.
 - **Climb milestones** (on by default; **Rider** tab → *Climb milestones*). On a categorised
   climb (Cat 4 to HC), the climb panel's bar has a tick every 10 % (or every 25 %), lit once
   you pass it. Each time you pass one, a short badge on the panel says how far is left ("30%

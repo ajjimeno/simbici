@@ -36,7 +36,7 @@ from . import ghost as ghosts
 from . import group as groups
 from . import keep_awake
 from . import netguard
-from . import farbuildings, mapillary, osm, road_ends, skyline, surface, wallphotos, weather
+from . import farbuildings, mapillary, osm, road_ends, skyline, summits, surface, wallphotos, weather
 from . import riders, sample_routes
 from . import training_api
 from . import motivation_api
@@ -533,6 +533,23 @@ class App:
         climbs = find_climbs(data["points"])
         return web.json_response({**shareable(data), "climbs": climbs, "sprints": find_sprints(data["points"], climbs),
                                   "has_ghost": bool(data.get("ghosts"))})
+
+    async def route_summits(self, request):
+        """The names of the route's climbs from the passes and peaks at their tops (summits.py):
+        {"names": {climb id: name}}, {"off": true} with OpenStreetMap's scenery turned off,
+        {"retry": true} when it can't be read now."""
+        rid = request.match_info["id"]
+        try:
+            route = self.routes.get(rid)
+        except KeyError:
+            raise web.HTTPNotFound()
+        if not self.settings.scenery_from_osm:
+            return web.json_response({"off": True})
+        lock = self._scenery_locks.setdefault("summits:" + rid, asyncio.Lock())
+        async with lock:
+            climbs = await asyncio.to_thread(find_climbs, route["points"])
+            data = await asyncio.to_thread(summits.fetch, route, climbs, config.cache_dir())
+        return web.json_response(data if data else {"retry": True})
 
     async def route_skyline(self, request):
         """The tall buildings within 25 km of a route (skyline.py): {"towers": [...]}, or
@@ -2105,6 +2122,7 @@ def make_app(sim: bool = False, starter: bool = False) -> web.Application:
     r.add_post("/api/routes/samples", core.api_add_samples)
     r.add_get("/api/routes/{id}/scenery", core.route_scenery)
     r.add_get("/api/routes/{id}/skyline", core.route_skyline)
+    r.add_get("/api/routes/{id}/summits", core.route_summits)
     r.add_get("/api/routes/{id}/weather", core.route_weather)
     r.add_get("/api/routes/{id}/estimate", core.route_estimate)
     r.add_get("/api/workouts", core.list_workouts)

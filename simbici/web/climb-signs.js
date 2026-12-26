@@ -35,10 +35,10 @@ export function eleAt(points, d) {
  * { kind: 'top', d, name, altitude, category, label, climb }], in ride order. `d` is the ride
  * distance (m) where it stands; a km sign stands n units before the top and gives the average
  * grade from there to the next sign (the last one: to the top). `name`: what to call the climb
- * (the route's name when it has a single one). system: 'metric' | 'imperial' (default: in use);
+ * (the route's name when it has a single one); names(c): a climb's own name (summits.py) or null. system: 'metric' | 'imperial' (default: in use);
  * category: how to show a category ("Cat 1" -> "Cat. 1" in Spanish).
  */
-export function signPlan(climbs, points, { name = '', system = unitSystem(), category = (c) => c } = {}) {
+export function signPlan(climbs, points, { name = '', system = unitSystem(), category = (c) => c, names = () => null } = {}) {
   const list = (climbs || []).filter(signed);
   const step = system === 'imperial' ? M_PER_MI : 1000;
   const unit = unitLabel('distance', system);
@@ -51,7 +51,8 @@ export function signPlan(climbs, points, { name = '', system = unitSystem(), cat
       out.push({ kind: 'km', d, n, unit, grade, band: band(grade), climb: c.id,
                  label: t('climb_signs.km', { n, unit, grade: fmt.dec(grade, 1) }) });
     }
-    const title = list.length === 1 && name ? name : t('climb_signs.climb_n', { n: i + 1 });
+    // its own name (a pass or peak at the top: summits.py), else the route's when it is the only one
+    const title = names(c) || (list.length === 1 && name ? name : t('climb_signs.climb_n', { n: i + 1 }));
     const altitude = `${fmt.dec(Math.round(toUnit('height', c.top_ele, system)), 0)} ${unitLabel('height', system)}`;
     out.push({ kind: 'top', d: top, name: title, altitude, category: category(c.category), climb: c.id,
                label: `${title} · ${altitude}` });
