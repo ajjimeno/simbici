@@ -23,6 +23,7 @@ import { initRideDevices } from './ride-devices.js';
 import { ScreenWakeLock } from './wake-lock.js';
 import { ClimbMilestones, categorised, marks, badge } from './climb-milestones.js';
 import { signPlan, baseName } from './climb-signs.js';
+import { partOf, partStops, fitPart } from './ride-part.js';
 import { ZONE_COLORS, zoneOf, zoneColor, configureZones, powerZone, powerZoneColor, powerZoneCount, zoneColorAt, targetZone, zonesBlock, zoneStrip, zonesEditorHtml, bindZonesEditor, readZonesEditor } from './zones.js';
 
 const $ = (s) => document.querySelector(s);
@@ -399,9 +400,37 @@ function repeatChoice(r = app.routes.find(x => x.id === app.routeId)) {
   const saved = loop ? repeatPrefs.loop : repeatPrefs.p2p;
   const value = opts.includes(saved) ? saved : loop ? (app.workoutId ? 'lap0' : 'lap1') : 'once';
   const n = value === 'once' ? 1 : Number(value.slice(3));
+  // From / To (ride-part.js): only part of the route, remembered per route; needs the loaded
+  // route (its points and climbs)
+  const full = r && app.route && app.route.id === r.id ? app.route : null;
+  const part = full ? fitPart(full, partPrefs[r.id]) : null;
   return { value, opts, loop, out_and_back: !loop && value !== 'once', repeat: n,
-           end_at_top: !loop && n > 1 && !!repeatPrefs.top };
+           end_at_top: !loop && n > 1 && !!repeatPrefs.top, part, partOf: part ? r.id : null };
 }
+const partPrefs = (() => { try { return JSON.parse(localStorage.getItem('simbici.part') || '{}') || {}; } catch { return {}; } })();
+const partFrom = $('#part-from'), partTo = $('#part-to');
+// the From / To choices: the start or a climb's foot, a climb's top or the finish
+function renderPart(r, c) {
+  const full = r && app.route && app.route.id === r.id ? app.route : null;
+  const s = full ? partStops(full) : null;
+  $('#part-box').classList.toggle('hidden', !s);
+  if (!s) return;
+  const here = (x) => `${fmt.distance(x.m, 1)}`;
+  const label = (x) => x.kind === 'start' ? t('ride.part.start') : x.kind === 'finish' ? t('ride.part.finish')
+    : t(x.kind === 'foot' ? 'ride.part.foot' : 'ride.part.top', { n: x.climb, ele: fmt.elevation(x.top_ele || 0), at: here(x) });
+  const [a, b] = c.part || [0, full.points[full.points.length - 1][3]];
+  const opts = (list, sel, ok) => list.map((x) => `<option value="${x.m}"${x.m === sel ? ' selected' : ''}${ok(x) ? '' : ' disabled'}>${esc(label(x))}</option>`).join('');
+  partFrom.innerHTML = opts(s.from, a, (x) => x.m < b);
+  partTo.innerHTML = opts(s.to, b, (x) => x.m > a);
+}
+const savePart = () => {
+  const r = app.routes.find(x => x.id === app.routeId);
+  if (!r) return;
+  partPrefs[r.id] = [Number(partFrom.value), Number(partTo.value)];
+  localStorage.setItem('simbici.part', JSON.stringify(partPrefs));
+  updateSelection();
+};
+partFrom.onchange = savePart; partTo.onchange = savePart;
 function renderRepeat(r) {
   const c = repeatChoice(r);
   const label = (v) => v === 'once' ? t('ride.repeat.once') : v === 'oab1' ? t('ride.repeat.out_and_back')
@@ -425,13 +454,14 @@ endTopBox.onchange = () => { repeatPrefs.top = endTopBox.checked; saveRepeatPref
 // The route as ridden (what the HUD's profile, map and 3D view follow): a repeated out and
 // back is one out and back ridden lap after lap, like a loop.
 function rideRouteFor(route, c) {
+  if (c.part && c.partOf === route.id) route = partOf(route, c.part[0], c.part[1]);
   if (!c.out_and_back) return route;
   const oab = outAndBack(route);
   return c.repeat === 1 ? oab : { ...oab, loop: true, end_at_top: c.end_at_top };
 }
 // the whole ride's length (null: until I stop)
 function rideLength(r, c) {
-  const L = r.distance_m;
+  const L = c.part && r.id === c.partOf ? c.part[1] - c.part[0] : r.distance_m;
   if (c.repeat === 0) return null;
   if (r.loop) return L * c.repeat;
   if (!c.out_and_back) return L;
@@ -455,7 +485,8 @@ app.ghostLabel = (c, best = false) => c.imported
   ? t(c.stops ? 'ride.ghost.imported_stops' : 'ride.ghost.imported', { name: esc(c.name || t('ride.ghost.imported_name')), time: esc(c.label) })
   : (best && c.finished ? t('ride.ghost.best', { label: esc(c.label) }) : esc(c.label)) + (c.finished ? '' : ` (${fmt.distance(c.distance_m)})`);
 let ghostReq = 0;
-const ghostQuery = app.ghostQuery = (routeId, c) => `route_id=${encodeURIComponent(routeId)}&out_and_back=${c.out_and_back ? 1 : 0}&repeat=${c.repeat}&end_at_top=${c.end_at_top ? 1 : 0}`;
+const ghostQuery = app.ghostQuery = (routeId, c) => `route_id=${encodeURIComponent(routeId)}&out_and_back=${c.out_and_back ? 1 : 0}&repeat=${c.repeat}&end_at_top=${c.end_at_top ? 1 : 0}`
+  + (c.part && c.partOf === routeId ? `&part_from=${c.part[0]}&part_to=${c.part[1]}` : '');
 async function refreshGhosts(routeId, c) {
   const n = ++ghostReq;
   let list = [];
@@ -477,11 +508,13 @@ async function refreshGhosts(routeId, c) {
 function updateSelection() {
   const r = app.routes.find(x => x.id === app.routeId), w = app.workouts.find(x => x.id === app.workoutId);
   const c = renderRepeat(r);
-  const climbs = app.route && r && app.route.id === r.id ? app.route.climbs || [] : [];
+  renderPart(r, c);
+  const ridden = c.part && app.route ? partOf(app.route, c.part[0], c.part[1]) : app.route;
+  const climbs = app.route && r && app.route.id === r.id ? ridden.climbs || [] : [];
   const climbText = climbs.length === 1 ? ' · ' + t('ride.selection.one_climb', { category: esc(climbCat(climbs[0].category)), dist: fmt.distance(climbs[0].length_m), grade: fmt.dec(climbs[0].avg_grade, 1) })
     : climbs.length ? ' · ' + t('ride.selection.climbs', { count: climbs.length }) : '';
   $('#selection').innerHTML = r
-    ? `<b>${esc(r.name)}</b> · ${repeatText(r, c)}${climbText} · ${w ? t('ride.selection.workout', { name: esc(w.name) }) : t('ride.selection.free_ride')}`
+    ? `<b>${esc(c.part ? ridden.name : r.name)}</b> · ${repeatText(r, c)}${climbText} · ${w ? t('ride.selection.workout', { name: esc(w.name) }) : t('ride.selection.free_ride')}`
     : w ? t('ride.selection.pick_route_for', { name: esc(w.name) }) : t('ride.selection.pick_route');
   $('#btn-ride').disabled = !r;
   refreshGhosts(r && r.id, c);
@@ -1441,6 +1474,7 @@ async function startRide() {
   if (!tr || tr.state !== 'connected') toast(t('ride.no_trainer'), 8000);
   send({ cmd: 'start_route', route_id: app.routeId, workout_id: app.workoutId, out_and_back: c.out_and_back,
          repeat: c.repeat, end_at_top: c.end_at_top, ghost_id: ghostId || null,
+         ...(c.part ? { part_from: c.part[0], part_to: c.part[1] } : {}),
          ghost_pace: ghostId ? Number(ghostPace.value) || 100 : 100, pacers: pacers.forStart(),
          record: !$('#test-ride').checked });
   world.setGhost(!!ghostId);

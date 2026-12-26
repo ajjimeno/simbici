@@ -758,3 +758,29 @@ def test_sim_rider_effort_level_is_shown(env):
         finally:
             await c.close()
     run(go())
+
+
+def test_ride_a_part_over_websocket_and_its_ghosts(env, monkeypatch):
+    """The ride setup's From / To: start_route rides only that part, and /api/ghosts answers for it."""
+    monkeypatch.setattr("simbici.session.TICK_S", 0.02)
+
+    async def go():
+        c = await client(sim=True)
+        try:
+            body = await (await upload(c, "/api/routes", ROOT / "simbici" / "samples" / "ebbetts-pass-east.gpx")).json()
+            q = f"/api/ghosts?route_id={body['id']}&part_from=2000&part_to=9000"
+            r = await c.get(q)
+            assert r.status == 200 and await r.json() == []
+            ws = await c.ws_connect("/ws")
+            await ws.send_json({"cmd": "start_route", "route_id": body["id"], "part_from": 2000, "part_to": 9000})
+            while True:
+                msg = json.loads((await ws.receive(timeout=5)).data)
+                if msg["type"] == "state":
+                    break
+            assert abs(msg["route_length"] - 7000) < 1
+            assert "(km 2.0-9.0)" in msg["route_name"] and msg["route_id"] == f"{body['id']}:part:2000-9000"
+            await ws.send_json({"cmd": "end"})
+            await ws.close()
+        finally:
+            await c.close()
+    run(go())

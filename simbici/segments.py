@@ -147,8 +147,14 @@ def time_segments(samples: list[dict], climbs: list[dict], lap_m: Optional[float
     return out
 
 
-def best_times(activities_dir: Path, route_id: str, climbs: list[dict], exclude: str = "") -> dict[str, dict]:
-    """Personal best per climb on this route: {climb id: {time_s, activity_id}}."""
+def best_times(activities_dir: Path, route_id: str, climbs: list[dict], exclude: str = "",
+               part_from: float = 0.0) -> dict[str, dict]:
+    """Personal best per climb on this route: {climb id: {time_s, activity_id, shift}}.
+
+    Rides of the whole route and of any part of it (route.part_of: "<id>:part:...", their
+    summary's "part" [from, to]) count alike: a climb keeps its id. ``route_id`` is the whole
+    route's and ``part_from`` where the ride being set up starts on it; ``shift`` turns this
+    ride's distances into the best ride's (its distance = ours + shift)."""
     best: dict[str, dict] = {}
     ids = {c["id"] for c in climbs}
     for p in activities_dir.glob("*.json"):
@@ -159,14 +165,21 @@ def best_times(activities_dir: Path, route_id: str, climbs: list[dict], exclude:
             s = doc["summary"]
         except (ValueError, KeyError, OSError):
             continue
-        if s.get("route_id") != route_id:
+        rid = s.get("route_id")
+        if rid != route_id and not (isinstance(rid, str) and rid.startswith(f"{route_id}:part:")):
             continue
+        part = s.get("part") if isinstance(s.get("part"), list) else None
+        pb_from = float(part[0]) if part else 0.0
         results = s.get("segments")
-        if results is None:                       # rides saved before segments existed
-            results = time_segments(doc.get("samples", []), climbs)
+        if results is None:                       # rides saved before segments existed (whole routes)
+            if rid != route_id:
+                continue
+            results = time_segments(doc.get("samples", []), [dict(c, start_m=c["start_m"] + part_from,
+                                                                  end_m=c["end_m"] + part_from) for c in climbs])
         for r in results:
             if r["id"] in ids and (r["id"] not in best or r["time_s"] < best[r["id"]]["time_s"]):
-                best[r["id"]] = {"time_s": r["time_s"], "activity_id": s.get("id", p.stem)}
+                best[r["id"]] = {"time_s": r["time_s"], "activity_id": s.get("id", p.stem),
+                                 "shift": round(part_from - pb_from, 1)}
     return best
 
 
@@ -221,7 +234,8 @@ class SegmentTracker:
             out["pb_s"] = pb["time_s"]
             tr = self._pb_track(pb["activity_id"])
             if tr:
-                a, b = _time_at(*tr, cur["start_m"]), _time_at(*tr, distance)
+                k = pb.get("shift", 0.0)          # the best ride rode another part of the route
+                a, b = _time_at(*tr, cur["start_m"] + k), _time_at(*tr, distance + k)
                 if a is not None and b is not None:
                     out["vs_pb_s"] = round(t_in - (b - a), 1)
         return out
