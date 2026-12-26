@@ -31,6 +31,26 @@ async def until(cond, timeout=10.0, what="condition"):     # returns as soon as 
         await asyncio.sleep(0.01)
 
 
+async def receive_until(ws, pred, what, timeout=15.0, tick=None):
+    """The first websocket message pred() accepts, within ``timeout`` in all: the server sends
+    other messages meanwhile, so a timeout on each receive alone could wait forever. ``tick``
+    runs between messages (a sensor broadcasting again, as a real one does)."""
+    end = asyncio.get_running_loop().time() + timeout
+    while True:
+        left = end - asyncio.get_running_loop().time()
+        if left <= 0:
+            raise AssertionError(f"timed out waiting for {what}")
+        if tick:
+            tick()
+        try:
+            msg = await ws.receive(timeout=min(0.5, left))
+        except asyncio.TimeoutError:
+            continue
+        m = json.loads(msg.data)
+        if pred(m):
+            return m
+
+
 @pytest.fixture(autouse=True)
 def fast_retries(monkeypatch):
     monkeypatch.setattr(adev.AntStick, "RETRY_S", 0.05)
@@ -536,26 +556,17 @@ def test_scan_and_pair_over_the_websocket(tmp_path, monkeypatch):
                 fake.broadcast(17, 4321, FEC_25)
             b = asyncio.create_task(beacon())
             await ws.send_json({"cmd": "scan", "timeout": 0.3})
-            while True:
-                m = json.loads((await ws.receive(timeout=5)).data)
-                if m["type"] == "scan":
-                    break
+            m = await receive_until(ws, lambda m: m["type"] == "scan", "the scan's result")
             await b
             assert [d["address"] for d in m["devices"]] == ["ant:fec:4321"] and m["error"] == ""
             await ws.send_json({"cmd": "connect", "role": "trainer", "address": "ant:fec:4321", "name": "My trainer"})
             await until(lambda: any(ch["number"] == 4321 for ch in fake.channels.values()))
-            fake.broadcast(17, 4321, FEC_25)
-            while True:
-                m = json.loads((await ws.receive(timeout=5)).data)
-                if m["type"] == "devices" and m["devices"] and m["devices"][0]["state"] == "connected":
-                    break
+            m = await receive_until(ws, lambda m: m["type"] == "devices" and m["devices"] and m["devices"][0]["state"] == "connected",
+                                    "the trainer connected", tick=lambda: fake.broadcast(17, 4321, FEC_25))
             assert m["devices"][0]["name"] == "My trainer" and m["ant"]["state"] == "ready"
             assert config.Settings.load().trainer_address == "ant:fec:4321"
             await ws.send_json({"cmd": "connect", "role": "hr", "address": "ant:fec:4321"})
-            while True:                                 # wrong role: an error, nothing saved
-                m = json.loads((await ws.receive(timeout=5)).data)
-                if m["type"] == "error":
-                    break
+            await receive_until(ws, lambda m: m["type"] == "error", "the wrong role's error")   # nothing saved
             assert config.Settings.load().hr_address == ""
             await ws.close()
         finally:

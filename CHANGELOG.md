@@ -85,6 +85,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - Progression levels on the Progress tab: a level of 1-10 for endurance, tempo, sweet spot, threshold, VO2max and anaerobic, from the workout intervals you rode well over the last 90 days; longer and more time in a zone raise it. Old rides count too.
 
 ### Fixed
+- Tests: the ANT+ pairing test over the websocket waits at most 15 s for each step (it hung a Windows CI run for 40 minutes), and the fake trainer keeps broadcasting while it waits, as a real one does.
 - The START and FINISH arches now stand square across a straight stretch of road, as wide as the road. They used to sit askew over a junction where a route begins or ends with a turn or a short spur, as on Mt Donna Buang.
 - Motorways and trunk roads are drawn up to 400 m from the route, not only 150 m: Hwy 24 now runs beside the BART line at Rockridge instead of leaving grass where the freeway should be.
 - Climbs take as long as their slope says. Route distances are measured on the map, but the road speed was added to them as if the road were flat, so steep climbs went by too quickly (0.8 % at 13 %, 3 % at 25 %). You, pacers, race bots, pacer finish-time plans, the race speed check, race finish times and the wait-for-me lead now move along the map at the road speed times cos(slope); the speed shown is still the road speed.
