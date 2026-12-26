@@ -101,6 +101,17 @@ REC = lambda m=30: _gen(kind="recovery", min=m)                           # noqa
 INT = lambda reps, on, off, pct, cat, **kw: _gen(True, kind="intervals", reps=reps, on=on, off=off, pct=pct, cat=cat, **kw)  # noqa: E731
 OPENERS = INT(3, 60, 180, 1.05, "Openers", name="Openers 3x1 min", then_min=15)
 
+
+def LONG(hours: float, reps: int, on_min: int, pct: float = 0.72) -> dict:
+    """A long ride with long climbs in it: ``reps`` x ``on_min`` at ``pct`` (a long mountain
+    event's climbing pace, a little above it), easy riding between, ``hours`` in all."""
+    total = round(hours * 60)
+    off = max(10, (total - 20 - reps * on_min) // max(1, reps - 1))
+    return INT(reps, on_min * 60, off * 60, pct, "Endurance", rest=0.62,
+               name=f"Long ride {hours:g} h: {reps}x{on_min} min climbs",
+               desc=f"{hours:g} hours with {reps} climbs of {on_min} minutes at {round(pct * 100)}% FTP, "
+                    f"easy riding between: the long day of a mountain event. Eat and drink as you will on the day.")
+
 TEMPLATES: dict[str, dict] = {
     "ftp6": {
         "name": "FTP builder, 6 weeks",
@@ -151,12 +162,35 @@ TEMPLATES: dict[str, dict] = {
             ("Build", [_ref("ride-the-climb", True), _ref("vo2max-5x3", True), END(60), REC(), END(45), REC()]),
         ],
     },
+    # ends on an event's day (create's ``event``): the long ride grows to 5 h, then two easier weeks
+    "mountain12": {
+        "name": "Mountain event, 12 weeks",
+        "description": "For a long day in the mountains (a gran fondo, the Death Ride, the Marmotte): a long ride each "
+                       "week with long climbs in it, growing to 5 hours; climbing intervals, tempo and easier weeks; "
+                       "a taper before the day. Ends on your event's date.",
+        "event": True,
+        "weeks": [
+            ("Base", [LONG(2, 2, 30), _ref("climbing-repeats", True), END(60), _ref("tempo-3x15"), REC(), END(45)]),
+            ("Base", [LONG(2.5, 2, 40), _ref("sweet-spot-3x10", True), END(75), _ref("big-gear-tempo"), REC(), END(45)]),
+            ("Base", [LONG(3, 3, 35), _ref("over-unders", True), END(75), _ref("tempo-3x15"), REC(), END(60)]),
+            ("Recovery", [END(90, 0.62), OPENERS, REC(), END(45), REC(), REC(40)]),
+            ("Build", [LONG(3.5, 3, 45), INT(4, 480, 240, 0.88, "Climbing", cad=65, name="Low cadence 4x8"), END(90),
+                       _ref("big-gear-tempo"), REC(), END(60)]),
+            ("Build", [LONG(4, 3, 50), _ref("threshold-3x12", True), END(90), _ref("tempo-3x15"), REC(), END(60)]),
+            ("Build", [LONG(4.5, 4, 45), _ref("climbing-repeats", True), END(90), _ref("big-gear-tempo"), REC(), END(60)]),
+            ("Recovery", [END(90, 0.62), OPENERS, REC(), END(60), REC(), REC(40)]),
+            ("Peak", [LONG(5, 4, 50), _ref("sweet-spot-2x20", True), END(120), _ref("tempo-3x15"), REC(), END(60)]),
+            ("Peak", [LONG(5, 5, 40, 0.75), _ref("ride-the-climb", True), END(120), _ref("big-gear-tempo"), REC(), END(60)]),
+            ("Taper", [LONG(3, 2, 40), OPENERS, END(60), REC(), END(45), REC()]),
+            ("Event", [OPENERS, END(45), REC(), REC(20), END(30, 0.6), REC(20)]),
+        ],
+    },
 }
 
 
 def templates() -> list[dict]:
-    return [{"id": k, "name": t["name"], "description": t["description"], "weeks": len(t["weeks"])}
-            for k, t in TEMPLATES.items()]
+    return [{"id": k, "name": t["name"], "description": t["description"], "weeks": len(t["weeks"]),
+             "event": bool(t.get("event"))} for k, t in TEMPLATES.items()]
 
 
 # -------------------------------------------------------------- the plan --
@@ -201,25 +235,53 @@ def _week_entries(sessions: list[dict], per_week: int, week_start: date, week_no
             for i, s in enumerate(order)]
 
 
-def create(template: str, per_week: int, start: date, ftp: int) -> dict:
+def event_start(n_weeks: int, event: date, today: date) -> tuple[date, int]:
+    """(start, first week index) of a plan ending on ``event`` (its last week's last day): it
+    starts n_weeks before, or, with less time left, today or within a week of it, skipping the
+    first weeks."""
+    left = ((event - today).days + 1) // 7
+    if left < 1:
+        raise ValueError("the event must be at least a week away")
+    use = min(n_weeks, left)
+    return event - timedelta(days=7 * use - 1), n_weeks - use
+
+
+def create(template: str, per_week: int, start: date, ftp: int, event: Optional[date] = None,
+           event_name: str = "") -> dict:
+    """A plan from ``start``; or, for an event plan given the event's date, one that ends on it
+    (event_start: ``start`` is then today)."""
     if template not in TEMPLATES:
         raise ValueError(f"unknown plan {template!r}")
     per_week = int(per_week)
     if per_week not in DAY_PATTERNS:
         raise ValueError("sessions per week must be 2 to 6")
     t = TEMPLATES[template]
+    skip_weeks = 0
+    if t.get("event"):
+        if event is None:
+            raise ValueError("this plan needs the event's date")
+        start, skip_weeks = event_start(len(t["weeks"]), event, start)
     entries: list[dict] = []
     weeks = []
-    for i, (kind, sessions) in enumerate(t["weeks"]):
+    for i, (kind, sessions) in enumerate(t["weeks"][skip_weeks:]):
         ws = start + timedelta(weeks=i)
         weeks.append({"n": i + 1, "kind": kind, "start": ws.isoformat(), "of": i + 1, "checked": False})
         entries += _week_entries(sessions, per_week, ws, i + 1, len(entries) + 1)
-    return {"version": 1, "id": secrets.token_hex(3), "template": template, "name": t["name"],
+    plan = {"version": 1, "id": secrets.token_hex(3), "template": template, "name": t["name"],
             "start": start.isoformat(), "days_per_week": per_week, "status": "active", "paused_on": None,
             "scale": 1.0, "ftp": ftp, "repeats": 0, "next_id": len(entries) + 1,
             "weeks": weeks, "entries": entries,
             "log": [{"date": start.isoformat(), "text": f"Started {t['name']}, {per_week} sessions a week",
                      "code": "started", "params": {"template": template, "count": per_week}}]}
+    if t.get("event"):
+        # the plan ends on the day: a mostly missed week is not repeated (it would push the rest past it)
+        plan["event"] = {"date": event.isoformat(), "name": str(event_name or "").strip()[:80]}
+        # the day itself is the event, not a session
+        plan["entries"] = [e for e in entries if e["date"] != event.isoformat()]
+        if skip_weeks:
+            _log(plan, start, f"Started in week {skip_weeks + 1}: {skip_weeks} week(s) less before the event",
+                 "event_late", count=skip_weeks)
+    return plan
 
 
 def workout_id(plan: dict, entry: dict) -> str:
@@ -381,7 +443,7 @@ def refresh(plan: dict, rides: list[dict], today: date, store) -> bool:
         changed = True
         missed = sum(1 for e in ents if e["status"] == "missed")
         later = [x for x in plan["weeks"] if x["n"] > w["n"]]
-        if missed * 2 >= len(ents) and plan.get("repeats", 0) < MAX_REPEATS and later:
+        if missed * 2 >= len(ents) and plan.get("repeats", 0) < MAX_REPEATS and later and not plan.get("event"):
             # checked late, with later sessions already ridden: the rider has moved on, and a
             # repeat would push rides that happened into the future (unridden ones may move)
             if any(e["status"] == "done" for e in plan["entries"] if e["week"] > w["n"]):
@@ -504,7 +566,7 @@ def view(plan: dict, today: date, store) -> dict:
     t = next((e for e in ents if e["date"] == today_s and e["status"] in ("planned", "done")), None)
     upcoming = next((e for e in ents if e["date"] > today_s and e["status"] == "planned"), None)
     return {**{k: plan[k] for k in ("id", "name", "template", "start", "days_per_week", "status", "paused_on",
-                                    "scale", "weeks", "log")},
+                                    "scale", "weeks", "log")}, "event": plan.get("event"),
             "entries": ents, "today": t, "next": upcoming,
             "today_workout": resolve(plan, find_entry(plan, t["workout_id"]), store) if t and t["status"] == "planned"
             and plan["status"] == "active" else None}

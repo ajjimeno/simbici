@@ -102,7 +102,12 @@ class TrainingApi:
         d = await self._body(request)
         try:
             start = date.fromisoformat(d["start"]) if d.get("start") else _today()
-            p = plans.create(str(d.get("template", "")), int(d.get("days_per_week", 4)), start, self.core.settings.ftp_w)
+            # an event plan ends on the event's date (plans.event_start), at most two years ahead
+            event = date.fromisoformat(str(d["event"])) if d.get("event") else None
+            if event and (event - _today()).days > 730:
+                raise ValueError("the event must be within two years")
+            p = plans.create(str(d.get("template", "")), int(d.get("days_per_week", 4)), start, self.core.settings.ftp_w,
+                             event, str(d.get("event_name") or ""))
         except (ValueError, TypeError) as e:
             return web.json_response({"error": str(e)}, status=400)
         async with self.lock:

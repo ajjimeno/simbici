@@ -500,3 +500,4 @@ i.dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; marg
 .est-stats { margin: 8px 0; }
 .est-need { font-weight: 600; margin: 4px 0 10px; }
 .est-need .good { color: var(--ok); } .est-need .bad { color: var(--bad); }
+.tr-event-line { font-weight: 600; color: var(--accent); margin: 0 0 6px; }

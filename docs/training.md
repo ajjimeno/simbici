@@ -70,7 +70,7 @@ shows and nothing extra is computed or stored.
   history), *Ignore* hides it until the estimate changes. FTP never changes by itself, and
   ordinary rides only ever suggest raising it (an ERG sweet-spot session holds 90 % on purpose);
   a test may lower it.
-- **Training plans**: *FTP builder* (6 weeks), *Base* (8 weeks) and *Climbing* (6 weeks), built
+- **Training plans**: *FTP builder* (6 weeks), *Base* (8 weeks), *Climbing* (6 weeks) and *Mountain event* (12 weeks), built
   from the workout library and generated workouts. Pick one and 2–6 rides a week; the plan puts
   the sessions on a calendar (hard days apart) and *Today's workout* appears on the Workouts
   tab, ridden with one click on the selected route. It adapts:
@@ -82,6 +82,12 @@ shows and nothing extra is computed or stored.
     an endurance ride;
   - targets are in % of FTP, so accepting a new FTP rescales them; an intensity above 100 %
     is folded into the new FTP rather than counted twice;
+  - *Mountain event* is for a long day in the mountains (a gran fondo, the Death Ride, the
+    Marmotte). Give the event's date (and name): the plan ends on it, 12 weeks long, starting later
+    when the event is further away, or partway in with less than 12 weeks to go. Each week has a long
+    ride with long climbs at 72-75 % of FTP, growing from 2 to 5 hours, plus climbing intervals and
+    tempo; weeks 4 and 8 are easier, and the last two taper. Mostly missed weeks are not repeated
+    (that would push the plan past the day), and the plan shows the days to go.
   - *Pause* keeps the plan where it is and *Resume* moves the remaining sessions on by the days
     paused; *Quit plan* ends it (your rides stay).
 
