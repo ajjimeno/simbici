@@ -1,5 +1,11 @@
 {
   "estimate": {
+    "target": "Objetivo pedaleando",
+    "target_title": "Un tiempo pedaleando como objetivo (horas, sin paradas): la potencia en subida que hace falta",
+    "need": "Para hacerla en {h} h: unos {w} W en las subidas ({pct} % de tu FTP).",
+    "need_hard": "Difícil de mantener todo el día: la mayoría aguanta un 60-70 % en una jornada larga.",
+    "need_ok": "Un ritmo que puedes mantener todo el día.",
+    "need_none": "{h} h no es alcanzable en esta ruta.",
     "button": "Tiempo y comida",
     "title": "Cuánto tardarás a tu ritmo, el tiempo de cada subida y qué comer y beber",
     "heading": "Tiempo y comida",

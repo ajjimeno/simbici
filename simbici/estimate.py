@@ -93,3 +93,23 @@ def estimate(points: Sequence[Sequence[float]], bike: BikeModel, ftp: float, pct
     return {"pct": round(pct, 2), "power_w": round(p_climb), "time_s": round(t), "kj": round(kj),
             "kcal": round(kj), "carbs_g": [round(CARBS_G_H[0] * h), round(CARBS_G_H[1] * h)],
             "climbs": out_climbs}
+
+
+def power_for(points: Sequence[Sequence[float]], bike: BikeModel, hours: float,
+              climbs: Optional[list] = None) -> Optional[dict]:
+    """The climbing power (W) that rides ``points`` in ``hours`` of riding (the same pacing as
+    estimate: flats at 90 % of it, descents easy), with that estimate; None when it is out of
+    reach of 40-600 W."""
+    target = hours * 3600.0
+    lo, hi = 40.0, 600.0
+    if estimate(points, bike, 1.0, hi)["time_s"] > target or estimate(points, bike, 1.0, lo)["time_s"] < target:
+        return None
+    for _ in range(24):
+        mid = (lo + hi) / 2
+        if estimate(points, bike, 1.0, mid)["time_s"] > target:
+            lo = mid
+        else:
+            hi = mid
+    out = estimate(points, bike, 1.0, hi, climbs)
+    out["power_w"] = round(hi)
+    return out

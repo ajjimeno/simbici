@@ -1,4 +1,4 @@
-from simbici.estimate import estimate
+from simbici.estimate import estimate, power_for
 from simbici.physics import BikeModel
 
 
@@ -30,3 +30,12 @@ def test_harder_is_faster_descents_are_capped_and_fuel_scales_with_time():
 def test_thin_air_helps_on_the_flat():
     b = BikeModel(mass_kg=80)
     assert estimate(_line(10000, 0.0, ele0=2500), b, 250, 0.7)["time_s"] < estimate(_line(10000, 0.0), b, 250, 0.7)["time_s"]
+
+
+def test_power_for_a_target_time():
+    b = BikeModel(mass_kg=80)
+    route = _line(10000, 6.0)
+    need = power_for(route, b, 0.75)
+    assert need and abs(need["time_s"] - 2700) < 30
+    assert abs(estimate(route, b, need["power_w"], 1.0)["time_s"] - 2700) < 40
+    assert power_for(route, b, 0.05) is None          # 10 km up 6 % in 3 minutes: no

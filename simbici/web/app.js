@@ -477,7 +477,8 @@ async function openEstimate() {
   const r = app.routes.find(x => x.id === app.routeId);
   if (!r) return;
   const c = repeatChoice(app.route && app.route.id === r.id ? app.route : r);
-  const q = `pct=${estPrefs.pct}` + (c.part ? `&part_from=${c.part[0]}&part_to=${c.part[1]}` : '');
+  const q = `pct=${estPrefs.pct}` + (c.part ? `&part_from=${c.part[0]}&part_to=${c.part[1]}` : '')
+    + (estPrefs.target > 0 ? `&target_h=${estPrefs.target}` : '');
   let e;
   try { e = await (await fetch(`/api/routes/${encodeURIComponent(r.id)}/estimate?${q}`)).json(); } catch { toast(t('estimate.failed')); return; }
   if (!e || e.time_s == null) { toast(t('estimate.failed')); return; }
@@ -488,7 +489,10 @@ async function openEstimate() {
   const name = c.part && app.route ? partOf(app.route, c.part[0], c.part[1]).name : r.name;
   estDlg.innerHTML = `<div class="box wide"><h2>${t('estimate.heading')}</h2><div>${esc(name)}</div>
     <div class="row est-opts"><label>${t('estimate.effort')} <select id="est-pct">${pcts.map(p => `<option value="${p}"${Math.abs(p - estPrefs.pct) < 1e-6 ? ' selected' : ''}>${Math.round(p * 100)} % · ${Math.round(p * (app.settings.ftp_w || 0))} W</option>`).join('')}</select></label>
-      <label>${t('estimate.start')} <input type="time" id="est-start" value="${esc(estPrefs.start)}"></label></div>
+      <label>${t('estimate.start')} <input type="time" id="est-start" value="${esc(estPrefs.start)}"></label>
+      <label title="${t('estimate.target_title')}">${t('estimate.target')} <input type="number" id="est-target" min="0" max="48" step="0.25" value="${estPrefs.target > 0 ? estPrefs.target : ''}" style="width:5em"> h</label></div>
+    ${e.target ? `<p class="est-need">${e.target.power_w ? t('estimate.need', { h: fmt.dec(e.target.hours, 2), w: e.target.power_w, pct: Math.round(e.target.pct * 100) })
+      + (e.target.pct > 0.75 ? ` <span class="bad">${t('estimate.need_hard')}</span>` : e.target.pct <= 0.65 ? ` <span class="good">${t('estimate.need_ok')}</span>` : '') : t('estimate.need_none', { h: fmt.dec(e.target.hours, 2) })}</p>` : ''}
     <div class="stats est-stats">
       <div><span>${t('estimate.riding_time')}</span><b>${hm(e.time_s)}</b></div>
       <div><span>${t('estimate.finish')}</span><b>${fmt.time(end)}</b></div>
@@ -502,8 +506,9 @@ async function openEstimate() {
     <div class="row"><button id="est-close">${t('common.close')}</button></div></div>`;
   estDlg.classList.remove('hidden');
   $('#est-close').onclick = () => { estDlg.classList.add('hidden'); estDlg.innerHTML = ''; };
-  const save = () => { estPrefs.pct = Number($('#est-pct').value); estPrefs.start = $('#est-start').value || '07:00'; localStorage.setItem('simbici.estimate', JSON.stringify(estPrefs)); openEstimate(); };
-  $('#est-pct').onchange = save; $('#est-start').onchange = save;
+  const save = () => { estPrefs.pct = Number($('#est-pct').value); estPrefs.start = $('#est-start').value || '07:00';
+    estPrefs.target = Math.max(0, Number($('#est-target').value) || 0); localStorage.setItem('simbici.estimate', JSON.stringify(estPrefs)); openEstimate(); };
+  $('#est-pct').onchange = save; $('#est-start').onchange = save; $('#est-target').onchange = save;
 }
 $('#btn-estimate').onclick = openEstimate;
 
