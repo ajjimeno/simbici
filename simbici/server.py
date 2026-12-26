@@ -24,6 +24,8 @@ from . import account as accounts, ride_uploads, progress_sync
 from .accounts import activities
 from . import backup_api
 from . import builder
+from . import estimate
+from .physics import BikeModel
 from . import companion as companions
 from . import config, names, places, profile_sync
 from .i18n import api_error, error_response
@@ -541,6 +543,36 @@ class App:
         async with lock:
             data = await asyncio.to_thread(skyline.fetch, route, config.cache_dir(), DemSampler(self.tiles))
         return web.json_response(data if data else {"retry": True})
+
+    async def route_estimate(self, request):
+        """How long the route (or the part ``part_from``-``part_to``) takes at ``pct`` of FTP
+        (estimate.py): riding time, each climb's time, energy and carbohydrate."""
+        rid = request.match_info["id"]
+        try:
+            data = self.routes.get(rid)
+        except KeyError:
+            raise web.HTTPNotFound()
+        try:
+            pct = float(request.query.get("pct", 0.65))
+        except ValueError:
+            pct = 0.65
+        pct = max(0.3, min(1.2, pct if math.isfinite(pct) else 0.65))
+        whole = find_climbs(data["points"])
+        data = self._part(data, request.query.get("part_from"), request.query.get("part_to"))
+        climbs = data.get("part_climbs", whole)
+        s = self.settings
+        bike = BikeModel(mass_kg=s.system_mass, cda=s.cda_m2, crr=s.crr, efficiency=s.drivetrain_efficiency)
+        out = await asyncio.to_thread(estimate.estimate, data["points"], bike, s.ftp_w, pct, climbs)
+        # a target riding time (hours): the climbing power it takes, and that as a share of FTP
+        try:
+            hours = float(request.query.get("target_h", "nan"))
+        except ValueError:
+            hours = float("nan")
+        if math.isfinite(hours) and 0.2 <= hours <= 48:
+            need = await asyncio.to_thread(estimate.power_for, data["points"], bike, hours)
+            out["target"] = {"hours": hours, "power_w": need["power_w"], "pct": round(need["power_w"] / max(1, s.ftp_w), 2)} \
+                if need else {"hours": hours, "power_w": None}
+        return web.json_response(out)
 
     async def route_weather(self, request):
         """The weather at a route's start now (weather.py): {"cloud", "visibility", "rain", "code"},
@@ -2022,6 +2054,7 @@ def make_app(sim: bool = False, starter: bool = False) -> web.Application:
     r.add_get("/api/routes/{id}/scenery", core.route_scenery)
     r.add_get("/api/routes/{id}/skyline", core.route_skyline)
     r.add_get("/api/routes/{id}/weather", core.route_weather)
+    r.add_get("/api/routes/{id}/estimate", core.route_estimate)
     r.add_get("/api/workouts", core.list_workouts)
     r.add_post("/api/workouts", core.upload_workout)
     r.add_post("/api/workouts/import-zwift", core.import_zwift_workouts)

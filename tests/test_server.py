@@ -784,3 +784,20 @@ def test_ride_a_part_over_websocket_and_its_ghosts(env, monkeypatch):
         finally:
             await c.close()
     run(go())
+
+
+def test_route_estimate_and_for_a_part(env):
+    async def go():
+        c = await client()
+        try:
+            body = await (await upload(c, "/api/routes", ROOT / "simbici" / "samples" / "ebbetts-pass-east.gpx")).json()
+            e = await (await c.get(f"/api/routes/{body['id']}/estimate?pct=0.7")).json()
+            assert e["time_s"] > 0 and e["kj"] > 0 and e["pct"] == 0.7 and len(e["carbs_g"]) == 2
+            part = await (await c.get(f"/api/routes/{body['id']}/estimate?pct=0.7&part_from=0&part_to=5000")).json()
+            assert 0 < part["time_s"] < e["time_s"]
+            assert (await c.get("/api/routes/nope/estimate")).status == 404
+            bad = await (await c.get(f"/api/routes/{body['id']}/estimate?pct=nan")).json()
+            assert bad["pct"] == 0.65
+        finally:
+            await c.close()
+    run(go())

@@ -227,6 +227,7 @@
     <label class="repeat-pick" title="How many times to ride the route: once, up and back down, or lap after lap" data-i18n-title="ride.repeat.title"><span data-i18n="ride.repeat.label">Repeat</span> <select id="repeat"></select></label>
     <span class="part-pick hidden" id="part-box" title="Ride only part of the route: from the start or the foot of a climb, to the top of a climb or the finish" data-i18n-title="ride.part.title"><span data-i18n="ride.part.label">From</span> <select id="part-from"></select> <span data-i18n="ride.part.to">to</span> <select id="part-to"></select></span>
     <label class="oab hidden" id="end-at-top-box" title="Hill repeats: leave out the last way down, so the ride ends at the top" data-i18n-title="ride.repeat.end_at_top_title"><input type="checkbox" id="end-at-top"> <span data-i18n="ride.repeat.end_at_top">End at the top</span></label>
+    <button id="btn-estimate" title="How long this ride takes at your effort, each climb's time, and what to eat and drink" data-i18n-title="estimate.title"><span data-i18n="estimate.button">Time &amp; food</span></button>
     <button id="btn-pacers" title="Computer riders holding a target for you to follow (off unless you add one)" data-i18n-title="ride.pacers_title"><span data-i18n="ride.pacers">Pacers</span> <i id="pacer-count"></i></button>
     <label class="ghost-pick hidden" title="Race an earlier ride on this route: it rides beside you as a ghost" data-i18n-title="ride.ghost.title"><span data-i18n="ride.ghost.label">Ghost</span> <select id="ghost"></select> <select id="ghost-pace" class="hidden" title="Slow the ghost down: it rides at this share of its speed" data-i18n-title="ride.ghost.pace_title"></select></label>
     <label class="test-ride" title="Don't save this ride: no activity, no upload, nothing counted in progress or goals" data-i18n-title="ride.test.title"><input type="checkbox" id="test-ride"> <span data-i18n="ride.test.label">Test ride</span></label>
@@ -241,6 +242,7 @@
 <div id="summary" class="modal hidden"></div>
 <div id="end-dialog" class="modal hidden"></div>
 <div id="pacer-dialog" class="modal hidden"></div>
+<div id="est-dialog" class="modal hidden"></div>
 <div id="street-name" class="hidden"></div>
 <div id="attrib"></div>
 

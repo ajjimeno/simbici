@@ -468,6 +468,53 @@ function rideLength(r, c) {
   return 2 * L * c.repeat - (c.end_at_top ? L : 0);
 }
 
+// Time & food (estimate.py): how long the route (or the part chosen) takes at a share of FTP,
+// each climb's time, energy, carbohydrate and drink; the effort and start time are remembered.
+const estDlg = $('#est-dialog');
+const estPrefs = (() => { try { return { pct: 0.65, start: '07:00', ...JSON.parse(localStorage.getItem('simbici.estimate') || '{}') }; } catch { return { pct: 0.65, start: '07:00' }; } })();
+const hm = (s) => {
+  const m = Math.round(s / 60), h = Math.floor(m / 60);
+  return h ? `${h} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
+};
+async function openEstimate() {
+  const r = app.routes.find(x => x.id === app.routeId);
+  if (!r) return;
+  const c = repeatChoice(app.route && app.route.id === r.id ? app.route : r);
+  const q = `pct=${estPrefs.pct}` + (c.part ? `&part_from=${c.part[0]}&part_to=${c.part[1]}` : '')
+    + (estPrefs.target > 0 ? `&target_h=${estPrefs.target}` : '');
+  let e;
+  try { e = await (await fetch(`/api/routes/${encodeURIComponent(r.id)}/estimate?${q}`)).json(); } catch { toast(t('estimate.failed')); return; }
+  if (!e || e.time_s == null) { toast(t('estimate.failed')); return; }
+  const [sh, sm] = (estPrefs.start || '07:00').split(':').map(Number);
+  const end = new Date(2000, 0, 1, sh || 0, sm || 0, 0); end.setSeconds(end.getSeconds() + e.time_s);
+  const hours = e.time_s / 3600;
+  const pcts = [0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85];
+  const name = c.part && app.route ? partOf(app.route, c.part[0], c.part[1]).name : r.name;
+  estDlg.innerHTML = `<div class="box wide"><h2>${t('estimate.heading')}</h2><div>${esc(name)}</div>
+    <div class="row est-opts"><label>${t('estimate.effort')} <select id="est-pct">${pcts.map(p => `<option value="${p}"${Math.abs(p - estPrefs.pct) < 1e-6 ? ' selected' : ''}>${Math.round(p * 100)} % · ${Math.round(p * (app.settings.ftp_w || 0))} W</option>`).join('')}</select></label>
+      <label>${t('estimate.start')} <input type="time" id="est-start" value="${esc(estPrefs.start)}"></label>
+      <label title="${t('estimate.target_title')}">${t('estimate.target')} <input type="number" id="est-target" min="0" max="48" step="0.25" value="${estPrefs.target > 0 ? estPrefs.target : ''}" style="width:5em"> h</label></div>
+    ${e.target ? `<p class="est-need">${e.target.power_w ? t('estimate.need', { h: fmt.dec(e.target.hours, 2), w: e.target.power_w, pct: Math.round(e.target.pct * 100) })
+      + (e.target.pct > 0.75 ? ` <span class="bad">${t('estimate.need_hard')}</span>` : e.target.pct <= 0.65 ? ` <span class="good">${t('estimate.need_ok')}</span>` : '') : t('estimate.need_none', { h: fmt.dec(e.target.hours, 2) })}</p>` : ''}
+    <div class="stats est-stats">
+      <div><span>${t('estimate.riding_time')}</span><b>${hm(e.time_s)}</b></div>
+      <div><span>${t('estimate.finish')}</span><b>${fmt.time(end)}</b></div>
+      <div><span>${t('estimate.energy')}</span><b>${fmt.int(e.kj)} kJ</b><em>≈ ${fmt.int(e.kcal)} kcal</em></div>
+      <div><span>${t('estimate.carbs')}</span><b>${fmt.int(e.carbs_g[0])}–${fmt.int(e.carbs_g[1])} g</b><em>${t('estimate.carbs_h')}</em></div>
+      <div><span>${t('estimate.drink')}</span><b>${fmt.dec(hours * 0.5, 1)}–${fmt.dec(hours * 0.75, 1)} L</b><em>${t('estimate.drink_h')}</em></div>
+    </div>
+    ${e.climbs.length ? `<h3>${t('estimate.climbs')}</h3><div class="ivwrap"><table class="iv"><tr><th>#</th><th>${t('estimate.from_km')}</th><th>${t('estimate.gain')}</th><th>${t('estimate.time')}</th></tr>
+      ${e.climbs.map((x, i) => `<tr><td>${esc(x.name || String(i + 1))}</td><td>${fmt.distance(x.start_m, 1)}</td><td>${fmt.elevation(x.gain_m || 0)}</td><td>${hm(x.time_s)}</td></tr>`).join('')}</table></div>` : ''}
+    <p class="hint">${t('estimate.hint')}</p>
+    <div class="row"><button id="est-close">${t('common.close')}</button></div></div>`;
+  estDlg.classList.remove('hidden');
+  $('#est-close').onclick = () => { estDlg.classList.add('hidden'); estDlg.innerHTML = ''; };
+  const save = () => { estPrefs.pct = Number($('#est-pct').value); estPrefs.start = $('#est-start').value || '07:00';
+    estPrefs.target = Math.max(0, Number($('#est-target').value) || 0); localStorage.setItem('simbici.estimate', JSON.stringify(estPrefs)); openEstimate(); };
+  $('#est-pct').onchange = save; $('#est-start').onchange = save; $('#est-target').onchange = save;
+}
+$('#btn-estimate').onclick = openEstimate;
+
 // Ghost: race an earlier ride on the same route (and direction). The choice "best" or "none"
 // is remembered; a specific ride is picked for this ride only.
 const ghostSel = $('#ghost'), ghostPace = $('#ghost-pace');
@@ -517,6 +564,7 @@ function updateSelection() {
     ? `<b>${esc(c.part ? ridden.name : r.name)}</b> · ${repeatText(r, c)}${climbText} · ${w ? t('ride.selection.workout', { name: esc(w.name) }) : t('ride.selection.free_ride')}`
     : w ? t('ride.selection.pick_route_for', { name: esc(w.name) }) : t('ride.selection.pick_route');
   $('#btn-ride').disabled = !r;
+  $('#btn-estimate').disabled = !r;
   refreshGhosts(r && r.id, c);
 }
 
