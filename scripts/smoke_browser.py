@@ -660,6 +660,8 @@ async def training_step(b: Browser, shots: Path | None) -> None:
     await b.js("document.querySelector('nav [data-tab=progress]').click();")
     await b.until("document.querySelector('#tr-curve') && document.querySelector('#tr-pmc') && document.querySelector('.tr-tiles')"
                   " && document.querySelector('#tr-plan [data-tpl]')", 20, "the Progress tab")
+    # progression levels (progression.py): the six zones, or how to earn them
+    await b.until("[...document.querySelectorAll('#progress-body h3')].some(h => /Progression levels/.test(h.textContent))", 10, "progression levels")
     await b.until("document.querySelector('.tr-zones .zstrip i')", 10, "weekly time in zone on the Progress tab")
     rides = await b.js("return document.querySelector('#progress-body > p.hint:last-child').textContent;")
     await b.js("document.querySelector('[data-unit=wkg]').click(); document.querySelector('[data-days=\"42\"]').click();")
