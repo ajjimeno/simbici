@@ -738,6 +738,31 @@ function snowyCrown(m, snowU, treeSnowU) {
   return m;
 }
 
+// A deciduous tree's trunk with its limbs, for the trees that lose their leaves: in winter the
+// crown (bareCrown) is only twigs, and these show through it. Unit height like the plain trunk
+// (an instance scales y to the trunk's height, x and z by 1: the limbs reach out ~2 m in
+// metres); five limbs from the upper trunk out and up, each forking into two twigs. Open
+// tapered cylinders, so it merges with nothing else and costs ~200 triangles a tree.
+function bareTrunk() {
+  const parts = [new THREE.CylinderGeometry(0.16, 0.32, 1, 6, 1, true).translate(0, 0.5, 0)];
+  const limb = (a, b, r0, r1) => {
+    const d = new THREE.Vector3().subVectors(b, a), L = d.length();
+    const g = new THREE.CylinderGeometry(r1, r0, L, 5, 1, true).translate(0, L / 2, 0);
+    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
+    return g.translate(a.x, a.y, a.z);
+  };
+  for (let k = 0; k < 5; k++) {
+    const az = k * 1.2566 + 0.4 * Math.sin(k * 2.1), y0 = 0.55 + 0.08 * (k % 3), out = 1.5 + 0.35 * ((k * 7) % 3);
+    const a = new THREE.Vector3(0, y0, 0), b = new THREE.Vector3(Math.cos(az) * out, y0 + 0.75 + 0.1 * (k % 2), Math.sin(az) * out);
+    parts.push(limb(a, b, 0.11, 0.05));
+    for (const s of [-1, 1]) {
+      const az2 = az + s * 0.5, c = new THREE.Vector3(b.x + Math.cos(az2) * 0.7, b.y + 0.3, b.z + Math.sin(az2) * 0.7);
+      parts.push(limb(b, c, 0.05, 0.02));
+    }
+  }
+  return mergeGeometries(parts);
+}
+
 // A deciduous tree's crown out of leaf (leafU: trees.js leafOff, 0 in leaf .. 1 bare): grey-brown
 // twigs, the sky and what is behind seen through them (cells of ~35 cm left out at random).
 function bareCrown(m, leafU) {
@@ -759,7 +784,7 @@ function bareCrown(m, leafU) {
         if (leafOff > 0.0) {
           vec3 c = floor(mod(vBareW, 4096.0) / 0.35);
           float h = fract(sin(dot(c, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-          if (h < leafOff * 0.72) discard;
+          if (h < leafOff * 0.84) discard;
           float l = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
           diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.26, 0.22) * (0.7 + 0.6 * h), leafOff * 0.9);
         }`);
@@ -3522,10 +3547,10 @@ export class World {
       const these = list.filter((tr) => tr[3] === needle);
       if (!these.length) continue;
       const n = these.length;
-      const trunks = new THREE.InstancedMesh(kit.trunkG, kit.trunk, n);
       // a broadleaf street or park tree loses its leaves where the region's own broadleaf trees do
       // (planes and limes in the Jura; not Mallorca's or Victoria's evergreens)
       const bare = !needle && (treeMix(this.treeRegion, 500).broadleaf || 0) >= 0.4;
+      const trunks = new THREE.InstancedMesh(bare ? kit.bareTrunkG : kit.trunkG, kit.trunk, n);
       const crown = new THREE.InstancedMesh(needle ? crowns.conifer : crowns.eucalypt, bare ? kit.bare : kit.crown, n);
       crown.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3);
       these.forEach(([x, z, h0], i) => {
@@ -4050,7 +4075,7 @@ export class World {
     this.crownsLo ??= { eucalypt: eucalyptCrownLo(), conifer: coniferCrownLo() };
     if (!this.treeMats) {
       const trunkG = new THREE.CylinderGeometry(0.16, 0.32, 1, 6, 1, true); trunkG.translate(0, 0.5, 0);
-      this.treeMats = { trunkG, trunk: new THREE.MeshLambertMaterial({ color: 0x8f8373 }),   // grey-brown bark
+      this.treeMats = { trunkG, bareTrunkG: bareTrunk(), trunk: new THREE.MeshLambertMaterial({ color: 0x8f8373 }),   // grey-brown bark
         crown: snowyCrown(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }), this.snowU, this.treeSnowU),
         bare: bareCrown(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }), this.leafU) };
     }
@@ -4299,7 +4324,7 @@ export class World {
       col.setHSL(sh.hsl[0], sh.hsl[1], sh.hsl[2] + lum * sh.lumK).toArray(d.col, 3 * i);
     });
     const hiG = cone ? this.crowns.conifer : this.crowns.eucalypt, loG = cone ? this.crownsLo.conifer : this.crownsLo.eucalypt;
-    const trunks = new THREE.InstancedMesh(kit.trunkG, kit.trunk, n);
+    const trunks = new THREE.InstancedMesh(bare ? kit.bareTrunkG : kit.trunkG, kit.trunk, n);
     const cm = bare ? kit.bare : kit.crown;
     const hi = new THREE.InstancedMesh(hiG, cm, n), lo = new THREE.InstancedMesh(loG, cm, n);
     for (const c of [hi, lo]) c.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3);
