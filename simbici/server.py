@@ -42,7 +42,7 @@ from .race.events import EVENT_ID, STATUSES
 from .race.hub import RaceHub
 from .race.profiles import PROFILE_ID, RiderProfile, load_store, profile_from_settings
 from .controls import GEAR_ACTIONS, PAGE_BUTTONS, UI_ACTIONS, ButtonMapper
-from .route import (ground_along, through_tunnels, ROUTE_HASH, Route, RouteError, RouteStore, build_route, out_and_back, ride_plan, route_fingerprint, shareable,
+from .route import (ground_along, through_tunnels, ROUTE_HASH, Route, RouteError, RouteStore, build_route, out_and_back, part_of, ride_plan, route_fingerprint, shareable,
                     remove_copies, same_road, save_copy)
 from . import upload as uploads
 from .segments import find_climbs

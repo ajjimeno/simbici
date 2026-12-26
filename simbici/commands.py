@@ -101,7 +101,9 @@ def _start_route(c: dict) -> dict:
             "out_and_back": _bool(c, "out_and_back"), "repeat": _num(c, "repeat", 0, 1000, 1, integer=True),
             "end_at_top": _bool(c, "end_at_top"), "ghost_id": _ghost(c), "ghost_pace": pace,
             "pacers": specs, "mode": _choice(c, "mode", ("sim", "erg"), "sim"),
-            "record": _bool(c, "record", True)}
+            "record": _bool(c, "record", True),
+            # the ride setup's From / To (metres along the route; route.part_of): None = all of it
+            "part_from": _num(c, "part_from", 0, 5e6), "part_to": _num(c, "part_to", 0, 5e6)}
 
 
 def _passthrough(c: dict) -> dict:
