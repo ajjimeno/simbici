@@ -52,6 +52,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - The ground within 50 m of the rider is sharper: grass gets tufts (dark clumps, lighter yellow-green tips) and bare ground a fine grit, where the aerial photo was a smooth smear.
 - The clouds cast shadows: patches of shade drift over the hills, roads, trees and buildings with the wind, sharp in sunshine and gone under a closed grey sky.
 - California's coast ranges (the Santa Cruz Mountains west of the bay, Marin, Big Sur, the north coast) are drawn as redwood and Douglas fir forest with tanoak and madrone, not oak woodland. Redwoods are 35 to 60 m tall, with a narrow crown high on a bare trunk. Inland hills such as Diablo and Hamilton keep their oaks.
+- New sample routes: the Death Ride's whole course from Markleeville (Monitor Pass both sides, Ebbetts Pass and Pacific Grade out to Lake Alpine and back, 170 km), and Pacific Grade from both sides.
 - Where the ground falls away beside the road (a road built out from a mountainside, the outside of a hairpin), an embankment now runs from the road's edge down to the ground, so the road no longer hangs over the hillside (Sa Calobra, Cap de Formentor, Mt Buller).
 - Rain and snow now fall around you when the weather at the route's place has them (from Open-Meteo): rain in streaks, snow in slow, drifting flakes, more of them the heavier it falls.
 - Race server: when closing a rider's old, refused or banned connection fails, the reason is in the log (it was dropped silently).
