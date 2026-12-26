@@ -1,15 +1,20 @@
-"""Climb segments: find the climbs on a route, time them on every ride, keep personal bests.
+"""Climb and sprint segments: find them on a route, time them on every ride, keep personal bests.
 
 Climbs are found from the route's elevation profile, so any GPX gets them without setup.
 A climb is a stretch that keeps gaining height, allowing short dips and flat bits, that is
 long and steep enough to matter (categorised like the usual 4 / 3 / 2 / 1 / HC scale from
 length x gradient). Segment ids come from the climb's start and end distances, so the same
 climb on the same route always has the same id, including on the way up an out-and-back.
+
+Sprints (find_sprints) are the flattest, straightest 500 m of road away from the climbs: a
+few per route, far apart, with ids "s<start>-<end>" and category "Sprint". They are timed,
+compared and kept like the climbs.
 """
 from __future__ import annotations
 
 import bisect
 import json
+import math
 from pathlib import Path
 from typing import Optional
 
@@ -87,6 +92,69 @@ def _maybe_add(climbs: list, points: list, s: int, t: int) -> None:
     })
 
 
+# ----------------------------------------------------------------- sprints --
+SPRINT_M = 500.0
+SPRINT_MAX_GRADE = 1.5     # average |%| over the sprint
+SPRINT_MAX_RISE = 8.0      # highest minus lowest point on it (m): no hump
+SPRINT_MAX_BEND = 12.0     # how far the road strays from a straight line (m)
+SPRINT_GAP_M = 4000.0      # between two sprints' starts
+SPRINT_MAX = 3
+SPRINT_CLEAR_M = 200.0     # away from a climb's ends
+SPRINT_FROM_M = 500.0      # not in the first metres (the start's arch, warming up)
+
+
+def find_sprints(points: list, climbs: Optional[list] = None) -> list[dict]:
+    """Sprints on a profile of [lat, lon, ele, dist] points, in route order."""
+    if len(points) < 2 or points[-1][3] < SPRINT_FROM_M + SPRINT_M + SPRINT_CLEAR_M:
+        return []
+    lat0 = math.radians(points[0][0])
+    xy = [(p[1] * 111320.0 * math.cos(lat0), p[0] * 110540.0) for p in points]
+    busy = [(c["start_m"] - SPRINT_CLEAR_M, c["end_m"] + SPRINT_CLEAR_M) for c in climbs or []]
+    end_max = points[-1][3] - SPRINT_CLEAR_M
+    cands = []
+    j = 0
+    for i in range(len(points)):
+        d0 = points[i][3]
+        if d0 < SPRINT_FROM_M:
+            continue
+        j = max(j, i + 1)
+        while j < len(points) and points[j][3] - d0 < SPRINT_M:
+            j += 1
+        if j >= len(points) or points[j][3] > end_max:
+            break
+        d1 = points[j][3]
+        if any(a < d1 and d0 < b for a, b in busy):
+            continue
+        eles = [p[2] for p in points[i:j + 1]]
+        grade = (eles[-1] - eles[0]) / (d1 - d0) * 100
+        if abs(grade) > SPRINT_MAX_GRADE or max(eles) - min(eles) > SPRINT_MAX_RISE:
+            continue
+        (ax, ay), (bx, by) = xy[i], xy[j]
+        chord = math.hypot(bx - ax, by - ay)
+        if chord < 0.8 * (d1 - d0):
+            continue
+        bend = max(abs((bx - ax) * (y - ay) - (by - ay) * (x - ax)) / chord for x, y in xy[i:j + 1])
+        if bend > SPRINT_MAX_BEND:
+            continue
+        cands.append((abs(grade) + bend / 10, i, j, grade))
+    picked = []
+    for _, i, j, grade in sorted(cands):
+        if len(picked) == SPRINT_MAX:
+            break
+        if all(abs(points[i][3] - points[k][3]) >= SPRINT_GAP_M for k, _, _ in picked):
+            picked.append((i, j, grade))
+    out = []
+    for n, (i, j, grade) in enumerate(sorted(picked), 1):
+        d0, d1 = points[i][3], points[j][3]
+        out.append({
+            "id": f"s{round(d0)}-{round(d1)}", "name": f"Sprint {n}" if len(picked) > 1 else "The sprint",
+            "start_m": round(d0, 1), "end_m": round(d1, 1), "length_m": round(d1 - d0),
+            "gain_m": round(max(0.0, points[j][2] - points[i][2])), "avg_grade": round(grade, 1),
+            "max_grade": round(grade, 1), "category": "Sprint", "top_ele": round(points[j][2]),
+        })
+    return out
+
+
 # ------------------------------------------------------------------ timing --
 def _time_at(t: list[float], d: list[float], x: float) -> Optional[float]:
     """When a ride's (t, d) track first reached distance x."""
@@ -146,6 +214,7 @@ def time_segments(samples: list[dict], climbs: list[dict], lap_m: Optional[float
                     "avg_power": round(sum(pw) / len(pw)) if pw else 0,
                     "avg_hr": round(sum(hr) / len(hr)) if hr else 0,
                     "vam": round(c["gain_m"] / (t1 - t0) * 3600) if t1 > t0 else 0,
+                    **({"speed_kmh": round(c["length_m"] / (t1 - t0) * 3.6, 1)} if c.get("category") == "Sprint" else {}),
                     **({"efforts": efforts} if efforts > 1 else {})})
     return out
 

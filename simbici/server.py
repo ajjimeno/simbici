@@ -49,7 +49,7 @@ from .controls import GEAR_ACTIONS, PAGE_BUTTONS, UI_ACTIONS, ButtonMapper
 from .route import (ground_along, through_tunnels, ROUTE_HASH, Route, RouteError, RouteStore, build_route, out_and_back, part_of, ride_plan, route_fingerprint, shareable,
                     remove_copies, same_road, save_copy)
 from . import upload as uploads
-from .segments import find_climbs
+from .segments import find_climbs, find_sprints
 from .session import RideSession, update_race_summary
 from .track import api as track_api
 from .tiles import BING_SOURCE, CesiumBing, DemSampler, TileCache
@@ -197,7 +197,7 @@ class App:
             return out
         s = self.session
         if s is not None and s.route is not route_before:     # turned around: the new road
-            out["turned"] = {"turnaround_m": s.route.data["turnaround_m"], "climbs": s.climbs}
+            out["turned"] = {"turnaround_m": s.route.data["turnaround_m"], "climbs": s.climbs, "sprints": s.sprints}
         await self.broadcast(out)
         return out
 
@@ -527,7 +527,8 @@ class App:
             data = self.routes.get(request.match_info["id"])
         except KeyError:
             raise web.HTTPNotFound()
-        return web.json_response({**shareable(data), "climbs": find_climbs(data["points"]),
+        climbs = find_climbs(data["points"])
+        return web.json_response({**shareable(data), "climbs": climbs, "sprints": find_sprints(data["points"], climbs),
                                   "has_ghost": bool(data.get("ghosts"))})
 
     async def route_skyline(self, request):
@@ -1564,7 +1565,8 @@ class App:
             return data
         if not (math.isfinite(a) and math.isfinite(b)) or b <= a:
             return data
-        return part_of(data, a, b, find_climbs(data["points"]))
+        climbs = find_climbs(data["points"])
+        return part_of(data, a, b, climbs, find_sprints(data["points"], climbs))
 
     async def list_ghosts(self, request):
         """Earlier rides on a route that can be raced as a ghost, best first."""
@@ -1765,7 +1767,7 @@ class App:
             return {"type": "session", "route_id": route.id, "out_and_back": bool(route.data.get("out_and_back")),
                     "ghost": ghost.label if ghost else None, "pacer_errors": errors,
                     "laps": plan.laps, "lap_m": plan.lap_m, "finish_at": plan.finish_at,
-                    "end_at_top": plan.end_at_top, "climbs": self.session.climbs}
+                    "end_at_top": plan.end_at_top, "climbs": self.session.climbs, "sprints": self.session.sprints}
         if op == "resume" and s:
             if not self.waits_for_the_gun():
                 await s.start()        # (a race ride starts itself at our start time)

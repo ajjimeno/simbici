@@ -2049,7 +2049,9 @@
       "efforts": {
         "one": "recorrida una vez",
         "other": "recorrida {count} veces, se muestra la mejor"
-      }
+      },
+      "sprint": "Sprint",
+      "title_sprints": "Subidas y sprints"
     },
     "stats": {
       "distance": "Distancia",
@@ -2234,7 +2236,12 @@
     "not_saved": "Sin guardar",
     "not_saved_title": "Salida de prueba: no se guardará",
     "side_left": "Ruedas por la izquierda",
-    "side_right": "Ruedas por la derecha"
+    "side_right": "Ruedas por la derecha",
+    "sprint": {
+      "to_line": "{dist} a la línea",
+      "name_one": "El sprint",
+      "name_n": "Sprint {n}"
+    }
   },
   "ride_devices": {
     "button": "Dispositivos",

@@ -134,7 +134,7 @@ function onMessage(m) {
       if (m.pacer_errors && m.pacer_errors.length) toast(m.pacer_errors.join(' · '), 6000);
       // the climbs of the road as ridden (an out and back's way down can have its own)
       if (Array.isArray(m.climbs) && app.rideRoute && !m.race && String(app.rideRoute.id).startsWith(m.route_id)) {
-        app.rideRoute = { ...app.rideRoute, climbs: m.climbs }; drawHudProfile();
+        app.rideRoute = { ...app.rideRoute, climbs: m.climbs, sprints: m.sprints || [] }; drawHudProfile();
         showClimbSigns(app.rideRoute);
       }
       break;
@@ -355,6 +355,7 @@ function showAttribution() {
 function showClimbSigns(r) {
   if (!r || world.routeId !== String(r.id).split(':')[0]) return;
   world.setClimbSigns(signPlan(r.climbs || [], r.points || [], { name: baseName(r.name), category: climbCat }));
+  world.setSprints(r.sprints || []);       // (segments.find_sprints) a SPRINT arch at each end
 }
 
 // Out and back: the route, then the same road reversed (same as route.out_and_back on the server).
@@ -680,7 +681,8 @@ function segLabel(label) {
 }
 function climbCat(c) {
   const m = /^Cat (\d)$/.exec(c || '');
-  return m ? t('activity.climbs.cat', { n: m[1] }) : c === 'Uncategorised' ? t('activity.climbs.uncategorised') : c;
+  return m ? t('activity.climbs.cat', { n: m[1] }) : c === 'Uncategorised' ? t('activity.climbs.uncategorised')
+    : c === 'Sprint' ? t('activity.climbs.sprint') : c;
 }
 // a known category's name in the user's language (the filter keeps the raw value)
 const catLabel = (c) => {
@@ -865,7 +867,7 @@ function onControl(m) {
   app.lastButton = `${m.button} → ${m.action || t('devices.not_mapped')}${m.message ? ' (' + m.message + ')' : ''}`;
   $$('.last-button').forEach(el => el.textContent = app.lastButton);
   if (m.turned && app.rideRoute) {    // turned around (the handlebar's ↓ twice): back to the start
-    app.rideRoute = { ...turnedAt(app.rideRoute, m.turned.turnaround_m), climbs: m.turned.climbs || [] };
+    app.rideRoute = { ...turnedAt(app.rideRoute, m.turned.turnaround_m), climbs: m.turned.climbs || [], sprints: m.turned.sprints || [] };
     world.setTurnaround(m.turned.turnaround_m, false, 2 * m.turned.turnaround_m, true);
     world.setGhost(false); $('#m-ghost-box').classList.add('hidden');   // the server drops the ghost
     drawHudProfile(); showClimbSigns(app.rideRoute);
@@ -1338,12 +1340,12 @@ function lapsDone(s) {
 
 function segmentTable(segs) {
   if (!segs || !segs.length) return '';
-  return `<h3>${t('activity.climbs.title')}</h3><div class="ivwrap"><table class="iv"><tr><th>${t('activity.climbs.climb')}</th><th></th><th>${t('activity.climbs.length')}</th><th>${t('activities.col.time')}</th><th>${t('activity.climbs.best_before')}</th><th>${t('activities.col.avg_w')}</th><th>VAM</th><th>${t('activities.col.avg_hr')}</th></tr>
+  return `<h3>${t(segs.some(x => x.category === 'Sprint') ? 'activity.climbs.title_sprints' : 'activity.climbs.title')}</h3><div class="ivwrap"><table class="iv"><tr><th>${t('activity.climbs.climb')}</th><th></th><th>${t('activity.climbs.length')}</th><th>${t('activities.col.time')}</th><th>${t('activity.climbs.best_before')}</th><th>${t('activities.col.avg_w')}</th><th>VAM</th><th>${t('activities.col.avg_hr')}</th></tr>
     ${segs.map(x => `<tr><td>${esc(climbName(x.name))}${x.efforts > 1 ? ` <small class="hint" title="${esc(t('activity.climbs.efforts', { count: x.efforts }))}">×${x.efforts}</small>` : ''}</td><td><small class="hint">${esc(climbCat(x.category))}</small></td>
     <td>${fmt.distance(x.length_m)} @ ${fmt.dec(x.avg_grade, 1)}%</td>
     <td class="${x.pr ? 'pr' : ''}">${fmtDur(x.time_s)}${x.pr ? (x.pb_s != null ? ' 🏆 ' + t('activity.climbs.pr') : ' · ' + t('activity.climbs.first_time')) : ''}</td>
     <td>${x.pb_s != null ? `${fmtDur(x.pb_s)} <small class="hint">(${x.time_s <= x.pb_s ? '−' : '+'}${fmtDur(Math.abs(x.time_s - x.pb_s))})</small>` : '--'}</td>
-    <td>${x.avg_power}</td><td>${fmt.climbRate(x.vam)}</td><td>${x.avg_hr || '--'}</td></tr>`).join('')}</table></div>`;
+    <td>${x.avg_power}</td><td>${x.speed_kmh != null ? fmt.speed(x.speed_kmh) : fmt.climbRate(x.vam)}</td><td>${x.avg_hr || '--'}</td></tr>`).join('')}</table></div>`;
 }
 
 function fmtGap(s) {
@@ -1355,6 +1357,7 @@ function fmtGap(s) {
 // or the next one coming up.
 // segments.py names climbs "The climb" / "Climb N" in English: shown in the rider's language
 const climbName = (name) => name === 'The climb' ? t('hud.climb.name_one')
+  : name === 'The sprint' ? t('hud.sprint.name_one') : /^Sprint \d+$/.test(name) ? t('hud.sprint.name_n', { n: name.slice(7) })
   : /^Climb \d+$/.test(name) ? t('hud.climb.name_n', { n: name.slice(6) }) : name;
 
 // Climb milestones (climb-milestones.js; the climb_milestones setting: off, visual, voice):
@@ -1388,9 +1391,16 @@ function climbMilestonesTick(s) {
 }
 // the climb's bar, with a tick at each milestone (passed ones lit) on categorised climbs
 function climbBar(c, done) {
-  const ticks = milestoneMode() !== 'off' && categorised(c)
+  const ticks = milestoneMode() !== 'off' && categorised(c) && c.category !== 'Sprint'
     ? marks(milestones.step).map(p => `<s class="cm-tick${milestones.passed(p) ? ' on' : ''}" style="left:${p}%"></s>`).join('') : '';
   return `<div class="bar cm-bar"><i style="width:${(done * 100).toFixed(1)}%"></i>${ticks}</div>`;
+}
+
+// The panel shows a sprint while you're on it, or when it's the next segment within a km.
+function panelSegment(climb, sprint) {
+  if (!sprint || (climb && climb.phase === 'on')) return climb;
+  if (sprint.phase === 'on') return sprint;
+  return sprint.in_m <= 1000 && !(climb && climb.in_m < sprint.in_m) ? sprint : climb;
 }
 
 function updateClimbPanel(c) {
@@ -1409,7 +1419,7 @@ function updateClimbPanel(c) {
   }
   const done = Math.max(0, Math.min(1, 1 - c.to_top_m / c.length_m));
   el.innerHTML = `${head}${climbBar(c, done)}
-    <div>${t('hud.climb.to_top', { dist: `<span class="big">${fmt.distanceAuto(c.to_top_m)}</span>` })}</div>
+    <div>${t(c.category === 'Sprint' ? 'hud.sprint.to_line' : 'hud.climb.to_top', { dist: `<span class="big">${fmt.distanceAuto(c.to_top_m)}</span>` })}</div>
     <div>${fmtDur(c.time_s)}${c.pb_s != null ? ' · ' + t('hud.climb.best', { time: fmtDur(c.pb_s) }) : ''}
     ${c.vs_pb_s != null ? ` · <b class="${c.vs_pb_s > 0.5 ? 'behind' : 'ahead'}">${fmtGap(c.vs_pb_s)}</b>` : ''}</div>`;
 }
@@ -1834,7 +1844,7 @@ function updateHud(s) {
   $('#gear').title = t('hud.gear_title', { gear: s.gear, gears: s.gears, ratio: fmt.num(s.gear_ratio, 2), factor: fmt.num(s.gear_factor, 2) })
     + (s.gear_effort != null ? ' · ' + (s.gear_effort >= 1 ? t('hud.gear_effort_harder', { effort: fmt.num(s.gear_effort, 1) }) : t('hud.gear_effort_easier', { effort: fmt.num(s.gear_effort, 1) })) : '');
   climbMilestonesTick(s);
-  updateClimbPanel(s.climb);
+  updateClimbPanel(panelSegment(s.climb, s.sprint));
   updateGroupPanel(s);
   sound.update(s.speed_kmh / 3.6, s.cadence, s.state === 'riding', !!s.braking);
   sound.shift(s.gear);

@@ -59,11 +59,16 @@ class RideSession:
         # climb segments: personal bests from earlier rides on this route, live comparison
         # a part of a route (route.part_of): the whole route's climbs inside it, their records too
         self.climbs = route.data["part_climbs"] if "part_climbs" in route.data else segments.find_climbs(route.data["points"])
+        self.sprints = (route.data.get("part_sprints", []) if "part_climbs" in route.data
+                        else segments.find_sprints(route.data["points"], self.climbs))
         self.segment_bests = segments.best_times(
-            activities_dir, route.data.get("base_id", route.id), self.climbs,
-            part_from=(route.data.get("part") or [0])[0]) if self.climbs else {}
+            activities_dir, route.data.get("base_id", route.id), self.climbs + self.sprints,
+            part_from=(route.data.get("part") or [0])[0]) if self.climbs or self.sprints else {}
         self.segment_tracker = segments.SegmentTracker(
             self.climbs, self.segment_bests, lambda aid: segments.load_track(activities_dir, aid),
+            lap_m=self._lap_m(route))
+        self.sprint_tracker = segments.SegmentTracker(
+            self.sprints, self.segment_bests, lambda aid: segments.load_track(activities_dir, aid),
             lap_m=self._lap_m(route))
         self.settings = settings
         self.devices = devices
@@ -195,10 +200,14 @@ class RideSession:
         self.route = Route(turned_at(self.route.data, d))
         self.ghost = None
         self.climbs = segments.find_climbs(self.route.data["points"])
-        bests = segments.best_times(self.activities_dir, self.route.id, self.climbs) if self.climbs else {}
+        self.sprints = segments.find_sprints(self.route.data["points"], self.climbs)
+        bests = segments.best_times(self.activities_dir, self.route.id, self.climbs + self.sprints) \
+            if self.climbs or self.sprints else {}
         self.segment_bests = bests
         self.segment_tracker = segments.SegmentTracker(
             self.climbs, bests, lambda aid: segments.load_track(self.activities_dir, aid), lap_m=None)
+        self.sprint_tracker = segments.SegmentTracker(
+            self.sprints, bests, lambda aid: segments.load_track(self.activities_dir, aid), lap_m=None)
         self.finish_at = None
         if self.plan is not None:
             self.plan = RidePlan(self.route.data, None, 1, None)
@@ -211,7 +220,7 @@ class RideSession:
         with the session made on ``Route(plan.data)``): the ride ends at its finish."""
         self.plan = plan
         self.finish_at = plan.finish_at
-        self.segment_tracker.end_m = plan.finish_at
+        self.segment_tracker.end_m = self.sprint_tracker.end_m = plan.finish_at
 
     # ------------------------------------------------------------ control --
     async def start(self) -> None:
@@ -686,6 +695,7 @@ class RideSession:
             "workout": self.workout_target()[1] or None,
             "ghost": self.ghost.state(self.elapsed, self.distance) if self.ghost else None,
             "climb": self.segment_tracker.state(self.elapsed, self.distance),
+            "sprint": self.sprint_tracker.state(self.elapsed, self.distance),
             "draft": round(self.draft * 100),
             "wind": round(getattr(self, "wind_now", 0.0), 1),
             "wbal": self.wbal.state(), "effort": self.effort.state(),
@@ -798,8 +808,8 @@ class RideSession:
         return out
 
     def segment_results(self) -> list[dict]:
-        """Climbs completed on this ride, with your previous best and whether this beat it."""
-        out = segments.time_segments(self.samples, self.climbs, self._lap_m(self.route))
+        """Climbs and sprints completed on this ride, with your previous best and whether this beat it."""
+        out = segments.time_segments(self.samples, self.climbs + self.sprints, self._lap_m(self.route))
         for r in out:
             pb = self.segment_bests.get(r["id"])
             r["pb_s"] = pb["time_s"] if pb else None
