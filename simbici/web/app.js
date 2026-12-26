@@ -472,7 +472,10 @@ function rideLength(r, c) {
 // each climb's time, energy, carbohydrate and drink; the effort and start time are remembered.
 const estDlg = $('#est-dialog');
 const estPrefs = (() => { try { return { pct: 0.65, start: '07:00', ...JSON.parse(localStorage.getItem('simbici.estimate') || '{}') }; } catch { return { pct: 0.65, start: '07:00' }; } })();
-const hm = (s) => `${Math.floor(s / 3600)} h ${String(Math.round(s % 3600 / 60)).padStart(2, '0')} min`;
+const hm = (s) => {
+  const m = Math.round(s / 60), h = Math.floor(m / 60);
+  return h ? `${h} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
+};
 async function openEstimate() {
   const r = app.routes.find(x => x.id === app.routeId);
   if (!r) return;
