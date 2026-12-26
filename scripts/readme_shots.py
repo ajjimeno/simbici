@@ -546,7 +546,7 @@ async def run(chrome: str, work: Path, out: Path, only: list[str], gl: str, cach
         await b.start()
         await b.cmd("Page.addScriptToEvaluateOnNewDocument",
                     source="localStorage.setItem('simbici.quality', 'high'); localStorage.setItem('simbici.maxfps', '30');"
-                           "localStorage.setItem('simbici.ghost', 'none');")
+                           "localStorage.setItem('simbici.ghost', 'none'); localStorage.setItem('simbici.tour', '1');")
         await b.cmd("Page.navigate", url=base + "/")
         await b.until("window.simbici && window.simbici.app.routes.length", 90, "app boot")
         s = Shooter(b, base, out, work)

@@ -57,6 +57,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - Where the ground falls away beside the road (a road built out from a mountainside, the outside of a hairpin), an embankment now runs from the road's edge down to the ground, so the road no longer hangs over the hillside (Sa Calobra, Cap de Formentor, Mt Buller).
 - Mountain event plan: a 12-week training plan that ends on your event's date (a gran fondo, the Death Ride, the Marmotte), built around a weekly long ride with long climbs that grows to 5 hours, then a taper; the plan shows the days to go.
 - Rain and snow now fall around you when the weather at the route's place has them (from Open-Meteo): rain in streaks, snow in slow, drifting flakes, more of them the heavier it falls.
+- A first-ride tour: the first time simbici opens, ten short steps light up where things are (routes, importing, devices, your rider settings, workouts, the ride bar, the keys while riding, activities). The ? button at the top of the menu shows it again. English and Spanish.
 - Race server: when closing a rider's old, refused or banned connection fails, the reason is in the log (it was dropped silently).
 - Ride screen and phone companion: each number (power, heart rate, cadence, speed, distance, time, incline, W′bal, TSS, ghost) has an icon in its own colour; on narrow screens the icons stay when the labels go.
 - The incline number and its % are larger.

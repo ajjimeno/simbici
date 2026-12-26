@@ -2780,5 +2780,52 @@
     "switching": "Cambiando de ciclista…",
     "switching_hint": "Unos segundos: simbici vuelve a arrancar y conecta tus dispositivos.",
     "switch_failed": "simbici no ha vuelto. Mira su ventana o arráncalo de nuevo."
+  },
+  "tour": {
+    "button_title": "Un recorrido por simbici: cómo empezar a rodar",
+    "next": "Siguiente",
+    "back": "Atrás",
+    "skip": "Saltar el recorrido",
+    "finish": "A rodar",
+    "welcome": {
+      "title": "Bienvenido a simbici",
+      "text": "Rueda por carreteras reales en 3D con tu rodillo inteligente. Este recorrido corto enseña dónde está cada cosa: un minuto. Usa las flechas o los botones; Esc lo cierra. El botón ? de arriba lo vuelve a mostrar."
+    },
+    "routes": {
+      "title": "Elige una carretera",
+      "text": "Tus rutas, agrupadas por país. Pulsa una para verla en 3D detrás del menú, con sus subidas y su perfil. Las rutas de ejemplo incluyen puertos famosos; hay más en <b>Puertos míticos</b>, y <b>Crear una ruta</b> la dibuja en un mapa."
+    },
+    "import": {
+      "title": "Rueda tus propias carreteras",
+      "text": "Importa un archivo GPX, TCX o FIT (de Strava, Komoot, RideWithGPS o una salida tuya), o suelta archivos en cualquier sitio. <b>Importar de un enlace</b> usa la dirección web de una ruta."
+    },
+    "devices": {
+      "title": "Conecta tu rodillo",
+      "text": "En <b>Dispositivos</b>, <b>Buscar dispositivos</b> encuentra rodillos, potenciómetros, bandas de pulso y sensores de cadencia Bluetooth y ANT+. Elige uno para cada función; se reconectan solos la próxima vez. ¿Sin rodillo? Puedes probar igualmente: el ciclista simulado pedalea por ti."
+    },
+    "rider": {
+      "title": "Cuéntale sobre ti",
+      "text": "En <b>Ciclista</b>: tu peso y el de la bici (fijan tu velocidad en subida), tu FTP (para entrenamientos y zonas), unidades, idioma y tu aspecto. Conecta aquí Strava o intervals.icu para subir las salidas."
+    },
+    "workouts": {
+      "title": "Entrena con estructura",
+      "text": "Los entrenamientos fijan tu potencia (modo ERG) mientras ruedas cualquier ruta. Elige uno de la biblioteca, importa archivos .zwo de Zwift o crea el tuyo en el editor. La pestaña opcional <b>Progreso</b> añade planes, forma y niveles."
+    },
+    "ride": {
+      "title": "Prepara la salida y adelante",
+      "text": "En esta barra: <b>Repetir</b> (una vez, ida y vuelta, vueltas), <b>Desde / hasta</b> para una parte de una ruta larga, un fantasma o liebres con quien rodar, <b>Tiempo y comida</b> para saber cuánto tardarás, y <b>Prueba</b> para probar sin guardar. Luego <b>Rodar</b>."
+    },
+    "keys": {
+      "title": "Mientras ruedas",
+      "text": "<kbd>↑</kbd> <kbd>↓</kbd> cambiar de marcha · <kbd>Espacio</kbd> pausa · <kbd>C</kbd> cámara · <kbd>E</kbd> ERG sí o no · <kbd>[</kbd> <kbd>]</kbd> intensidad del entrenamiento · <kbd>D</kbd> dispositivos · <kbd>M</kbd> sonido. Si dejas de pedalear, la salida se pausa sola. <b>Terminar</b> guarda la salida."
+    },
+    "after": {
+      "title": "Después de la salida",
+      "text": "Cada salida se guarda en <b>Actividades</b>: potencia, pulso, subidas y récords, el mapa, y una exportación para Strava, Garmin o TrainingPeaks."
+    },
+    "done": {
+      "title": "Eso es todo",
+      "text": "Elige una carretera y pulsa <b>Rodar</b>. Las guías de la carpeta docs (rodar, rutas, entrenamientos, entrenamiento, hardware) van más allá. ¡Disfruta de la salida!"
+    }
   }
 }

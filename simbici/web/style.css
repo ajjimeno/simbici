@@ -501,3 +501,12 @@ i.dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; marg
 .est-need { font-weight: 600; margin: 4px 0 10px; }
 .est-need .good { color: var(--ok); } .est-need .bad { color: var(--bad); }
 .tr-event-line { font-weight: 600; color: var(--accent); margin: 0 0 6px; }
+/* the first-ride tour (tour.js): the page dimmed but for what a step explains, and a note beside it */
+#tour { position: fixed; inset: 0; z-index: 9000; }
+#tour .tour-spot { position: fixed; border-radius: 10px; box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.62); border: 2px solid var(--accent); transition: all .25s ease; pointer-events: none; }
+#tour.no-spot .tour-spot { left: 50% !important; top: 50% !important; width: 0 !important; height: 0 !important; border: 0; }
+#tour .tour-note { position: fixed; background: #161b22; color: var(--fg); border-radius: 14px; padding: 18px 20px; box-shadow: 0 8px 30px rgba(0,0,0,.5); }
+#tour .tour-note h3 { margin: 2px 0 8px; } #tour .tour-note p { margin: 0 0 14px; line-height: 1.45; color: #d4dbe3; }
+#tour .tour-count { color: var(--dim); font-size: 12px; }
+#tour kbd { background: #2a313c; border-radius: 4px; padding: 0 5px; font-size: .9em; }
+#btn-tour { border-radius: 50%; width: 32px; height: 32px; padding: 0; font-weight: 700; }
