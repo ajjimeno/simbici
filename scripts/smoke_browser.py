@@ -390,6 +390,13 @@ async def smoke(chrome: str, workdir: Path, shots: Path | None, quality: str = "
         assert part["shown"] and len(part["froms"]) >= 2 and part["part"] and part["ghosts"] == 200 and part["whole"], f"Ride a part: {part}"
         assert "(km " in part["text"], f"part selection: {part['text']}"
         print(f"  Ride a part: {part['text'][:90]}")
+        # Time & food (estimate.py): the riding time, the climbs, the fuel
+        await b.js("document.querySelector('#btn-estimate').click();")
+        await b.until("document.querySelector('#est-dialog .est-stats b')", 30, "the Time & food estimate")
+        est = await b.js("return document.querySelector('#est-dialog .est-stats').textContent.replace(/\\s+/g, ' ').trim();")
+        assert " h " in est and "kJ" in est, f"estimate: {est}"
+        await b.js("document.querySelector('#est-close').click();")
+        print(f"  Time & food: {est[:90]}")
         # ride with a workout
         await b.js("""
           document.querySelector('[data-tab=workouts]').click();
