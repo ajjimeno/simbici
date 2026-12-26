@@ -2801,7 +2801,7 @@
     },
     "devices": {
       "title": "Connect your trainer",
-      "text": "On <b>Devices</b>, <b>Scan for devices</b> finds Bluetooth and ANT+ trainers, power meters, heart-rate straps and cadence sensors. Pick one for each role; they reconnect by themselves next time. No trainer? You can still try a ride: the simulated rider pedals for you."
+      "text": "On <b>Devices</b>, <b>Scan for devices</b> finds Bluetooth and ANT+ trainers, power meters, heart-rate straps and cadence sensors. Pick one for each role; they reconnect by themselves next time. No trainer yet? Start simbici with <kbd>--sim</kbd> and a simulated rider pedals for you."
     },
     "rider": {
       "title": "Tell it about you",

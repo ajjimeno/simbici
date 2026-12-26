@@ -2801,7 +2801,7 @@
     },
     "devices": {
       "title": "Conecta tu rodillo",
-      "text": "En <b>Dispositivos</b>, <b>Buscar dispositivos</b> encuentra rodillos, potenciómetros, bandas de pulso y sensores de cadencia Bluetooth y ANT+. Elige uno para cada función; se reconectan solos la próxima vez. ¿Sin rodillo? Puedes probar igualmente: el ciclista simulado pedalea por ti."
+      "text": "En <b>Dispositivos</b>, <b>Buscar dispositivos</b> encuentra rodillos, potenciómetros, bandas de pulso y sensores de cadencia Bluetooth y ANT+. Elige uno para cada función; se reconectan solos la próxima vez. ¿Aún sin rodillo? Arranca simbici con <kbd>--sim</kbd> y un ciclista simulado pedalea por ti."
     },
     "rider": {
       "title": "Cuéntale sobre ti",

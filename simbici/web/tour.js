@@ -10,7 +10,7 @@ export const STEPS = [
   { key: 'welcome' },
   { tab: 'routes', sel: '#route-list', key: 'routes' },
   { tab: 'routes', sel: '#menu .upload', key: 'import' },
-  { tab: 'devices', sel: '[data-tab=devices]', key: 'devices' },
+  { tab: 'devices', sel: '#btn-scan', key: 'devices' },
   { tab: 'settings', sel: '[data-tab=settings]', key: 'rider' },
   { tab: 'workouts', sel: '[data-tab=workouts]', key: 'workouts' },
   { tab: 'routes', sel: '#btn-ride', key: 'ride' },
