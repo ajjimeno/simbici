@@ -334,6 +334,20 @@ async def smoke(chrome: str, workdir: Path, shots: Path | None, quality: str = "
                            ".observe({ type: 'longtask', buffered: true }); } catch (e) {}")
         await b.cmd("Page.navigate", url=base + "/")
         await b.until("window.simbici && window.simbici.app.routes.length", 60, "app boot")
+        # the first time: the tour (tour.js) opens by itself; walk it to the end
+        await b.until("document.querySelector('#tour .tour-note h3')", 30, "the first-ride tour")
+        steps = []
+        for _ in range(20):
+            if not await b.js("return !!document.querySelector('#tour');"):
+                break
+            steps.append(await b.js("return document.querySelector('#tour .tour-note h3').textContent + (document.querySelector('#tour').classList.contains('no-spot') ? '' : '*');"))
+            await b.js("document.querySelector('#tour [data-go=\"1\"]').click();")
+            await asyncio.sleep(0.2)
+        assert not await b.js("return !!document.querySelector('#tour');"), "the tour didn't close"
+        assert len(steps) == 10 and sum(s.endswith('*') for s in steps) >= 6, f"tour steps: {steps}"
+        assert await b.js("return localStorage.getItem('simbici.tour');") == "1"
+        await b.js("document.querySelector('[data-tab=routes]').click();")
+        print(f"  first-ride tour: {len(steps)} steps ({', '.join(steps[:4])} …)")
         n = await b.js("return document.querySelectorAll('#route-list .card').length;")
         assert n == len(samples), f"{n} route cards for {len(samples)} routes"
         nw = await b.js("return document.querySelectorAll('#workout-list .card').length;")

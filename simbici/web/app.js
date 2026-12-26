@@ -2,6 +2,7 @@ import './storage-rename.js';     // first: old settings keys copied before anyt
 import { pageRider, reload as reloadPage } from './page-rider.js';   // before anything uses fetch
 import { World, groupKit, setImageryKind } from './world.js';
 import { StreetView } from './street.js';
+import { startTour, seen as tourSeen } from './tour.js';   // the first-ride tour
 import { RideSound } from './sound.js';
 import { initRace } from './race.js';
 import { ask, askOptions, dismissAsk } from './ask.js';
@@ -2183,3 +2184,10 @@ await Promise.all([loadRoutes(), loadWorkouts(), loadSettings(), refreshGroup(),
 updateSelection();
 if (app.routes.length) selectRoute(app.routes[0].id);
 race.resume();   // reloaded during a race
+$('#btn-tour').onclick = () => startTour();
+// the first time simbici opens: the tour (not for someone who has ridden already, nor mid-ride)
+if (!tourSeen() && !app.riding && !app.spectating) {
+  fetch('/api/activities').then(r => r.json()).then(list => {
+    if (!app.riding && !app.spectating && !(Array.isArray(list) && list.length) && !openModal()) startTour();
+  }).catch(() => {});
+}

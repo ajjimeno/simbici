@@ -2780,5 +2780,52 @@
     "switching": "Changing rider…",
     "switching_hint": "A few seconds: simbici starts again and connects your devices.",
     "switch_failed": "simbici did not come back. Look at its window, or start it again."
+  },
+  "tour": {
+    "button_title": "A tour of simbici: how to get riding",
+    "next": "Next",
+    "back": "Back",
+    "skip": "Skip the tour",
+    "finish": "Let's ride",
+    "welcome": {
+      "title": "Welcome to simbici",
+      "text": "Ride real roads in 3D with your smart trainer. This short tour shows where things are: about a minute. Use the arrow keys or the buttons; Esc closes it. The ? button at the top brings it back."
+    },
+    "routes": {
+      "title": "Pick a road",
+      "text": "Your routes, grouped by country. Click one to see it in 3D behind the menu, with its climbs and profile. The sample routes include famous climbs; more are under <b>Famous climbs</b>, and <b>Build a route</b> draws one on a map."
+    },
+    "import": {
+      "title": "Ride your own roads",
+      "text": "Import a GPX, TCX or FIT file (from Strava, Komoot, RideWithGPS or a past ride), or drop files anywhere. <b>Import from link</b> takes a route's web address."
+    },
+    "devices": {
+      "title": "Connect your trainer",
+      "text": "On <b>Devices</b>, <b>Scan for devices</b> finds Bluetooth and ANT+ trainers, power meters, heart-rate straps and cadence sensors. Pick one for each role; they reconnect by themselves next time. No trainer yet? Start simbici with <kbd>--sim</kbd> and a simulated rider pedals for you."
+    },
+    "rider": {
+      "title": "Tell it about you",
+      "text": "On <b>Rider</b>: your weight and your bike's (they set your speed on climbs), your FTP (for workouts and zones), units, language and your look. Connect Strava or intervals.icu here to upload rides."
+    },
+    "workouts": {
+      "title": "Train with structure",
+      "text": "Workouts set your power for you (ERG mode) while you ride any route. Pick one from the library, import Zwift .zwo files, or make your own in the editor. The optional <b>Progress</b> tab adds plans, fitness and levels."
+    },
+    "ride": {
+      "title": "Set up the ride and go",
+      "text": "Along this bar: <b>Repeat</b> (once, up and back, laps), <b>From / to</b> for part of a long route, a ghost or pacers to ride with, <b>Time &amp; food</b> for how long it takes, and <b>Test ride</b> to try without saving. Then <b>Ride</b>."
+    },
+    "keys": {
+      "title": "While you ride",
+      "text": "<kbd>↑</kbd> <kbd>↓</kbd> change gear · <kbd>Space</kbd> pause · <kbd>C</kbd> camera · <kbd>E</kbd> ERG on or off · <kbd>[</kbd> <kbd>]</kbd> workout intensity · <kbd>D</kbd> devices · <kbd>M</kbd> sound. Stop pedalling and the ride pauses by itself. <b>End ride</b> saves it."
+    },
+    "after": {
+      "title": "After the ride",
+      "text": "Every ride is saved on <b>Activities</b>: power, heart rate, climbs and records, the map, and an export for Strava, Garmin or TrainingPeaks."
+    },
+    "done": {
+      "title": "That's it",
+      "text": "Pick a road and press <b>Ride</b>. The guides in the docs folder (riding, routes, workouts, training, hardware) go further. Enjoy the ride!"
+    }
   }
 }
