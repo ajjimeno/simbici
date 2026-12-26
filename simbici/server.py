@@ -559,6 +559,9 @@ class App:
         top = (hi[0], hi[1], hi[2]) if len(hi) > 2 and isinstance(hi[2], (int, float)) and start_ele is not None \
             and hi[2] - start_ele > 150 else None      # a climb: the snow at its top too
         data = await asyncio.to_thread(weather.fetch, pts[0][0], pts[0][1], start_ele, top)
+        s = self.session
+        if data and s is not None and s.route.id == rid:     # the ride feels it (live_wind)
+            s.set_wind(data.get("wind", 0.0), data.get("wind_from", 0.0))
         return web.json_response(data if data else {"none": True})
 
     async def _ground(self, route: dict) -> Optional[list]:

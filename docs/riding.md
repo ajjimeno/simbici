@@ -103,6 +103,11 @@ the trainer's growing resistance until it stalls, as on a real trainer, unless E
   them; distance, recorded speed and pacers follow, power and the trainer don't change. The
   rider leans into bends, the chase camera banks a little, and the hands go to the drops
   when braking. Off in the Rider tab for free speed; races always ride free speed.
+- **Real wind** (off by default; Rider tab): the place's wind now, from Open-Meteo with the
+  weather, slows you into a headwind and pushes you along with a tailwind, by which way the
+  road points. Half the 10 m wind reaches a rider (the ground, hedges and houses slow it).
+  The trainer feels it too, and the label under your speed shows it ("headwind 11 km/h").
+  Never in races or group rides, where everyone must ride the same air.
 
 ## Pacers
 

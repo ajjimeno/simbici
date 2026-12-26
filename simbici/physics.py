@@ -33,22 +33,23 @@ class BikeModel:
         aero = 0.5 * self.air_density(altitude_m) * self.cda * va * abs(va)
         return gravity + rolling + aero
 
-    def step(self, v: float, power_w: float, grade_pct: float, dt: float, altitude_m: float = 0.0) -> float:
+    def step(self, v: float, power_w: float, grade_pct: float, dt: float, altitude_m: float = 0.0,
+             wind: float = 0.0) -> float:
         """Advance speed v (m/s) by dt seconds, in sub-steps of at most 50 ms.
 
         Each sub-step splits the two effects: the pedals add kinetic energy at the power
         they deliver, exactly (v -> sqrt(v^2 + 2*P*eff*h/m), true from a standstill too,
         where a force P/v would be infinite), between two half steps of the resisting
-        forces. No floor on the speed is needed, so a crawl up a very steep road (150 W
+        forces (wind: the headwind, m/s; negative a tailwind). No floor on the speed is needed, so a crawl up a very steep road (150 W
         up 20 %, 3.2 km/h) rides at its steady speed instead of stalling."""
         m_eff = self.mass_kg + self.wheel_inertia_kg
         n = max(1, int(math.ceil(dt / 0.05)))
         h = dt / n
         push = 2.0 * max(0.0, power_w) * self.efficiency * h / m_eff
         for _ in range(n):
-            v = max(0.0, v - 0.5 * self.resist_force(v, grade_pct, altitude_m) / m_eff * h)
+            v = max(0.0, v - 0.5 * self.resist_force(v, grade_pct, altitude_m, wind) / m_eff * h)
             v = math.sqrt(v * v + push)
-            v = max(0.0, v - 0.5 * self.resist_force(v, grade_pct, altitude_m) / m_eff * h)  # no rolling back
+            v = max(0.0, v - 0.5 * self.resist_force(v, grade_pct, altitude_m, wind) / m_eff * h)  # no rolling back
         return v
 
     def steady_speed(self, power_w: float, grade_pct: float, altitude_m: float = 0.0) -> float:

@@ -13,7 +13,7 @@ def _opener(payload, seen):
 
 def test_parse_reads_cloud_visibility_and_rain():
     w = weather.parse({"current": {"cloud_cover": 85, "visibility": 4200.0, "precipitation": 0.6, "weather_code": 61}})
-    assert w == {"cloud": 0.85, "visibility": 4200.0, "rain": 0.6, "code": 61, "snow": []}
+    assert w == {"cloud": 0.85, "visibility": 4200.0, "rain": 0.6, "code": 61, "wind": 0.0, "wind_from": 0.0, "snow": []}
     assert weather.parse({"current": {}}) is None
     assert weather.parse({}) is None
 
@@ -101,3 +101,8 @@ def test_the_snow_at_the_start_and_at_the_top_of_the_climb_in_one_request():
     # no height known: Open-Meteo's own terrain height ("nan")
     weather.fetch(10, 10, opener=_opener({"current": {"cloud_cover": 0}}, seen))
     assert "elevation=nan" in seen[-1]
+
+
+def test_parse_reads_the_wind():
+    w = weather.parse({"current": {"cloud_cover": 10, "wind_speed_10m": 6.5, "wind_direction_10m": 370}})
+    assert w["wind"] == 6.5 and w["wind_from"] == 10.0

@@ -157,6 +157,7 @@
       "dropout_warn_s": "Avisar si un sensor no envía nada durante (s)",
       "climb_milestones": "Hitos en las subidas categorizadas (cada 10 % o 25 % y la cima)",
       "climb_milestones_every": "Un hito cada",
+      "live_wind": "Viento real: el viento del lugar te frena de cara y te empuja de espalda (nunca en carreras ni en grupetas)",
       "corner_braking": "Frenar en las curvas al bajar: reducir antes de las curvas cerradas (nunca en carreras)",
       "cp_w": "Potencia crítica para W′bal (W, 0 = FTP)",
       "w_prime_kj": "W′: trabajo por encima de la potencia crítica (kJ)",
@@ -1999,6 +2000,8 @@
     }
   },
   "hud": {
+    "headwind": "viento de cara {v} {u}",
+    "tailwind": "viento a favor {v} {u}",
     "zone": {
       "z1": "Recuperación",
       "z2": "Resistencia",

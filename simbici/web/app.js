@@ -818,6 +818,7 @@ const FIELDS = [
   ['climb_milestones', 'select', ['off', 'visual', 'voice']],
   ['climb_milestones_every', 'select', ['10', '25']],
   ['corner_braking', 'check'],
+  ['live_wind', 'check'],
   ['training_enabled', 'check'],
   ['motivation_enabled', 'check'],
 ];
@@ -1679,6 +1680,11 @@ function updateHud(s) {
   $('#m-hr').textContent = s.hr || '--';
   $('#m-cad').textContent = s.cadence;
   $('#m-speed').textContent = fmt.value('speed', s.speed_kmh, 1);
+  {   // the wind the rider feels (live_wind): under the speed, in place of its label
+    const em = $('#m-speed').parentElement.querySelector('em'), w = s.wind || 0;
+    const txt = Math.abs(w) >= 0.5 ? t(w > 0 ? 'hud.headwind' : 'hud.tailwind', { v: fmt.value('speed', Math.abs(w) * 3.6, 0), u: fmt.unit('speed') }) : t('hud.metric.speed');
+    if (em.textContent !== txt) { em.textContent = txt; em.classList.toggle('wind', Math.abs(w) >= 0.5); }
+  }
   $('#m-dist').textContent = fmt.value('distance', s.distance, 2);
   $('#m-remain').textContent = t('hud.to_go', { dist: fmt.distance(toGo(s)) })
     + (s.climb_left >= 1 ? ' · ' + t('hud.climb_left', { climb: fmt.elevation(s.climb_left) }) : '')
