@@ -12,6 +12,11 @@ over 4,000 m of climbing, over Monitor Pass, Ebbetts Pass and the Pacific Grade,
 The sample routes include the whole Death Ride course (*Death Ride: Monitor, Ebbetts and Pacific
 Grade*) and each of its climbs. Import your own event's GPX file if it isn't there.
 
+Before you ride it, press **Fly over** beside the Ride button: the camera flies over the whole
+course from above, with the distance, height and gradient at the bottom (`↑` `↓` change the speed,
+`Esc` stops). It is a good way to learn where the passes are and how long the valleys between them
+last.
+
 ## 2. Ride one part at a time
 
 A 170 km course is a lot for one indoor session. On a point-to-point route with climbs, the ride
@@ -59,8 +64,12 @@ session felt changes the next ones, and a new FTP moves every target.
 ## 5. On the long rides
 
 - Eat from the start, a little every 20–30 minutes, and practise with what you'll eat on the day.
+  **Eat & drink reminders** (Rider tab) keep the rhythm for you on the ride clock: a few sips every
+  15 minutes, and every 30 minutes half your hour's carbohydrate (choose 45–90 g an hour), on
+  screen or spoken.
 - Ride the long climbs at the effort Time & food gives you, not harder: the last pass is the one
-  that counts.
+  that counts. After the ride, the climbs table's **Plan** column shows each climb's planned time
+  and how far ahead or behind you were: a climb well ahead early on is a warning, not a win.
 - **Progression levels** on Progress show your endurance and tempo rising.
 
 See also [training](../training.md) and [riding](../riding.md).
