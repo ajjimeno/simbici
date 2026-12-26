@@ -157,6 +157,7 @@
       "dropout_warn_s": "Warn when a sensor sends nothing for (s)",
       "climb_milestones": "Climb milestones on categorised climbs (every 10% or 25% and the top)",
       "climb_milestones_every": "Climb milestone every",
+      "live_wind": "Real wind: the place's wind now slows you into a headwind and pushes you with a tailwind (never in races or group rides)",
       "corner_braking": "Brake for corners on descents: slow down before tight bends (never in races)",
       "cp_w": "Critical power for W′bal (W, 0 = FTP)",
       "w_prime_kj": "W′: work above critical power (kJ)",
@@ -1999,6 +2000,8 @@
     }
   },
   "hud": {
+    "headwind": "headwind {v} {u}",
+    "tailwind": "tailwind {v} {u}",
     "zone": {
       "z1": "Recovery",
       "z2": "Endurance",

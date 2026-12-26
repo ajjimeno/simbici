@@ -59,6 +59,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - The incline number and its % are larger.
 - The power zone is clearer: a badge in the zone's colour with its name ("Z3 Tempo") and, under the watts, every zone's colour with the current one lit. A workout's target shows its zone badge and colours the workout panel's edge.
 - Country lanes and residential streets have no painted edge lines or centre dashes, as on the real roads; a road whose OpenStreetMap `lane_markings` says otherwise keeps or loses them accordingly.
+- Real wind (a setting, off by default): the place's wind now slows you into a headwind and pushes you with a tailwind, depending on which way the road points; the trainer feels it, and the label under your speed shows it. Never in races or group rides.
 - The sea, lakes and rivers near the rider move: two ripple layers drift across each other with the wind, and the light glints here and there off their crests.
 - Cars now come the other way on the road you ride, in the other lane: about one every 160 m at 40 km/h in towns, one every 600 m at 70 km/h on open roads, and rarely on narrow lanes. Only when riding alone (a group or race spreads across the road).
 - A setting turns the cars off (Settings: "Cars: parked in towns and coming the other way"); on by default.

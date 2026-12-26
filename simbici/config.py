@@ -289,6 +289,10 @@ class Settings:
     # speed it can corner at (about 0.45 g sideways), instead of flying through hairpins at
     # whatever speed gravity gives. Off: free speed, as before. Never in races.
     corner_braking: bool = True
+    # The place's real wind (Open-Meteo, with the weather) in the ride: a headwind slows you,
+    # a tailwind pushes, by the road's heading. Never in races or group rides (everyone must
+    # ride the same air). Off by default: it changes how hard a route is.
+    live_wind: bool = False
 
     # Route elevation: "auto" = GPX elevation if present else DEM, "gpx", "dem"
     elevation_source: str = "auto"

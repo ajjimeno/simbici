@@ -18,7 +18,8 @@ from .osm import USER_AGENT
 log = logging.getLogger(__name__)
 
 URL = ("https://api.open-meteo.com/v1/forecast?latitude={lat}&longitude={lon}&elevation={ele}"
-       "&current=cloud_cover,visibility,precipitation,weather_code,snow_depth"
+       "&current=cloud_cover,visibility,precipitation,weather_code,snow_depth,wind_speed_10m,wind_direction_10m"
+       "&wind_speed_unit=ms"
        "&daily=snowfall_sum&past_days=2&forecast_days=1&timezone=GMT")
 KEEP_S = 1800
 _cache: dict[tuple, tuple[float, Optional[dict]]] = {}
@@ -26,6 +27,7 @@ _cache: dict[tuple, tuple[float, Optional[dict]]] = {}
 
 def parse(data) -> Optional[dict]:
     """Open-Meteo's answer -> {"cloud": 0..1, "visibility": m, "rain": mm/h, "code": WMO code,
+    "wind": m/s at 10 m, "wind_from": degrees from north the wind blows from,
     "snow": [[elevation m, snow depth m, fresh snow cm (two days and today)], ...]}. A list of answers (the start, then the route's
     top): the weather is the start's, the snow each one's at its own height."""
     places = data if isinstance(data, list) else [data]
@@ -45,10 +47,14 @@ def parse(data) -> Optional[dict]:
     vis = cur.get("visibility")
     rain = cur.get("precipitation")
     code = cur.get("weather_code")
+    ws, wd = cur.get("wind_speed_10m"), cur.get("wind_direction_10m")
+    num = lambda x: isinstance(x, (int, float))
     return {"cloud": max(0.0, min(1.0, cloud / 100.0)),
             "visibility": float(vis) if isinstance(vis, (int, float)) and vis > 0 else None,
             "rain": float(rain) if isinstance(rain, (int, float)) and rain > 0 else 0.0,
             "code": int(code) if isinstance(code, (int, float)) else None,
+            "wind": max(0.0, float(ws)) if num(ws) else 0.0,
+            "wind_from": float(wd) % 360.0 if num(wd) else 0.0,
             "snow": snow}
 
 

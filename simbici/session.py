@@ -4,6 +4,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import json
+import math
 import logging
 import time
 import uuid
@@ -135,6 +136,22 @@ class RideSession:
         self._trainer_key: Optional[tuple[int, int]] = None   # (which trainer, its connection)
         self.erg_ease = ErgEase()   # eases ERG when cadence drops (see erg.py)
         self.clock: Callable[[], float] = time.monotonic   # trainer timing (tests step it)
+
+    # the wind the rider feels at bar height: the 10 m wind slowed near the ground (open
+    # country, log profile ~0.6) and by hedges, trees and houses along a road (~0.8)
+    WIND_AT_RIDER = 0.5
+
+    def set_wind(self, speed: float, from_deg: float) -> None:
+        """The place's wind now (m/s at 10 m, the direction it blows from)."""
+        self.wind = (max(0.0, float(speed)), float(from_deg) % 360.0)
+
+    def headwind(self, heading: float) -> float:
+        """The wind straight against the rider (m/s; negative: a tailwind) riding toward
+        `heading` (degrees from north), when live_wind is on and not racing or riding in a group."""
+        speed, frm = getattr(self, "wind", (0.0, 0.0))
+        if not speed or not getattr(self.settings, "live_wind", False) or self.race_event_id or self.group_ride:
+            return 0.0
+        return self.WIND_AT_RIDER * speed * math.cos(math.radians(frm - heading))
 
     def corner_braking(self) -> bool:
         """Brake for bends on this ride: the rider's setting, never in races (the race server's
@@ -406,7 +423,8 @@ class RideSession:
         scaled by trainer_difficulty + air drag (drafting included), at the rider's mass."""
         s, b = self.settings, self.bike
         rho = b.air_density(self._last_ele)
-        return b.mass_kg * G * (b.crr + grade * s.trainer_difficulty / 100.0) + 0.5 * rho * b.cda * v * v
+        va = v + getattr(self, "wind_now", 0.0)
+        return b.mass_kg * G * (b.crr + grade * s.trainer_difficulty / 100.0) + 0.5 * rho * b.cda * va * abs(va)
 
     def trainer_force(self, trainer_grade: float, v_t: float, cw: Optional[float] = None) -> float:
         """The force a trainer simulating `trainer_grade` resists with at wheel speed v_t."""
@@ -493,7 +511,8 @@ class RideSession:
             tr.observe_ride(pos.grade, self.gear_ratio, self.speed)
         r = self.devices.readings()
         power = r["power"]
-        v = self.bike.step(self.speed, power, pos.grade, dt, pos.ele)
+        self.wind_now = self.headwind(pos.heading)
+        v = self.bike.step(self.speed, power, pos.grade, dt, pos.ele, self.wind_now)
         braked = self.corner_cap(self.speed, v, self.distance, dt)
         self.braking = braked < v - 0.05
         self.speed = braked
@@ -665,6 +684,7 @@ class RideSession:
             "ghost": self.ghost.state(self.elapsed, self.distance) if self.ghost else None,
             "climb": self.segment_tracker.state(self.elapsed, self.distance),
             "draft": round(self.draft * 100),
+            "wind": round(getattr(self, "wind_now", 0.0), 1),
             "wbal": self.wbal.state(), "effort": self.effort.state(),
             "surface": self.surface(),
             "pacers": self.pacers.state(self.elapsed, self.distance) if self.pacers else None,
