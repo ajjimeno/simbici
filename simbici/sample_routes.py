@@ -7,6 +7,7 @@ added twice.
 """
 from __future__ import annotations
 
+import html
 import logging
 from pathlib import Path
 
@@ -42,6 +43,26 @@ def wanted(existing_names: set[str], only: tuple[str, ...] | None = None) -> lis
         if name not in existing_names:
             out.append(p)
     return out
+
+
+def by_name() -> dict[str, str]:
+    """GPX <name> -> sample file stem, for every sample (cached: the files don't change)."""
+    global _BY_NAME
+    if _BY_NAME is None:
+        out = {}
+        for p in files():
+            try:
+                head = p.read_text(encoding="utf-8", errors="replace")[:4000]
+            except OSError:
+                continue
+            i, j = head.find("<name>"), head.find("</name>")
+            if 0 <= i < j:
+                out[html.unescape(head[i + 6:j].strip())] = p.stem
+        _BY_NAME = out
+    return _BY_NAME
+
+
+_BY_NAME: dict[str, str] | None = None
 
 
 def first_run(home: Path, has_routes: bool) -> bool:

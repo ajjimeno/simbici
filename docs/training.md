@@ -145,6 +145,11 @@ the Rider tab.
   - *Time*: 10 and 100 hours in total; 3 hours in one ride; a 250 TSS day.
   - *Famous climbs* (from the climb library, ridden to the top): the first, 5 and 15 different
     ones; Alpe d'Huez; Mont Ventoux (any side) and all three sides; the Stelvio.
+  - *Collections* of the sample routes (Routes → samples), each ridden to its end, with the
+    count so far shown: **California Alps** (the Death Ride's five climbs: Monitor and Ebbetts
+    from both sides, and Carson Pass), the whole **Death Ride** course in one ride, the **Bay
+    Area classics**, the **Victorian Alps**, **Mallorca** and **Castellón**. A sample route is
+    recognised by its name, so a renamed copy doesn't count.
   - *Power*: 1,000 W for 5 s; 3, 4 and 5 W/kg for 20 minutes; an FTP test workout completed.
   - *Consistency*: riding in 4, 12 and 52 weeks in a row (with the same rest week a month);
     meeting your weekly goal once, 4 and 12 weeks in a row; meeting your monthly goal.
