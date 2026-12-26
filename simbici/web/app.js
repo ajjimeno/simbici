@@ -876,6 +876,7 @@ function onControl(m) {
   if (m.action === 'camera') world.cycleCamera();
   else if (m.action === 'street') toggleStreet();
   else if (m.action === 'menu') handlebar.openMenu();
+  else if (m.action === 'steer_left' || m.action === 'steer_right') steer(m.action === 'steer_left' ? -1 : 1);
   if (m.message && !m.action?.startsWith('gear')) toast(m.message, 1500);   // gear is on the HUD already
 }
 
@@ -1982,6 +1983,11 @@ function toggleSound() {
   toast(on ? t('hud.sound_on') : t('hud.sound_off'), 1200);
 }
 $('#btn-sound').onclick = toggleSound;
+// steer across the road (the ← → keys, or controller buttons mapped to steer_left / steer_right)
+function steer(way) {
+  if ($('#hud').classList.contains('track')) return;     // the velodrome has its own lanes
+  world.steerBy(way);
+}
 function swapSide() {
   if ($('#hud').classList.contains('track')) return;     // the velodrome has its own lanes
   world.lane = -world.lane;
@@ -2049,6 +2055,7 @@ window.addEventListener('keydown', (e) => {
   else if (k === ']') send({ cmd: 'intensity', delta: 0.05 });
   else if (k === 's') send({ cmd: 'skip' });
   else if (k === 'l') swapSide();
+  else if (k === 'arrowleft' || k === 'arrowright') { e.preventDefault(); steer(k === 'arrowleft' ? -1 : 1); }
   else if (k === 'v') toggleStreet();
   else if (k === 'f') $('#street').classList.toggle('big');
   else if (k === 'm') toggleSound();

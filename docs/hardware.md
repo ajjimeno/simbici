@@ -133,7 +133,8 @@ the one showing the ride.
 To remap a button, add it to `controller_buttons` in `~/.simbici/settings.json`, e.g.
 `"controller_buttons": {"y": "skip", "right": "none"}`. The actions are `gear_up`, `gear_down`,
 `pause`, `erg`, `harder`, `easier`, `skip`, `turn_around`, `easier_or_turn` (the ↓ default),
-`camera`, `street`, `menu` (the ride screen's controls) and `none`. Remapping changes what a
+`camera`, `street`, `steer_left`, `steer_right` (move across the road), `menu` (the ride
+screen's controls) and `none`. Remapping changes what a
 button does during a ride; in menus and dialogs the buttons stay as above. Keep `menu` on one
 of them, or the ride screen's controls can't be reached from the handlebar. The button names
 are printed by `simbici controller` (below), and shown in the Devices tab when you press one.

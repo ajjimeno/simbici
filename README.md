@@ -234,6 +234,7 @@ A Zwift Ride or Zwift Play does all of these from the handlebar: see
 | `S` | skip workout segment |
 | `C` | camera: chase / first person / side / drone |
 | `V` / `F` | street-level photos on/off / full screen |
+| `←` `→` | steer across the road (from the edge to just over the middle) |
 | `L` | swap road side (keep left/right) |
 | `M` | sound on/off |
 | `D` | devices: their state and latest data, Reconnect |
