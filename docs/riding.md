@@ -105,6 +105,9 @@ the trainer's growing resistance until it stalls, as on a real trainer, unless E
   there, 8 % and 13 %. The efforts and watts shown are then sea-level ones (what your FTP measures).
   Riding time only: stops come on top. For a long mountain day (the Death Ride's 170 km
   and 4,000 m), pick the effort you can hold all day — usually 60-70 % of FTP on the climbs.
+  After the ride, the summary's climbs table (and the activity's) has a **Plan** column: each
+  climb's time from this estimate, at the effort you last chose here, and how far ahead (−,
+  green) or behind (+, red) you rode it — a pacing check for a long day with several passes.
 - **Repeat**: beside the Ride button, choose how many times to ride the route. A
   point-to-point route: *Once*, *Out and back* (turn at the top and descend the same road;
   the gradient, the trainer and the 3D view all follow), *Out and back ×2* to *×5*, or

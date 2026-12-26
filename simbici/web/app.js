@@ -1387,11 +1387,35 @@ function lapsDone(s) {
 function segmentTable(segs) {
   if (!segs || !segs.length) return '';
   return `<h3>${t(segs.some(x => x.category === 'Sprint') ? 'activity.climbs.title_sprints' : 'activity.climbs.title')}</h3><div class="ivwrap"><table class="iv"><tr><th>${t('activity.climbs.climb')}</th><th></th><th>${t('activity.climbs.length')}</th><th>${t('activities.col.time')}</th><th>${t('activity.climbs.best_before')}</th><th>${t('activities.col.avg_w')}</th><th>VAM</th><th>${t('activities.col.avg_hr')}</th></tr>
-    ${segs.map(x => `<tr><td>${esc(climbName(x.name))}${x.efforts > 1 ? ` <small class="hint" title="${esc(t('activity.climbs.efforts', { count: x.efforts }))}">×${x.efforts}</small>` : ''}</td><td><small class="hint">${esc(climbCat(x.category))}</small></td>
+    ${segs.map(x => `<tr data-seg="${esc(x.id || '')}"><td>${esc(climbName(x.name))}${x.efforts > 1 ? ` <small class="hint" title="${esc(t('activity.climbs.efforts', { count: x.efforts }))}">×${x.efforts}</small>` : ''}</td><td><small class="hint">${esc(climbCat(x.category))}</small></td>
     <td>${fmt.distance(x.length_m)} @ ${fmt.dec(x.avg_grade, 1)}%</td>
     <td class="${x.pr ? 'pr' : ''}">${fmtDur(x.time_s)}${x.pr ? (x.pb_s != null ? ' 🏆 ' + t('activity.climbs.pr') : ' · ' + t('activity.climbs.first_time')) : ''}</td>
     <td>${x.pb_s != null ? `${fmtDur(x.pb_s)} <small class="hint">(${x.time_s <= x.pb_s ? '−' : '+'}${fmtDur(Math.abs(x.time_s - x.pb_s))})</small>` : '--'}</td>
     <td>${x.avg_power}</td><td>${x.speed_kmh != null ? fmt.speed(x.speed_kmh) : fmt.climbRate(x.vam)}</td><td>${x.avg_hr || '--'}</td></tr>`).join('')}</table></div>`;
+}
+
+// Each climb's time against the plan: the Time & food estimate at the effort chosen there
+// (estPrefs), for the same route or part. A column added once the estimate answers; none when
+// no climb of the ride is in it (sprints have no plan).
+async function planColumn(box, s) {
+  const segs = (s && s.segments) || [], table = box && box.querySelector('table.iv');
+  if (!table || !s.route_id || !segs.some(x => x.category !== 'Sprint')) return;
+  const q = `pct=${estPrefs.pct}` + (s.part ? `&part_from=${s.part[0]}&part_to=${s.part[1]}` : '') + (estPrefs.altitude ? `&altitude=${estPrefs.altitude}` : '');
+  let e;
+  const base = String(s.route_id).split(':part:')[0];     // a part's ride: <id>:part:<from>-<to>
+  try { e = await (await fetch(`/api/routes/${encodeURIComponent(base)}/estimate?${q}`)).json(); } catch { return; }
+  const plan = new Map(((e && e.climbs) || []).map(c => [c.id, c.time_s]));
+  const rows = [...table.querySelectorAll('tr[data-seg]')];
+  if (!rows.some(r => plan.has(r.dataset.seg)) || table.querySelector('.plan')) return;
+  const head = table.querySelector('tr');
+  head.children[3].insertAdjacentHTML('afterend', `<th class="plan" title="${esc(t('activity.climbs.plan_title'))}">${t('activity.climbs.plan', { pct: Math.round(estPrefs.pct * 100) })}</th>`);
+  const byId = new Map(segs.map(x => [x.id, x]));
+  for (const r of rows) {
+    const p = plan.get(r.dataset.seg), x = byId.get(r.dataset.seg);
+    const d = p != null && x ? x.time_s - p : null;
+    r.children[3].insertAdjacentHTML('afterend', p == null ? '<td class="plan">--</td>'
+      : `<td class="plan">${fmtDur(p)} <small class="${d <= 0 ? 'ahead' : 'behind'}">(${d <= 0 ? '−' : '+'}${fmtDur(Math.abs(d))})</small></td>`);
+  }
 }
 
 function fmtGap(s) {
@@ -1595,6 +1619,7 @@ async function showActivity(id) {
     <div class="row"><a class="upload primary" href="/api/activities/${id}.tcx">${t('activity.download_tcx')}</a><a class="upload" href="/api/activities/${id}.json">${t('activity.download_json')}</a> ${uploadButtons(id, s)}
     <span class="sep" style="flex:1"></span><button id="act-del" class="danger">${t('common.delete')}</button><button id="act-close">${t('common.close')}</button></div></div>`;
   onlineUploads();
+  planColumn(m, s);
   drawActivityChart($('#act-chart'), a.samples, s.zones?.power?.edges);
   $('#act-close').onclick = () => m.classList.add('hidden');
   $('#act-del').onclick = async () => { if (await deleteActivities([id])) m.classList.add('hidden'); };
@@ -2148,6 +2173,7 @@ function showSummary(m) {
       : `<p class="hint">${t(m.not_saved ? 'summary.not_saved' : 'summary.nothing')}</p>`}
     <button id="sum-close">${t('summary.back')}</button></div></div>`;
   onlineUploads();
+  planColumn($('#summary'), s);
   const backToMenu = leaveHud;
   // the charts open over the menu, so closing them doesn't leave an empty screen
   if (m.activity_id) $('#sum-detail').onclick = () => { backToMenu(); showActivity(m.activity_id); };

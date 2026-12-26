@@ -2090,7 +2090,9 @@
         "other": "ridden {count} times, best shown"
       },
       "sprint": "Sprint",
-      "title_sprints": "Climbs and sprints"
+      "title_sprints": "Climbs and sprints",
+      "plan": "Plan ({pct} %)",
+      "plan_title": "The Time & food estimate for this climb at the effort chosen there (share of FTP), and how far ahead (−) or behind (+) you were"
     },
     "stats": {
       "distance": "Distance",

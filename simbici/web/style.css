@@ -520,3 +520,6 @@ body.flying #menu { display: none; }
 #fly-box { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--bg); backdrop-filter: blur(10px);
   border-radius: 12px; padding: 10px 16px; display: flex; gap: 14px; align-items: center; z-index: 20; font-variant-numeric: tabular-nums; }
 #fly-box button { padding: 4px 12px; }
+
+/* a climb's time against the Time & food plan (app.js planColumn) */
+table.iv td.plan small.ahead { color: #5ad17a; } table.iv td.plan small.behind { color: #ff7a6b; }

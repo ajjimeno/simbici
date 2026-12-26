@@ -2090,7 +2090,9 @@
         "other": "recorrida {count} veces, se muestra la mejor"
       },
       "sprint": "Sprint",
-      "title_sprints": "Subidas y sprints"
+      "title_sprints": "Subidas y sprints",
+      "plan": "Plan ({pct} %)",
+      "plan_title": "La estimación de Tiempo y comida para esta subida al esfuerzo elegido allí (parte del FTP), y cuánto ibas por delante (−) o por detrás (+)"
     },
     "stats": {
       "distance": "Distancia",
