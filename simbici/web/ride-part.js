@@ -19,10 +19,10 @@ const round1 = (x) => Math.round(x * 10) / 10;
 // The part of point-to-point route r from d0 to d1 metres: distances from the part's start, the
 // server's id ("<id>:part:<d0>-<d1>"), base_id, part [d0, d1], and the climbs wholly inside it
 // moved to the part's distances (keeping their ids). The route itself when the part is all of
-// it, under 100 m, or the route is a loop.
+// it or under 100 m. A part of a loop is ridden from one place to another (no laps).
 export function partOf(r, d0, d1) {
   const pts = r.points || [];
-  if (r.loop || pts.length < 2) return r;
+  if (pts.length < 2) return r;
   const L = pts[pts.length - 1][3];
   d0 = Math.max(0, d0); d1 = Math.min(L, d1);
   if (!(d1 - d0 >= 100) || (d0 <= 1 && d1 >= L - 1)) return r;
@@ -33,14 +33,14 @@ export function partOf(r, d0, d1) {
   const km = (m) => (m / 1000).toFixed(1);
   return { ...r, id: `${r.id}:part:${Math.round(d0)}-${Math.round(d1)}`, base_id: r.id, part: [round1(d0), round1(d1)],
     points: keep, distance_m: round1(d1 - d0), climbs, name: `${r.name} (km ${km(d0)}-${km(d1)})`,
-    turnaround_m: undefined, out_and_back: false };
+    turnaround_m: undefined, out_and_back: false, loop: false };
 }
 
 // Where a part can start and end: {from: [{m, kind: 'start' | 'foot', climb}], to: [{m, kind:
-// 'top' | 'finish', climb}]}, climb its 1-based number; null for a loop or a route with no climbs.
+// 'top' | 'finish', climb}]}, climb its 1-based number; null for a route with no climbs.
 export function partStops(r) {
   const pts = r.points || [], climbs = r.climbs || [];
-  if (r.loop || pts.length < 2 || !climbs.length) return null;
+  if (pts.length < 2 || !climbs.length) return null;
   const L = pts[pts.length - 1][3];
   const from = [{ m: 0, kind: 'start' }], to = [];
   climbs.forEach((c, i) => {

@@ -396,15 +396,15 @@ const repeatPrefs = (() => {
 const saveRepeatPrefs = () => localStorage.setItem('simbici.repeat', JSON.stringify(repeatPrefs));
 // what the selected route would be ridden as: {value, out_and_back, repeat (0: until I stop), end_at_top}
 function repeatChoice(r = app.routes.find(x => x.id === app.routeId)) {
-  const loop = !!(r && r.loop);
+  // From / To (ride-part.js): only part of the route, remembered per route; needs the loaded
+  // route (its points and climbs). A part of a loop is ridden like a road from A to B.
+  const full = r && app.route && app.route.id === r.id ? app.route : null;
+  const part = full ? fitPart(full, partPrefs[r.id]) : null;
+  const loop = !!(r && r.loop) && !part;
   const opts = loop ? ['lap1', ...REPEAT_N.map(n => 'lap' + n), 'lap0'] : ['once', 'oab1', ...REPEAT_N.map(n => 'oab' + n), 'oab0'];
   const saved = loop ? repeatPrefs.loop : repeatPrefs.p2p;
   const value = opts.includes(saved) ? saved : loop ? (app.workoutId ? 'lap0' : 'lap1') : 'once';
   const n = value === 'once' ? 1 : Number(value.slice(3));
-  // From / To (ride-part.js): only part of the route, remembered per route; needs the loaded
-  // route (its points and climbs)
-  const full = r && app.route && app.route.id === r.id ? app.route : null;
-  const part = full ? fitPart(full, partPrefs[r.id]) : null;
   return { value, opts, loop, out_and_back: !loop && value !== 'once', repeat: n,
            end_at_top: !loop && n > 1 && !!repeatPrefs.top, part, partOf: part ? r.id : null };
 }

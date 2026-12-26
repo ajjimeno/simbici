@@ -106,6 +106,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - Pacers: a quick double click on a pacer's ✕ removes that pacer only, no longer the next one too.
 - A side road's edge lines and centre dashes stop at a junction instead of running across the road they meet (the cross street at the Berkeley Hills loop's start).
 - Turning around from the handlebars (↓ twice): the U-turn now begins where the rider is, as a half circle across the road, instead of first riding on and swinging out. The rider no longer looks up to 20 % faster than the ride for the next 80 m; the turn adds about 5 % over the next 150 m.
+- Ride a part works on loops too: the Death Ride starts and ends in the same park, so its From / to choices were missing. A part of a loop is ridden from one place to the other, so Repeat offers once or up and back instead of laps.
 - One Ctrl+C quits `simbici serve` at once: it no longer waits for a map or scenery download still running in the background (which could take minutes and needed several Ctrl+C).
 - Races on the road: the riders' name tags are sized for the camera of the frame they are drawn in. When the camera jumped (a new camera mode, following another rider), one frame showed them at the wrong size, a near one filling the screen.
 - Race servers with simbici accounts: a rider who signed in again while the server was checking sign-ins at the start is no longer withdrawn because of the old sign-in, and a race cancelled or ended during that check no longer disconnects riders with an error.

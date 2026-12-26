@@ -558,9 +558,10 @@ def part_of(data: dict, d0: float, d1: float, climbs: Optional[list] = None) -> 
     route's, under which its climb records are kept. ``climbs`` (the whole route's,
     segments.find_climbs) become ``part_climbs``: those wholly inside, moved to the part's
     distances and keeping their ids, so a climb's best counts on the whole route and on any part.
-    The whole route (or a loop) comes back as it is when the part is all of it or empty."""
+    A part of a loop is ridden from one place to another, like any part (no laps). The whole
+    route comes back as it is when the part is all of it or empty."""
     pts = data["points"]
-    if data.get("loop") or len(pts) < 2:
+    if len(pts) < 2:
         return data
     L = pts[-1][3]
     d0, d1 = max(0.0, float(d0)), min(L, float(d1))
@@ -569,7 +570,7 @@ def part_of(data: dict, d0: float, d1: float, climbs: Optional[list] = None) -> 
     inner = [list(p) for p in pts if d0 < p[3] < d1]
     keep = [_cut(pts, d0)] + inner + [_cut(pts, d1)]
     keep = [[p[0], p[1], p[2], round(p[3] - d0, 1)] for p in keep]
-    out = dict(data, points=keep, distance_m=round(d1 - d0, 1))
+    out = dict(data, points=keep, distance_m=round(d1 - d0, 1), loop=False)
     for k in ("turnaround_m", "out_and_back", "end_at_top", "ele_gpx", "ele_dem"):
         out.pop(k, None)
     out["id"] = f"{data['id']}:part:{round(d0)}-{round(d1)}"
