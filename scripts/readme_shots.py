@@ -297,11 +297,15 @@ class Shooter:
 
     async def guide_estimate(self) -> None:
         """Time & food on the whole Death Ride: 65 % of FTP from 5:00, aiming for 10 h, living low."""
-        await self.b.js("localStorage.setItem('simbici.estimate', JSON.stringify({ pct: 0.65, start: '05:00', target: 10, altitude: 'low' }));")
         await self.select_route(GUIDE_ROUTE)
         await self.settled("guide-estimate")
         await self.b.js("document.querySelector('#btn-estimate').click();")
-        await self.b.until("document.querySelector('#est-dialog .est-need')", 60, "Time & food")
+        await self.b.until("document.querySelector('#est-dialog #est-target')", 60, "Time & food")
+        # the panel's own fields (each change works the estimate out again)
+        await self.b.js("""const set = (sel, v) => { const e = document.querySelector(sel); e.value = v; e.dispatchEvent(new Event('change')); };
+          document.querySelector('#est-pct').value = '0.65'; document.querySelector('#est-start').value = '05:00';
+          document.querySelector('#est-alt').value = 'low'; set('#est-target', '10');""")
+        await self.b.until("document.querySelector('#est-dialog .est-need')", 60, "Time & food's target")
         await asyncio.sleep(1)
         await self.shot("guide-estimate" + SUFFIX)
         await self.b.js("document.querySelector('#est-close').click();")
