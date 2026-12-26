@@ -71,6 +71,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - The sea, lakes and rivers near the rider move: two ripple layers drift across each other with the wind, and the light glints here and there off their crests.
 - Cars now come the other way on the road you ride, in the other lane: about one every 160 m at 40 km/h in towns, one every 600 m at 70 km/h on open roads, and rarely on narrow lanes. Only when riding alone (a group or race spreads across the road).
 - A setting turns the cars off (Settings: "Cars: parked in towns and coming the other way"); on by default.
+- Cyclists coming the other way: about one a kilometre rides past in the other lane, slow up the hills and coasting down them (Rider tab, on by default; only when you ride alone).
 - Towns have parked cars: along the kerbs of the side streets, and of the road you ride where it is wide enough to leave the riders' lanes clear. Not at junctions, marked crossings, bridges, tunnels or the start and finish, and not on wide through roads.
 - Steel pylons are latticed all the way up, with crosses on every face, their cross-arms braced up to the body, and insulator strings the wires hang from. Before, they had only legs and three frames, and from the road they looked like two bare poles.
 - Facades look like the region the route is in: tall windows with roller blinds half down, iron rails and wooden double doors around the Mediterranean; timber siding, white-trimmed sash windows, shutters and panelled doors in North America; wide aluminium windows in Australia.

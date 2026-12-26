@@ -194,7 +194,8 @@
       "cp_w": "Critical power for W′bal (W, 0 = FTP)",
       "w_prime_kj": "W′: work above critical power (kJ)",
       "hud_training": "Training numbers on the ride screen (W′bal, TSS, IF, NP)",
-      "time_of_day": "Time of day: where the sun is"
+      "time_of_day": "Time of day: where the sun is",
+      "cyclists": "Cyclists coming the other way"
     },
     "option": {
       "virtual_shifting": {

@@ -41,7 +41,7 @@ import { railwayArrays } from './railways.js';
 import { farBridgeArrays, rgb } from './farbridges.js';
 import { levelRevisits } from './revisits.js';
 import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } from './uturn.js';
-import { Traffic, trafficAt } from './traffic.js';
+import { Traffic, trafficAt, oncoming, CYCLIST_GAP, CYCLISTS_SHOWN, CYCLISTS_NEAR } from './traffic.js';
 import { pavementPeople, personAt, PERSON, SHIRTS, TROUSERS, SKIN } from './people.js';
 import { parkedCars, parkedOnRoute, carParts, CAR_COLOURS, CAR_LEN } from './cars.js';
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
@@ -2781,6 +2781,8 @@ export class World {
     this.originLat = lat0; this.originLon = lon0;
     this.placeSun();
     this.scenery = null; this.sideRoads = null; this.cars = null; this.traffic = null; this.trafficLook = null; this.people = null;
+    this.cyclistFlow = this.q.maxTrees ? new Traffic(Math.random, GROUP_KITS.length) : null;
+    this.hideCyclists();
     if (this.trafficMesh) this.trafficMesh.visible = false;
     this.rsTiles = null; this.roadsideCrossings = null; this.town = null;
     this.buildingRings = null;
@@ -3760,6 +3762,55 @@ export class World {
     if (im.instanceColor) im.instanceColor.needsUpdate = true;
   }
 
+  // Cyclists coming the other way (traffic.js oncoming): the Traffic flow's nearest few, each a
+  // low-detail rider from a small pool (its kit kept while it's on the road), facing back down the
+  // route in the far lane. Only when riding alone, like the cars; setting `cyclists`.
+  setCyclists(on) { this.cyclistsOn = !!on; if (!on) this.hideCyclists(); }
+
+  hideCyclists() {
+    for (const o of this.cyclistPool || []) { o.obj.visible = false; o.c = null; }
+    if (this.cyclistFlow) this.cyclistFlow.clear();
+  }
+
+  updateCyclists(dt) {
+    const alone = !(this.others && this.others.size) && !(this.racers && this.racers.size);
+    if (!this.cyclistFlow || !this.geo || !alone || this.preview || this.cyclistsOn === false) {
+      for (const o of this.cyclistPool || []) o.obj.visible = false;
+      return;
+    }
+    const g = this.geo;
+    const theirGrade = (d) => (g.at(d - 10, _trafP).y - g.at(d + 10, _trafQ).y) / 20;
+    const flow = this.cyclistFlow.update(dt, this.dist, { gapAt: () => CYCLIST_GAP, speedAt: (d) => oncoming(theirGrade(d)).speed,
+      length: g.length, loop: g.loop });
+    const near = flow.filter((c) => c.d < this.dist + CYCLISTS_NEAR).slice(0, CYCLISTS_SHOWN);
+    this.cyclistPool ??= [];
+    for (const o of this.cyclistPool) if (o.c && !near.includes(o.c)) { o.c = null; o.obj.visible = false; }
+    for (const c of near) {
+      let o = this.cyclistPool.find((x) => x.c === c);
+      if (!o) {
+        o = this.cyclistPool.find((x) => !x.c);
+        if (!o) {
+          const obj = makeRider({ detail: 'low' });
+          this.scene.add(obj);
+          o = { obj, lod: {}, kit: -1, c: null };
+          this.cyclistPool.push(o);
+        }
+        o.c = c; o.dir = null;
+        if (o.kit !== c.col) { o.kit = c.col; const [k1, k2] = GROUP_KITS[c.col % GROUP_KITS.length]; o.obj.userData.setLook(kitLook(k1, k2)); }
+      }
+      const ahead = g.at(c.d - 6), back = g.at(c.d + 6), p = g.at(c.d);
+      const fx = back.x - ahead.x, fz = back.z - ahead.z, L = Math.hypot(fx, fz) || 1;   // the route's way, here
+      const half = g.half[g.index(Math.max(0, Math.min(g.length, c.d)))];
+      const off = -Math.sign(this.lane || 1) * Math.max(1.4, Math.min(half - 0.9, 3.2));
+      const at = p.clone(); at.x += (fz / L) * off; at.z -= (fx / L) * off;    // (placeRider's lane, on the far side)
+      const yaw = Math.atan2(fx / L, fz / L);                      // facing back down the route
+      const gr = theirGrade(c.d), mv = oncoming(gr);
+      o.obj.visible = true;
+      this.poseRider(o.obj, at, ahead, back, 6, yaw, o, 'dir', dt, mv.speed);
+      this.driveRider(o.obj, o.lod, dt, mv.speed, mv.cadence, gr, 3);
+    }
+  }
+
   // The parked cars on a near tile (this.cars): one instanced mesh, each car in its colour,
   // standing on the tile's ground and pitched with it.
   makeTileCars(t) {
@@ -4434,6 +4485,7 @@ export class World {
       const { dir, grade } = this.placeRider(this.rider, this.dist, this.lane, 'lastDir', dt, this, this.speed);
       this.animateRider(dt, grade);
       this.updateTraffic(dt);
+      this.updateCyclists(dt);
       this.updatePeople(dt);
       if (this.ghostOn && this.ghost) {
         this.ghostDist += this.ghostSpeed * dt + (this.ghostTarget - this.ghostDist) * Math.min(1, dt * 1.5);

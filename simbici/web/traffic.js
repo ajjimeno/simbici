@@ -41,3 +41,15 @@ export function trafficAt(inTown, half) {
   if (half < 2.6) return { gap: 1500, speed: 12.5 };
   return { gap: 600, speed: 19.5 };
 }
+
+// Cyclists coming the other way (world.updateCyclists, the same Traffic flow): one every
+// CYCLIST_GAP m on average, at a speed set by their own slope (`grade`: theirs, uphill +):
+// 8 m/s on the flat, slower up (3.5 m/s at least), faster down (15 m/s at most), and they
+// coast (cadence 0) on a real descent. Only the nearest CYCLISTS_SHOWN are drawn.
+export const CYCLIST_GAP = 900;
+export const CYCLISTS_SHOWN = 4;
+export const CYCLISTS_NEAR = 400;    // m ahead: drawn from there
+export function oncoming(grade) {
+  const speed = grade > 0 ? Math.max(3.5, 8 - 70 * grade) : Math.min(15, 8 - 90 * grade);
+  return { speed, cadence: grade < -0.035 ? 0 : 86 };
+}
