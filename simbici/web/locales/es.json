@@ -2817,7 +2817,7 @@
     },
     "keys": {
       "title": "Mientras ruedas",
-      "text": "<kbd>↑</kbd> <kbd>↓</kbd> cambiar de marcha · <kbd>Espacio</kbd> pausa · <kbd>C</kbd> cámara · <kbd>E</kbd> ERG sí o no · <kbd>[</kbd> <kbd>]</kbd> intensidad del entrenamiento · <kbd>D</kbd> dispositivos · <kbd>M</kbd> sonido. Si dejas de pedalear, la salida se pausa sola. <b>Terminar</b> guarda la salida."
+      "text": "<kbd>↑</kbd> <kbd>↓</kbd> cambiar de marcha · <kbd>Espacio</kbd> pausa · <kbd>C</kbd> cámara · <kbd>E</kbd> ERG sí o no · <kbd>[</kbd> <kbd>]</kbd> intensidad del entrenamiento · <kbd>D</kbd> dispositivos · <kbd>M</kbd> sonido. Si dejas de pedalear, la salida se pausa sola. <b>Terminar</b> la guarda."
     },
     "after": {
       "title": "Después de la salida",

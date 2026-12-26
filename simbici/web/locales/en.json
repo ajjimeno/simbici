@@ -2817,7 +2817,7 @@
     },
     "keys": {
       "title": "While you ride",
-      "text": "<kbd>↑</kbd> <kbd>↓</kbd> change gear · <kbd>Space</kbd> pause · <kbd>C</kbd> camera · <kbd>E</kbd> ERG on or off · <kbd>[</kbd> <kbd>]</kbd> workout intensity · <kbd>D</kbd> devices · <kbd>M</kbd> sound. Stop pedalling and the ride pauses by itself. <b>End</b> saves the ride."
+      "text": "<kbd>↑</kbd> <kbd>↓</kbd> change gear · <kbd>Space</kbd> pause · <kbd>C</kbd> camera · <kbd>E</kbd> ERG on or off · <kbd>[</kbd> <kbd>]</kbd> workout intensity · <kbd>D</kbd> devices · <kbd>M</kbd> sound. Stop pedalling and the ride pauses by itself. <b>End ride</b> saves it."
     },
     "after": {
       "title": "After the ride",
