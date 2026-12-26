@@ -330,7 +330,7 @@ function loadClimbNames(id, tries = 3) {
     if (app.routeId !== id || !s) return;
     if (s.names) {
       app.climbNames = { route: id, names: s.names };
-      if (Object.keys(s.names).length) showClimbSigns(app.rideRoute || app.route);
+      if (Object.keys(s.names).length) { showClimbSigns(app.rideRoute || app.route); updateSelection(); }
     } else if (s.retry && tries > 0) setTimeout(() => loadClimbNames(id, tries - 1), 300000);
   }).catch(() => {});
 }
@@ -438,8 +438,13 @@ function renderPart(r, c) {
   $('#part-box').classList.toggle('hidden', !s);
   if (!s) return;
   const here = (x) => `${fmt.distance(x.m, 1)}`;
-  const label = (x) => x.kind === 'start' ? t('ride.part.start') : x.kind === 'finish' ? t('ride.part.finish')
-    : t(x.kind === 'foot' ? 'ride.part.foot' : 'ride.part.top', { n: x.climb, ele: fmt.elevation(x.top_ele || 0), at: here(x) });
+  const label = (x) => {
+    if (x.kind === 'start') return t('ride.part.start');
+    if (x.kind === 'finish') return t('ride.part.finish');
+    const name = passName(x.id, r.id);       // "foot of Ebbetts Pass" when the climb has a name
+    const key = x.kind === 'foot' ? (name ? 'ride.part.foot_named' : 'ride.part.foot') : (name ? 'ride.part.top_named' : 'ride.part.top');
+    return t(key, { n: x.climb, name, ele: fmt.elevation(x.top_ele || 0), at: here(x) });
+  };
   const [a, b] = c.part || [0, full.points[full.points.length - 1][3]];
   const opts = (list, sel, ok) => list.map((x) => `<option value="${x.m}"${x.m === sel ? ' selected' : ''}${ok(x) ? '' : ' disabled'}>${esc(label(x))}</option>`).join('');
   partFrom.innerHTML = opts(s.from, a, (x) => x.m < b);

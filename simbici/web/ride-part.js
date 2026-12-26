@@ -44,8 +44,8 @@ export function partStops(r) {
   const L = pts[pts.length - 1][3];
   const from = [{ m: 0, kind: 'start' }], to = [];
   climbs.forEach((c, i) => {
-    if (c.start_m > 50) from.push({ m: c.start_m, kind: 'foot', climb: i + 1, top_ele: c.top_ele });
-    if (c.end_m < L - 50) to.push({ m: c.end_m, kind: 'top', climb: i + 1, top_ele: c.top_ele });
+    if (c.start_m > 50) from.push({ m: c.start_m, kind: 'foot', climb: i + 1, id: c.id, top_ele: c.top_ele });
+    if (c.end_m < L - 50) to.push({ m: c.end_m, kind: 'top', climb: i + 1, id: c.id, top_ele: c.top_ele });
   });
   to.push({ m: L, kind: 'finish' });
   return { from, to };

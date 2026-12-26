@@ -1891,6 +1891,8 @@
       "start": "the start",
       "finish": "the finish",
       "foot": "foot of climb {n} ({at})",
+      "foot_named": "foot of {name} ({at})",
+      "top_named": "top of {name}, {ele} ({at})",
       "top": "top of climb {n}, {ele} ({at})"
     },
     "repeat": {
