@@ -122,6 +122,10 @@ the trainer's growing resistance until it stalls, as on a real trainer, unless E
   them; distance, recorded speed and pacers follow, power and the trainer don't change. The
   rider leans into bends, the chase camera banks a little, and the hands go to the drops
   when braking. Off in the Rider tab for free speed; races always ride free speed.
+- **Life on the road** (Rider tab, each on by default): cars parked in towns and coming the
+  other way, people on the pavements, and other cyclists riding the other way, about one a
+  kilometre, slow up the hills and coasting down them. Only when you ride alone, not in group
+  rides or races.
 - **Time of day** (Rider tab): where the sun is, for today's date at the route's place:
   mid-morning (the default), midday (short shadows), or evening, when the sun is 7° over the
   western horizon (about 7 pm in a Californian July), with long shadows, a warm light and

@@ -335,6 +335,7 @@ class Settings:
     water_from_overture: bool = True          # the sea, lakes, rivers and beaches, from Overture Maps (surface.py)
     weather_from_place: bool = True           # clouds, light and haze as the weather is there now (Open-Meteo: weather.py)
     cars: bool = True                         # parked and oncoming cars in the 3D view (cars.js, traffic.js)
+    cyclists: bool = True                     # cyclists coming the other way in the 3D view (world.updateCyclists)
     people: bool = True                       # people on the town's pavements in the 3D view (people.js)
     time_of_day: str = "morning"              # where the sun is: morning, noon or evening (web/sun.js)
     furniture_from_mapillary: bool = True     # lamps, poles, signs... OpenStreetMap lacks, from Mapillary (needs mapillary_token)

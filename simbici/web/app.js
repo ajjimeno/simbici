@@ -929,6 +929,7 @@ const FIELDS = [
   ['water_from_overture', 'check'],
   ['weather_from_place', 'check'],
   ['cars', 'check'],
+  ['cyclists', 'check'],
   ['people', 'check'],
   ['time_of_day', 'select', ['morning', 'noon', 'evening']],
   ['furniture_from_mapillary', 'check'],
@@ -959,6 +960,7 @@ async function loadSettings() {
   street.configure(app.settings);
   configureMilestones();
   world.setCars(app.settings.cars !== false);
+  world.setCyclists(app.settings.cyclists !== false);
   world.setPeople(app.settings.people !== false);
   world.setTimeOfDay(app.settings.time_of_day || 'morning');
   if ((app.settings.language || 'auto') !== languagePref()) await setLanguage(app.settings.language || 'auto');
@@ -1056,6 +1058,7 @@ $('#settings-form').onsubmit = async (e) => {
   street.configure(app.settings);
   configureMilestones();
   world.setCars(app.settings.cars !== false);
+  world.setCyclists(app.settings.cyclists !== false);
   world.setPeople(app.settings.people !== false);
   world.setTimeOfDay(app.settings.time_of_day || 'morning');
   toast(t('common.saved'));

@@ -194,7 +194,8 @@
       "cp_w": "Potencia crítica para W′bal (W, 0 = FTP)",
       "w_prime_kj": "W′: trabajo por encima de la potencia crítica (kJ)",
       "hud_training": "Datos de entrenamiento en la pantalla de rodaje (W′bal, TSS, IF, NP)",
-      "time_of_day": "Hora del día: dónde está el sol"
+      "time_of_day": "Hora del día: dónde está el sol",
+      "cyclists": "Ciclistas que vienen en sentido contrario"
     },
     "option": {
       "virtual_shifting": {
