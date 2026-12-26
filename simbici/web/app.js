@@ -2234,16 +2234,24 @@ if (app.routes.length) selectRoute(app.routes[0].id);
 race.resume();   // reloaded during a race
 $('#btn-tour').onclick = () => startTour();
 // the first time simbici opens: the tour (not for someone who has ridden already, nor mid-ride)
+// (app.tourState says where that got to: the smoke test prints it when the tour doesn't come)
+app.tourState = 'off';
 if (!tourSeen() && !app.riding && !app.spectating) {
-  fetch('/api/activities').then(r => r.json()).then(list => {
-    if (Array.isArray(list) && list.length) return;
-    // a dialog open as the page starts (Who's riding?, a restore): the tour waits for it, a minute at most
-    let tries = 30;
+  app.tourState = 'asking';
+  // (a fetch can fail while the page is still loading everything else: try again a few times)
+  const activities = (n = 5) => fetch('/api/activities').then(r => r.json())
+    .catch(e => { if (n <= 1) throw e; app.tourState = `asking again: ${e && e.message}`; return new Promise(ok => setTimeout(ok, 2000)).then(() => activities(n - 1)); });
+  activities().then(list => {
+    if (Array.isArray(list) && list.length) { app.tourState = 'has rides'; return; }
+    // a dialog open as the page starts (Who's riding?, a restore): the tour waits for it, 3 minutes at most
+    let tries = 90;
     const go = () => {
-      if (app.riding || app.spectating || tourSeen()) return;
-      if (openModal() && --tries > 0) { setTimeout(go, 2000); return; }
-      if (!openModal()) startTour();
+      if (app.riding || app.spectating || tourSeen()) { app.tourState = 'not now'; return; }
+      const m = openModal();
+      if (m && --tries > 0) { app.tourState = `waiting for #${m.id || '?'}`; setTimeout(go, 2000); return; }
+      if (m) { app.tourState = `gave up: #${m.id || '?'} stayed open`; return; }
+      try { startTour(); app.tourState = 'started'; } catch (e) { app.tourState = `failed: ${e && e.message}`; }
     };
     go();
-  }).catch(() => {});
+  }).catch((e) => { app.tourState = `failed: ${e && e.message}`; });
 }

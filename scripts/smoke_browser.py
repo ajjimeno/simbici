@@ -335,8 +335,9 @@ async def smoke(chrome: str, workdir: Path, shots: Path | None, quality: str = "
         await b.cmd("Page.navigate", url=base + "/")
         await b.until("window.simbici && window.simbici.app.routes.length", 60, "app boot")
         # the first time: the tour (tour.js) opens by itself; walk it to the end
-        await b.until("document.querySelector('#tour .tour-note h3')", 60, "the first-ride tour",
-                      diag="JSON.stringify({modal: !!document.querySelector('.modal:not(.hidden)'), riding: window.simbici.app.riding, seen: localStorage.getItem('simbici.tour')})")
+        await b.until("document.querySelector('#tour .tour-note h3')", 200, "the first-ride tour",
+                      diag="JSON.stringify({tour: window.simbici.app.tourState, modals: [...document.querySelectorAll('.modal:not(.hidden)')].map(m => m.id),"
+                           " riding: window.simbici.app.riding, seen: localStorage.getItem('simbici.tour')})")
         steps = []
         for _ in range(20):
             if not await b.js("return !!document.querySelector('#tour');"):
@@ -441,11 +442,18 @@ async def smoke(chrome: str, workdir: Path, shots: Path | None, quality: str = "
                       " && !document.querySelector('#climb-panel').classList.contains('hidden')", 10, "climb milestone badge")
         print(f"  climb milestone badge shown{'' if ticks is None else ', 9 ticks on the climb bar'}")
         # a handlebar controller button, injected the way the server receives presses
-        await b.js("""const w = new WebSocket(`ws://${location.host}/ws`);
-          await new Promise(r => w.onopen = r);
-          w.send(JSON.stringify({ cmd: 'button', button: 'shift_up_right' }));
-          await new Promise(r => setTimeout(r, 300)); w.close();""")
-        await b.until("document.querySelector('#gear').textContent.includes('13')", 30, "controller shift on the HUD")
+        # (a connection can fail under load like a fetch: up to 3 tries of 15 s, never a hang)
+        # (started, not awaited: window.__press says how far it got if the gear never changes)
+        await b.js("""window.__press = 'connecting';
+          (async () => { for (let k = 0; k < 3; k++) {
+            const w = new WebSocket(`ws://${location.host}/ws`);
+            const ok = await new Promise(r => { w.onopen = () => r(true); w.onerror = () => r(false); setTimeout(() => r(false), 15000); });
+            if (ok) { w.send(JSON.stringify({ cmd: 'button', button: 'shift_up_right' })); window.__press = `sent (try ${k + 1})`;
+                      await new Promise(r => setTimeout(r, 300)); w.close(); return; }
+            w.close(); window.__press = `no connection (try ${k + 1})`;
+          } })();""")
+        await b.until("document.querySelector('#gear').textContent.includes('13')", 90, "controller shift on the HUD",
+                      diag="JSON.stringify({press: window.__press, gear: document.querySelector('#gear').textContent})")
         await b.until("/Z\\d/.test(document.querySelector('#m-wkg').textContent) && document.querySelector('#m-wkg .zpill')", 10, "power zone on the HUD")
         await b.until("!document.querySelector('#m-wbal-box').classList.contains('hidden') && /^\\d+$/.test(document.querySelector('#m-wbal').textContent)"
                       " && !document.querySelector('#m-load-box').classList.contains('hidden') && /NP/.test(document.querySelector('#m-load-sub').textContent)",
