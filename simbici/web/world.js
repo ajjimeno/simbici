@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { Sky } from './vendor/Sky.js';
 import { sunVector, golden } from './sun.js';
+import { makeFlock, flockAt, FLOCKS, SPAN } from './birds.js';
 
 // Haze thins with height (aerosols, ~1.5 km scale height): the fog's density along each ray is
 // the air's mean density on it, exp(-y / HAZE_H) at height y. So from a summit one sees farther,
@@ -2791,7 +2792,7 @@ export class World {
     if (this.pavement) { this.scene.remove(this.pavement); this.pavement.geometry.dispose(); this.pavement = null; }
     // the road follows the elevation used for riding; terrain is carved to match
     this.geo = new RouteGeo(route, this.origin);
-    this.lastDir = null;
+    this.lastDir = null; this.flocks = null;
     this.road = new THREE.Mesh(roadGeometry(this.geo), roadMaterial(roadTexture()));
     this.shoulder = new THREE.Mesh(shoulderGeometry(this.geo), shoulderMaterial(this.detail, this.snowU));
     this.road.receiveShadow = this.shoulder.receiveShadow = true;
@@ -3655,6 +3656,59 @@ export class World {
 
   // The people on the pavements near the rider (people.js), each frame: walkers move along their
   // stretch with their legs swinging; the rest stand facing the road.
+  // Birds (birds.js): FLOCKS flocks wheeling over the land ahead, each set down again ahead once
+  // the rider has left it behind; two instanced meshes, the left and right wings, beating about
+  // the body's axis. None in rain or snow, in previews or at the lowest quality.
+  updateBirds(dt) {
+    const g = this.geo, w = weatherLook(this.weather);
+    const off = !g || this.preview || !this.q.maxTrees || w.rainFall > 0 || w.snowFall > 0;
+    if (off) { if (this.birdMesh) this.birdMesh.forEach((m) => { m.visible = false; }); return; }
+    this.birdT = ((this.birdT || 0) + dt) % 86400;
+    if (!this.birdMesh) {
+      const wing = (s) => new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(
+        [0, 0, -0.25, 0, 0, 0.2, s * SPAN / 2, 0, 0.08], 3));
+      const mat = new THREE.MeshBasicMaterial({ color: 0x1d2024, side: THREE.DoubleSide });
+      this.birdMesh = [-1, 1].map((s) => {
+        const im = new THREE.InstancedMesh(wing(s), mat, 12 * FLOCKS);
+        im.frustumCulled = false; this.scene.add(im);
+        return im;
+      });
+    }
+    const rp = this.rider.position, yaw = this.lastDir ? this.lastDir.yaw : 0;     // (placeRider's heading)
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    this.flocks ??= [];
+    for (let k = 0; k < FLOCKS; k++) {
+      let f = this.flocks[k];
+      const ahead = f ? (f.cx - rp.x) * fx + (f.cz - rp.z) * fz : 0;
+      if (!f || ahead < -250 || Math.hypot(f.cx - rp.x, f.cz - rp.z) > 1200) {
+        f = makeFlock((Math.random() * 4294967296) >>> 0);
+        const along = 200 + k * 170 + Math.random() * 150, aside = (k % 2 ? -1 : 1) * (50 + Math.random() * 120);
+        f.cx = rp.x + fx * along - fz * aside; f.cz = rp.z + fz * along + fx * aside;
+        f.ground = null; f.t0 = this.birdT;
+        this.flocks[k] = f;
+      }
+      if (f.ground == null) {          // the ground under it, from the near tile there once it is in
+        const [tx, ty] = this.origin.tileAt(f.cx, f.cz, NEAR_Z), o = this.near.get(`${tx},${ty}`);
+        if (o && o.mesh && o.bounds) f.ground = surfaceY(o.mesh.geometry.attributes.position.array, o.bounds, o.segs, f.cx, f.cz);
+        f.y = f.ground ?? Math.max(f.y ?? -Infinity, rp.y);
+      }
+    }
+    let n = 0;
+    for (const f of this.flocks) {
+      for (const b of flockAt(f, this.birdT - f.t0)) {
+        const roll = 0.25 + 0.6 * b.flap;
+        _trafV.set(f.cx + b.x, f.y + f.h + b.y, f.cz + b.z);
+        for (const [m, s] of [[this.birdMesh[0], 1], [this.birdMesh[1], -1]]) {
+          _trafE.set(0, b.yaw, s * -roll);
+          _trafM.compose(_trafV, _trafQt.setFromEuler(_trafE), _trafOne);
+          m.setMatrixAt(n, _trafM);
+        }
+        n++;
+      }
+    }
+    for (const m of this.birdMesh) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; }
+  }
+
   updatePeople(dt) {
     const g = this.geo, list = this.people;
     if (!list?.length || this.peopleOn === false || this.preview) { if (this.peopleMesh) for (const m of Object.values(this.peopleMesh)) m.visible = false; return; }
@@ -4487,6 +4541,7 @@ export class World {
       this.updateTraffic(dt);
       this.updateCyclists(dt);
       this.updatePeople(dt);
+      this.updateBirds(dt);
       if (this.ghostOn && this.ghost) {
         this.ghostDist += this.ghostSpeed * dt + (this.ghostTarget - this.ghostDist) * Math.min(1, dt * 1.5);
         this.ghostTarget += this.ghostSpeed * dt;

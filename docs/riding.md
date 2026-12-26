@@ -125,7 +125,7 @@ the trainer's growing resistance until it stalls, as on a real trainer, unless E
 - **Life on the road** (Rider tab, each on by default): cars parked in towns and coming the
   other way, people on the pavements, and other cyclists riding the other way, about one a
   kilometre, slow up the hills and coasting down them. Only when you ride alone, not in group
-  rides or races.
+  rides or races. Small flocks of birds wheel over the land ahead (not in rain or snow).
 - **Time of day** (Rider tab): where the sun is, for today's date at the route's place:
   mid-morning (the default), midday (short shadows), or evening, when the sun is 7° over the
   western horizon (about 7 pm in a Californian July), with long shadows, a warm light and
