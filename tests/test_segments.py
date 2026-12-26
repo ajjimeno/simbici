@@ -30,6 +30,10 @@ def test_finds_climbs_and_ignores_rollers():
     assert b["avg_grade"] == pytest.approx((12 - 6 + 90) / 2900 * 100, abs=0.2)
     assert [c["name"] for c in cs] == ["Climb 1", "Climb 2"]
     assert find_climbs(profile([(5000, 1)])) == []          # too gentle
+    assert find_climbs(profile([(5000, 2.2)])) == []        # gentle, and only 110 m: a drag, not a climb
+    long = find_climbs(profile([(9000, 2.2)]))               # gentle, but 198 m: a pass (Pacific Grade West)
+    assert len(long) == 1 and long[0]["gain_m"] == pytest.approx(198, abs=2)
+    assert find_climbs(profile([(12000, 1.8)])) == []       # 216 m, but too gentle all the same
     assert find_climbs(profile([(300, 8)])) == []           # too short
     assert find_climbs(profile([(20000, 7)]))[0]["category"] == "HC"
     assert find_climbs(profile([(20000, 7)]))[0]["name"] == "The climb"
