@@ -27,10 +27,12 @@ ACTIONS = {
     "easier_or_turn": "Workout / ERG: easier; riding a route: turn around (press twice)",
     "camera": "Change camera",
     "street": "Street-level photos on/off",
+    "steer_left": "Move across the road to the left",
+    "steer_right": "Move across the road to the right",
     "menu": "The ride screen's controls: the d-pad moves, A presses, B or Z closes",
     "none": "Nothing",
 }
-UI_ACTIONS = {"camera", "street", "menu"}
+UI_ACTIONS = {"camera", "street", "menu", "steer_left", "steer_right"}
 GEAR_ACTIONS = {"gear_up", "gear_down"}
 # These work the page while it has a menu or a dialog open, whatever they are mapped to; the
 # shifters of a ride still shift then.

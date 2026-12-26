@@ -2828,6 +2828,7 @@ export class World {
     if (!this.geo.loop) this.finishArch = this.placeArch('FINISH', 0xd7263d, this.geo.length);
     this.dist = 0; this.camPos = null;
     this.lane = keepsLeft(lat0, lon0) ? 1.3 : -1.3;
+    this.steer = 0; this.steerNow = 0;   // steering: metres toward the middle of the road (steerBy)
     // vegetation style: eucalypts in Australia, conifers elsewhere (mountain forests)
     this.treeKind = (lat0 > -45 && lat0 < -10 && lon0 > 112 && lon0 < 155) ? 'eucalypt' : 'conifer';
     this.treeRegion = treeRegion(lat0, lon0);   // the forest's kinds of tree, mixed by altitude (trees.js)
@@ -4561,7 +4562,9 @@ export class World {
         this.targetDist += this.speed * dt;
       }
       this.updateTiles();
-      const { dir, grade } = this.placeRider(this.rider, this.dist, this.lane, 'lastDir', dt, this, this.speed);
+      this.steerNow += (this.steer - this.steerNow) * Math.min(1, dt * 2.5);    // a gentle drift across, not a jump
+      const myLane = this.lane - Math.sign(this.lane) * this.steerNow;
+      const { dir, grade } = this.placeRider(this.rider, this.dist, myLane, 'lastDir', dt, this, this.speed);
       this.animateRider(dt, grade);
       this.updateTraffic(dt);
       this.updateCyclists(dt);
@@ -4667,6 +4670,15 @@ export class World {
   // is ridden as a sweep across the road (and the chase camera swings round) instead of a flip.
   // `holder` keeps the eased heading (under dirKey): the world, or a competitor's record.
   // speed (m/s): the rider leans into bends by atan(v²/(g R)) = atan(v ω / g), ω the turn rate.
+  // Steer across the road: `way` -1 left, +1 right, as the rider sees it; 0.6 m a press, from the
+  // edge (0.6 m outside the usual line) to just over the middle (the others' lanes stay put).
+  // Answers the new offset toward the middle, in metres.
+  steerBy(way) {
+    const inward = way * (this.lane > 0 ? 1 : -1);    // keeping left: right is toward the middle
+    this.steer = Math.max(-0.6, Math.min(2.4, Math.round((this.steer + 0.6 * inward) * 10) / 10));
+    return this.steer;
+  }
+
   placeRider(obj, dist, lane, dirKey, dt = 0, holder = this, speed = 0) {
     const ut = this.uturnPlace(dist, lane);
     if (ut) return this.poseRider(obj, ut.p, ut.ahead, ut.back, 1.0, Math.atan2(ut.b.x - ut.a.x, ut.b.z - ut.a.z), holder, dirKey, dt, speed);

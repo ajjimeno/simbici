@@ -559,3 +559,11 @@ def test_a_turned_ride_says_so_even_in_a_fallback_summary(tmp_path):
     full, minimal = s.summary(), s._minimal_summary("x")
     for doc in (full, minimal):
         assert doc["out_and_back"] is True and doc["turned_at_m"] == pytest.approx(1500.0, abs=0.1)
+
+
+def test_steering_can_be_mapped_and_stays_in_the_page():
+    from simbici.controls import ACTIONS, UI_ACTIONS, ButtonMapper
+    m = ButtonMapper({"left": "steer_left", "right": "steer_right"})
+    assert m.action_for("left") == "steer_left" and m.action_for("right") == "steer_right"
+    # the browser moves the rider; the session is not touched
+    assert {"steer_left", "steer_right"} <= UI_ACTIONS and {"steer_left", "steer_right"} <= set(ACTIONS)
