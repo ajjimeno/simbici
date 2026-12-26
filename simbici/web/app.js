@@ -985,12 +985,12 @@ async function loadActivities() {
 
 // a workout's execution score (execution.py): 90+ excellent, 75+ good, 55+ fair
 const scoreClass = (v) => (v == null ? '' : v >= 90 ? 'good' : v >= 75 ? 'good' : v >= 55 ? 'meh' : 'bad');
-const scoreWord = (v) => (v >= 90 ? 'excellent' : v >= 75 ? 'good' : v >= 55 ? 'fair' : 'hard');
+const scoreWord = (v) => (v >= 90 ? t('activity.execution.excellent') : v >= 75 ? t('activity.execution.good') : v >= 55 ? t('activity.execution.fair') : t('activity.execution.hard'));
 
 function intervalTable(iv, ex) {
   if (!iv || !iv.length) return '';
   const head = ex && ex.score != null
-    ? `<div class="exec"><span class="exec-score ${scoreClass(ex.score)}">${ex.score}</span><div><b>${t('activity.execution.title')} · ${t('activity.execution.' + scoreWord(ex.score))}</b>
+    ? `<div class="exec"><span class="exec-score ${scoreClass(ex.score)}">${ex.score}</span><div><b>${t('activity.execution.title')} · ${scoreWord(ex.score)}</b>
       <div class="hint">${t('activity.execution.detail', { pct: ex.in_range })}</div></div></div>` : '';
   const scored = iv.some((x) => x.score != null);
   return `<h3>${t('activity.intervals.title')}</h3>${head}<div class="ivwrap"><table class="iv"><tr><th>#</th><th>${t('activity.intervals.segment')}</th><th>${t('activities.col.time')}</th><th>${t('activity.intervals.target')}</th><th>${t('activities.col.avg_w')}</th><th>%</th>${scored ? `<th title="${t('activity.execution.col_title')}">${t('activity.execution.col')}</th>` : ''}<th>${t('activity.intervals.max_w')}</th><th>${t('activities.col.avg_hr')}</th><th>${t('activity.intervals.cad')}</th></tr>
