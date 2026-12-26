@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import datetime
 import hashlib
 import hmac
 import ipaddress
@@ -25,6 +26,7 @@ from .accounts import activities
 from . import backup_api
 from . import builder
 from . import estimate
+from . import intervals_plan
 from .physics import BikeModel
 from . import companion as companions
 from . import config, names, places, profile_sync
@@ -730,6 +732,36 @@ class App:
     async def import_zwift_workouts(self, request):
         res = await asyncio.to_thread(import_zwift_folder, self.workouts)
         return web.json_response({"results": res, "imported": sum(1 for _, r in res if r.startswith("imported"))})
+
+    async def intervals_planned(self, request):
+        """The next two weeks' ride workouts on the rider's intervals.icu calendar."""
+        try:
+            got = await intervals_plan.list_planned(self.settings.intervals_api_key, datetime.date.today(), self.workouts.sources())
+        except intervals_plan.PlannedError as e:
+            return error_response(e, 400)
+        except (aiohttp.ClientError, asyncio.TimeoutError):
+            return error_response(intervals_plan.PlannedError("intervals.icu can't be reached", "intervals_unreachable"), 502)
+        return web.json_response({"workouts": got})
+
+    async def intervals_import(self, request):
+        """One planned workout into the library (again: it replaces the earlier copy)."""
+        try:
+            eid = int(request.match_info["event"])
+        except ValueError:
+            raise web.HTTPNotFound()
+        try:
+            data = await intervals_plan.download_zwo(self.settings.intervals_api_key, eid)
+            zwo = workout_formats.to_zwo_bytes("intervals.zwo", data, self.settings.ftp_w)
+            was = intervals_plan.existing(self.workouts.list(), eid)
+            w = self.workouts.save(zwo, wid=was, source=f"{intervals_plan.SOURCE}{eid}")
+        except intervals_plan.PlannedError as e:
+            return error_response(e, 400)
+        except WorkoutError as e:
+            return error_response(intervals_plan.PlannedError(f"intervals.icu sent a workout simbici can't read: {e}",
+                                                              "intervals_workout_unreadable"), 400)
+        except (aiohttp.ClientError, asyncio.TimeoutError):
+            return error_response(intervals_plan.PlannedError("intervals.icu can't be reached", "intervals_unreachable"), 502)
+        return web.json_response({"id": w["id"], "name": w["name"], "replaced": bool(was)})
 
     async def delete_workout(self, request):
         try:
@@ -2061,6 +2093,8 @@ def make_app(sim: bool = False, starter: bool = False) -> web.Application:
     r.add_get("/api/workouts", core.list_workouts)
     r.add_post("/api/workouts", core.upload_workout)
     r.add_post("/api/workouts/import-zwift", core.import_zwift_workouts)
+    r.add_get("/api/workouts/intervals", core.intervals_planned)
+    r.add_post("/api/workouts/intervals/{event}", core.intervals_import)
     r.add_delete("/api/workouts/{id}", core.delete_workout)
     workout_editor.add_routes(r, core.workouts, lambda: core.settings.ftp_w)
     r.add_get("/api/settings", core.get_settings)

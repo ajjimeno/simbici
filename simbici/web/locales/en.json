@@ -413,7 +413,12 @@
     "rider_switch_restoring": "A restore is running: try again in a moment.",
     "rider_switch_unavailable": "This simbici can't change rider. Start it with simbici serve.",
     "rider_changed": "Another rider is riding now: the page loads again.",
-    "rider_switching": "Changing rider: one moment."
+    "rider_switching": "Changing rider: one moment.",
+    "intervals_calendar_failed": "intervals.icu didn't send the calendar ({status})",
+    "intervals_workout_gone": "That workout isn't on your intervals.icu calendar any more",
+    "intervals_workout_failed": "intervals.icu didn't send the workout ({status})",
+    "intervals_workout_unreadable": "intervals.icu sent a workout simbici can't read",
+    "intervals_unreachable": "intervals.icu can't be reached"
   },
   "progress": {
     "rider_type": {
@@ -1906,7 +1911,23 @@
       "surge_n": "Surge {i}/{n}"
     },
     "import_title": ".zwo, .erg, .mrc or FIT workout files",
-    "import_workout": "Import workout"
+    "import_workout": "Import workout",
+    "intervals": {
+      "button": "From intervals.icu",
+      "title": "The workouts planned on your intervals.icu calendar (your API key under Rider)",
+      "heading": "Planned on intervals.icu",
+      "col_date": "Day",
+      "col_name": "Workout",
+      "col_time": "Time",
+      "col_load": "Load",
+      "import": "Import",
+      "again": "Import again",
+      "done": "In the library",
+      "none": "No rides planned on your intervals.icu calendar in the next two weeks.",
+      "failed": "Could not read your intervals.icu calendar",
+      "imported": "{name} is in your workouts",
+      "replaced": "{name} updated in your workouts"
+    }
   },
   "devices": {
     "scan": "Scan for devices",
