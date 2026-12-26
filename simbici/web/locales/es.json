@@ -606,6 +606,10 @@
       "rest": "Día de descanso."
     },
     "templates": {
+      "mountain12": {
+        "name": "Evento de montaña, 12 semanas",
+        "description": "Para un día largo de montaña (una gran fondo, la Death Ride, la Marmotte): una salida larga cada semana con subidas largas, hasta 5 horas; intervalos de subida, tempo y semanas más suaves; descarga antes del día. Termina en la fecha de tu evento."
+      },
       "ftp6": {
         "name": "Subir el FTP, 6 semanas",
         "description": "Bloques de sweet spot y umbral con una sesión de VO2 máx cada semana, una cuarta semana suave y un test de FTP al final."
@@ -623,7 +627,10 @@
       "build": "Construcción",
       "base": "Base",
       "recovery": "Recuperación",
-      "test": "Test"
+      "test": "Test",
+      "peak": "Pico",
+      "taper": "Descarga",
+      "event": "Evento"
     },
     "log": {
       "started": {
@@ -641,7 +648,26 @@
         "one": "Reanudado tras {count} día: el resto del plan se ha retrasado lo mismo",
         "other": "Reanudado tras {count} días: el resto del plan se ha retrasado lo mismo"
       },
-      "skipped": "Saltada la sesión del {date}"
+      "skipped": "Saltada la sesión del {date}",
+      "event_late": {
+        "one": "Empieza más tarde en el plan: {count} semana menos antes del evento",
+        "other": "Empieza más tarde en el plan: {count} semanas menos antes del evento"
+      }
+    },
+    "event": {
+      "date": "Fecha del evento",
+      "name": "Evento",
+      "name_hint": "p. ej. Death Ride",
+      "need_date": "Elige la fecha del evento",
+      "the_event": "el evento",
+      "to_go": {
+        "one": "{count} día para {name}",
+        "other": "{count} días para {name}"
+      },
+      "today": "{name} es hoy: ¡suerte!",
+      "past": "{name} ya pasó",
+      "starts": "el plan empieza el {date}",
+      "started_later": "Plan guardado: empieza el {date}"
     }
   },
   "goals": {

@@ -222,9 +222,11 @@ def store(tmp_path):
 def test_every_template_resolves_for_every_week_size(store):
     for tid in plans.TEMPLATES:
         for n in range(2, 7):
-            p = plans.create(tid, n, TODAY, 250)
             weeks = len(plans.TEMPLATES[tid]["weeks"])
-            assert len(p["entries"]) == weeks * n
+            event = TODAY + timedelta(weeks=weeks, days=-1) if plans.TEMPLATES[tid].get("event") else None
+            p = plans.create(tid, n, TODAY, 250, event)
+            on_event = 1 if event and n == 6 else 0        # (6 a week uses the week's last day: the event's)
+            assert len(p["entries"]) == weeks * n - on_event
             for e in p["entries"]:
                 w = plans.resolve(p, e, store)
                 assert w["segments"] and w["duration_s"] > 0 and w["id"] == f"plan-{p['id']}-{e['id']}"
@@ -243,6 +245,35 @@ def test_plan_schedule(store):
         plans.create("ftp6", 7, TODAY, 250)
     with pytest.raises(ValueError):
         plans.create("nope", 3, TODAY, 250)
+
+
+def test_event_plan_ends_on_the_day(store):
+    death_ride = date(2027, 7, 10)
+    p = plans.create("mountain12", 4, TODAY, 240, death_ride, "Death Ride")
+    assert p["event"] == {"date": "2027-07-10", "name": "Death Ride"}
+    assert p["start"] == "2027-04-18" and len(p["weeks"]) == 12             # 12 weeks before, ending on the day
+    assert max(e["date"] for e in p["entries"]) < "2027-07-10"             # nothing on the day itself
+    assert plans.view(p, TODAY, store)["today_workout"] is None             # it hasn't started yet
+    first = plans.resolve(p, p["entries"][0], store)
+    assert first["name"] == "Long 2 h · 2 climbs" and abs(first["duration_s"] - 7200) < 61
+    longest = max(plans.resolve(p, e, store)["duration_s"] for e in p["entries"])
+    assert abs(longest - 5 * 3600) < 61
+    # five weeks to go: the last five weeks of the plan, from (about) today
+    late = plans.create("mountain12", 4, date(2027, 6, 3), 240, death_ride)
+    assert [w["kind"] for w in late["weeks"]] == ["Recovery", "Peak", "Peak", "Taper", "Event"]
+    assert date(2027, 6, 3) <= date.fromisoformat(late["start"]) <= date(2027, 6, 9)
+    assert late["log"][-1]["code"] == "event_late"
+    with pytest.raises(ValueError):
+        plans.create("mountain12", 4, TODAY, 240)                           # needs the date
+    with pytest.raises(ValueError):
+        plans.create("mountain12", 4, death_ride - timedelta(days=3), 240, death_ride)   # under a week
+
+
+def test_event_plan_does_not_repeat_missed_weeks(store):
+    p = plans.create("mountain12", 3, TODAY, 240, TODAY + timedelta(weeks=12, days=-1))
+    plans.refresh(p, [], TODAY + timedelta(days=15), store)                 # two weeks, nothing ridden
+    assert p["repeats"] == 0 and len(p["weeks"]) == 12
+    assert p["entries"][-1]["date"] < p["event"]["date"]
 
 
 def ride(day, wid=None, tss=60.0, aid=None):
@@ -408,6 +439,14 @@ def test_progress_ftp_accept_and_plan_over_http(home, monkeypatch):
             assert prog["estimate"]["suggested"] is None
             # a plan: today's workout, ridden over the websocket, then feedback
             assert (await c.post("/api/training/plan", json={"template": "nope"})).status == 400
+            # an event plan: needs a date, within two years; ends on it
+            assert (await c.post("/api/training/plan", json={"template": "mountain12"})).status == 400
+            far = (date.today() + timedelta(days=800)).isoformat()
+            assert (await c.post("/api/training/plan", json={"template": "mountain12", "event": far})).status == 400
+            ev = (date.today() + timedelta(days=100)).isoformat()
+            v = await (await c.post("/api/training/plan", json={"template": "mountain12", "event": ev, "event_name": "Death Ride"})).json()
+            assert v["plan"]["event"] == {"date": ev, "name": "Death Ride"} and v["plan"]["entries"][-1]["date"] < ev
+            await c.post("/api/training/plan/action", json={"action": "quit"})
             v = await (await c.post("/api/training/plan", json={"template": "ftp6", "days_per_week": 3})).json()
             tw = v["plan"]["today_workout"]
             assert tw and tw["id"].startswith("plan-") and tw["segments"]

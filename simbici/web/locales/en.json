@@ -606,6 +606,10 @@
       "rest": "Rest day."
     },
     "templates": {
+      "mountain12": {
+        "name": "Mountain event, 12 weeks",
+        "description": "For a long day in the mountains (a gran fondo, the Death Ride, the Marmotte): a long ride each week with long climbs in it, growing to 5 hours; climbing intervals, tempo and easier weeks; a taper before the day. Ends on your event's date."
+      },
       "ftp6": {
         "name": "FTP builder, 6 weeks",
         "description": "Sweet spot and threshold blocks with a VO2 max session each week, an easy fourth week and an FTP test at the end."
@@ -623,7 +627,10 @@
       "build": "Build",
       "base": "Base",
       "recovery": "Recovery",
-      "test": "Test"
+      "test": "Test",
+      "peak": "Peak",
+      "taper": "Taper",
+      "event": "Event"
     },
     "log": {
       "started": {
@@ -641,7 +648,26 @@
         "one": "Resumed after {count} day: the rest of the plan moved on as much",
         "other": "Resumed after {count} days: the rest of the plan moved on as much"
       },
-      "skipped": "Skipped the session of {date}"
+      "skipped": "Skipped the session of {date}",
+      "event_late": {
+        "one": "Started later in the plan: {count} week less before the event",
+        "other": "Started later in the plan: {count} weeks less before the event"
+      }
+    },
+    "event": {
+      "date": "Event date",
+      "name": "Event",
+      "name_hint": "e.g. Death Ride",
+      "need_date": "Choose the event's date",
+      "the_event": "the event",
+      "to_go": {
+        "one": "{count} day to {name}",
+        "other": "{count} days to {name}"
+      },
+      "today": "{name} is today: good luck!",
+      "past": "{name} is done",
+      "starts": "the plan starts {date}",
+      "started_later": "Plan saved: it starts {date}"
     }
   },
   "goals": {

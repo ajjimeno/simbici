@@ -374,6 +374,8 @@ export function initTraining({ app, toast, esc, fmtTime, startRide, showActivity
       return `<h3>${t('plans.title')}</h3><p class="hint">${t('plans.intro')}</p>
         <div class="cards tr-plans">${v.templates.map((tp, i) => `<div class="card ${i === 0 ? 'selected' : ''}" data-tpl="${tp.id}"><h3>${esc(planName(tp.id, tp.name))}</h3>
           <div class="meta">${t('plans.weeks', { count: tp.weeks })}</div><div class="desc">${esc(tOr(`plans.templates.${tp.id}.description`, tp.description))}</div></div>`).join('')}</div>
+        <div class="row tr-event hidden"><label>${t('plans.event.date')} <input type="date" id="tr-event-date"></label>
+          <label>${t('plans.event.name')} <input type="text" id="tr-event-name" maxlength="80" placeholder="${t('plans.event.name_hint')}"></label></div>
         <div class="row"><label>${t('plans.per_week')} <select id="tr-days">${[2, 3, 4, 5, 6].map(n => `<option ${n === 4 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
           <button class="primary" id="tr-start">${t('plans.start')}</button></div>`;
     }
@@ -390,7 +392,11 @@ export function initTraining({ app, toast, esc, fmtTime, startRide, showActivity
       }
       return `<tr><th>${t('plans.cal.week_short', { n: w.n })}<small>${esc(tOr(`plans.week_kinds.${slug(w.kind)}`, w.kind))}${w.repeat ? ` ${t('plans.cal.again')}` : ''}</small></th>${cells.join('')}</tr>`;
     }).join('');
-    return `<div class="tr-head"><h3>${esc(planName(p.template, p.name))}</h3><span class="hint">${status} · ${t('plans.rides_a_week', { count: p.days_per_week })} · ${t('plans.intensity', { pct: Math.round(p.scale * 100) })}</span>
+    const ev = p.event, toGo = ev ? Math.round((day(ev.date) - day(today)) / 86400000) : null;
+    const evLine = ev ? `<div class="tr-event-line">${toGo > 0 ? t('plans.event.to_go', { count: toGo, name: ev.name || t('plans.event.the_event') })
+      : toGo === 0 ? t('plans.event.today', { name: ev.name || t('plans.event.the_event') }) : t('plans.event.past', { name: ev.name || t('plans.event.the_event') })}
+      · ${fmtDay(ev.date)}${p.start > today ? ` · ${t('plans.event.starts', { date: fmtDay(p.start) })}` : ''}</div>` : '';
+    return `${evLine}<div class="tr-head"><h3>${esc(planName(p.template, p.name))}</h3><span class="hint">${status} · ${t('plans.rides_a_week', { count: p.days_per_week })} · ${t('plans.intensity', { pct: Math.round(p.scale * 100) })}</span>
         <span class="sep" style="flex:1"></span>
         ${p.status === 'active' ? `<button data-plan="pause">${t('plans.pause')}</button>` : p.status === 'paused' ? `<button class="primary" data-plan="resume">${t('plans.resume')}</button>` : ''}
         <button class="danger" data-plan="quit">${p.status === 'done' ? t('plans.close') : t('plans.quit')}</button></div>
@@ -400,13 +406,26 @@ export function initTraining({ app, toast, esc, fmtTime, startRide, showActivity
   }
 
   function bindPlan() {
-    $$('#tr-plan [data-tpl]').forEach(c => c.onclick = () => { $$('#tr-plan [data-tpl]').forEach(x => x.classList.toggle('selected', x === c)); });
+    // an event plan asks for the event's date (and a name): it ends on that day
+    const eventBox = () => {
+      const sel = $('#tr-plan [data-tpl].selected'), tp = sel && planView.templates.find(x => x.id === sel.dataset.tpl);
+      const box = $('#tr-plan .tr-event');
+      if (box) box.classList.toggle('hidden', !(tp && tp.event));
+    };
+    $$('#tr-plan [data-tpl]').forEach(c => c.onclick = () => { $$('#tr-plan [data-tpl]').forEach(x => x.classList.toggle('selected', x === c)); eventBox(); });
+    eventBox();
     const start = $('#tr-start');
     if (start) start.onclick = async () => {
       const tpl = $('#tr-plan [data-tpl].selected').dataset.tpl;
-      try { planView = await post('/api/training/plan', { template: tpl, days_per_week: Number($('#tr-days').value) }); }
+      const tp = planView.templates.find(x => x.id === tpl), body = { template: tpl, days_per_week: Number($('#tr-days').value) };
+      if (tp && tp.event) {
+        if (!$('#tr-event-date').value) { toast(t('plans.event.need_date')); return; }
+        body.event = $('#tr-event-date').value; body.event_name = $('#tr-event-name').value.trim();
+      }
+      try { planView = await post('/api/training/plan', body); }
       catch (e) { toast(e.message); return; }
-      toast(t('plans.started'));
+      toast(planView.plan && planView.plan.start > (data ? data.today : new Date().toISOString().slice(0, 10))
+        ? t('plans.event.started_later', { date: fmtDay(planView.plan.start) }) : t('plans.started'));
       $('#tr-plan').innerHTML = planHtml(); bindPlan(); renderToday();
     };
     $$('#tr-plan [data-plan]').forEach(b => b.onclick = async () => {
