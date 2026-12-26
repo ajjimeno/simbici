@@ -823,6 +823,18 @@ def test_route_estimate_and_for_a_part(env):
             assert hi["time_s"] > e["time_s"] and hi["altitude_loss"] > 0
             odd = await (await c.get(f"/api/routes/{body['id']}/estimate?pct=0.7&altitude=moon")).json()
             assert odd["time_s"] == e["time_s"]
+            # the ride summary sets each climb's time beside the plan by id (app.js planColumn): the
+            # estimate's climbs are the ones a ride of the route, or of the same part, is timed on
+            from simbici.route import part_of
+            from simbici.segments import find_climbs, find_sprints
+            data = c.server.app[server.CORE].routes.get(body["id"])
+            whole = find_climbs(data["points"])
+            assert [x["id"] for x in e["climbs"]] == [x["id"] for x in whole] and whole
+            L = data["points"][-1][3]
+            pd = part_of(data, L * 0.3, L, whole, find_sprints(data["points"], whole))
+            pe = await (await c.get(f"/api/routes/{body['id']}/estimate?pct=0.7&part_from={L * 0.3}&part_to={L}")).json()
+            assert [x["id"] for x in pe["climbs"]] == [x["id"] for x in pd["part_climbs"]]
+            assert pd["id"].split(":part:")[0] == body["id"]
         finally:
             await c.close()
     run(go())
