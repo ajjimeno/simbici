@@ -23,7 +23,13 @@
     "gain": "Desnivel",
     "time": "Tiempo",
     "hint": "Subidas al esfuerzo elegido, el llano algo por debajo, bajadas suaves y a menos de 55 km/h; cuenta el aire más fino en altura. Solo tiempo pedaleando: suma tus paradas. Come desde el principio, un poco cada 20-30 minutos.",
-    "failed": "No se pudo calcular la estimación"
+    "failed": "No se pudo calcular la estimación",
+    "altitude": "Altitud",
+    "altitude_title": "En altura rindes menos (el aire es más fino): cuánto depende de si estás acostumbrado",
+    "alt_low": "Vivo abajo (allí unos días)",
+    "alt_acclimatised": "Acostumbrado (semanas allí)",
+    "alt_off": "Sin contar",
+    "alt_loss": "Altitud: un {pct} % menos de potencia arriba ({top}); los esfuerzos y vatios de arriba son a nivel del mar (Bassett et al. 1999)."
   },
   "online": {
     "check": "Comprobar actividades en línea",

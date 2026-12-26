@@ -39,3 +39,18 @@ def test_power_for_a_target_time():
     assert need and abs(need["time_s"] - 2700) < 30
     assert abs(estimate(route, b, need["power_w"], 1.0)["time_s"] - 2700) < 40
     assert power_for(route, b, 0.05) is None          # 10 km up 6 % in 3 minutes: no
+
+
+def test_altitude_takes_power_away_up_high():
+    from simbici.estimate import altitude_share
+    assert altitude_share(300, "low") == 1.0 and altitude_share(3000, None) == 1.0
+    assert 0.82 < altitude_share(2500, "low") < 0.85 < altitude_share(2500, "acclimatised") < 0.90   # Bassett 1999
+    b = BikeModel(mass_kg=80)
+    high = _line(8000, 6.0, ele0=2000)
+    plain = estimate(high, b, 250, 0.7)
+    low = estimate(high, b, 250, 0.7, None, "low")
+    used = estimate(high, b, 250, 0.7, None, "acclimatised")
+    assert plain["time_s"] < used["time_s"] < low["time_s"] and plain["altitude_loss"] == 0
+    assert 0.15 < low["altitude_loss"] < 0.2 and low["top_m"] == 2480
+    need = power_for(high, b, plain["time_s"] / 3600, None, "low")       # the same time up high: more (sea-level) power
+    assert need["power_w"] > 250 * 0.7 * 1.1

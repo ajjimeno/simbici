@@ -23,7 +23,13 @@
     "gain": "Climbing",
     "time": "Time",
     "hint": "Climbs at the effort chosen, flats a little under it, descents easy and under 55 km/h; thinner air up high is counted. Riding time only: add your stops. Eat from the start, a little every 20-30 minutes.",
-    "failed": "Could not work out the estimate"
+    "failed": "Could not work out the estimate",
+    "altitude": "Altitude",
+    "altitude_title": "Up high you hold less power (thinner air): how much depends on whether you're used to it",
+    "alt_low": "I live low (there for days)",
+    "alt_acclimatised": "Used to it (weeks there)",
+    "alt_off": "Not counted",
+    "alt_loss": "Altitude: about {pct} % less power at the top ({top}); the efforts and watts above are at sea level (Bassett et al. 1999)."
   },
   "online": {
     "check": "Check online rides",
