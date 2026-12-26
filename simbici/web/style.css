@@ -496,3 +496,5 @@ i.dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; marg
 .tr-levels .lv.none { opacity: .45; }
 .rt-type { color: var(--accent); }
 .tr-levels .lv b small { font-size: .7rem; opacity: .7; }
+.est-opts { gap: 16px; flex-wrap: wrap; margin: 8px 0; }
+.est-stats { margin: 8px 0; }

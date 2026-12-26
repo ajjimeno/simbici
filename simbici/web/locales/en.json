@@ -1,4 +1,24 @@
 {
+  "estimate": {
+    "button": "Time & food",
+    "title": "How long this ride takes at your effort, each climb's time, and what to eat and drink",
+    "heading": "Time & food",
+    "effort": "Climb at",
+    "start": "Start at",
+    "riding_time": "Riding time",
+    "finish": "Finish",
+    "energy": "Energy",
+    "carbs": "Carbohydrate",
+    "carbs_h": "60-90 g an hour",
+    "drink": "Drink",
+    "drink_h": "0.5-0.75 L an hour, more in heat",
+    "climbs": "Climbs",
+    "from_km": "Starts at",
+    "gain": "Climbing",
+    "time": "Time",
+    "hint": "Climbs at the effort chosen, flats a little under it, descents easy and under 55 km/h; thinner air up high is counted. Riding time only: add your stops. Eat from the start, a little every 20-30 minutes.",
+    "failed": "Could not work out the estimate"
+  },
   "online": {
     "check": "Check online rides",
     "checked": "Last checked",

@@ -84,6 +84,12 @@ the trainer's growing resistance until it stalls, as on a real trainer, unless E
   Death Ride's Monitor Pass, say) or the climbs you want. Remembered per route; Repeat applies to
   the part (out and back, hill repeats). A climb's best counts on the whole route and on every
   part of it; ghosts race earlier rides of the same part.
+- **Time & food**: beside the Ride button, how long the route (or the part chosen) takes you:
+  climbs at the share of FTP you pick, flats a little under it, descents easy (under 55 km/h),
+  with the thinner air of high passes counted; each climb's time, the finish time from your start
+  time, the energy (kJ, about the kcal you burn), 60-90 g of carbohydrate and 0.5-0.75 L of drink
+  an hour. Riding time only: stops come on top. For a long mountain day (the Death Ride's 170 km
+  and 4,000 m), pick the effort you can hold all day — usually 60-70 % of FTP on the climbs.
 - **Repeat**: beside the Ride button, choose how many times to ride the route. A
   point-to-point route: *Once*, *Out and back* (turn at the top and descend the same road;
   the gradient, the trainer and the 3D view all follow), *Out and back ×2* to *×5*, or
