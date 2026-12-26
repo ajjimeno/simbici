@@ -95,7 +95,8 @@ class TrackBike(BikeModel):
         self.legs_speed: Optional[float] = None     # what the cadence says, when known
         self.held = False                           # in the start gate
 
-    def step(self, v: float, power_w: float, grade_pct: float, dt: float, altitude_m: float = 0.0) -> float:
+    def step(self, v: float, power_w: float, grade_pct: float, dt: float, altitude_m: float = 0.0,
+             wind: float = 0.0) -> float:   # indoors: no wind
         if self.held:
             return 0.0
         m_eff = self.mass_kg + self.wheel_inertia_kg
