@@ -4544,7 +4544,24 @@ export class World {
     return true;
   }
 
-  setPreview(on) { this.preview = on; if (on) { this.dist = 0; this.targetDist = 0; this.speed = 0; this.braking = false; } }
+  setPreview(on) { this.preview = on; this.fly = null; if (on) { this.dist = 0; this.targetDist = 0; this.speed = 0; this.braking = false; } }
+
+  // Fly over the route before riding it (the menu's "Fly over"): the camera high behind a point
+  // that runs from the start to the finish, a 10 km climb in about a minute (40-300 m/s; ×½ to ×4
+  // with flySpeed), at a third of that while ground is still loading so the land is there when
+  // it passes. `onEnd` runs at the finish.
+  flyOver(on, onEnd = null) {
+    if (!this.geo) return;
+    this.fly = on ? { v: Math.max(40, Math.min(300, this.geo.length / 60)), mult: 1, onEnd } : null;
+    this.dist = 0; this.camPos = null;
+    this.rider.visible = !on;
+  }
+  // the flyover's speed: `way` +1 doubles it, -1 halves it (×½ to ×4); answers the factor
+  flySpeed(way) {
+    if (!this.fly) return 1;
+    this.fly.mult = Math.max(0.5, Math.min(4, this.fly.mult * (way > 0 ? 2 : 0.5)));
+    return this.fly.mult;
+  }
   cycleCamera() { this.cameraMode = (this.cameraMode + 1) % 4; }
 
   frame() {
@@ -4560,6 +4577,11 @@ export class World {
         // extrapolate with speed, gently pulled toward the server's distance
         this.dist += this.speed * dt + (this.targetDist - this.dist) * Math.min(1, dt * 1.5);
         this.targetDist += this.speed * dt;
+      }
+      if (this.preview && this.fly) {     // (flyOver)
+        const f = this.fly, L = this.geo.length;
+        this.dist = Math.min(L, this.dist + f.v * f.mult * dt * (this.loading > 0 ? 0.35 : 1));
+        if (this.dist >= L) { this.flyOver(false); if (f.onEnd) f.onEnd(); }
       }
       this.updateTiles();
       this.steerNow += (this.steer - this.steerNow) * Math.min(1, dt * 2.5);    // a gentle drift across, not a jump
@@ -4774,7 +4796,10 @@ export class World {
     const up = new THREE.Vector3(0, 1, 0);
     let want, look;
     const side = new THREE.Vector3(dir.z, 0, -dir.x);
-    if (this.preview) {
+    if (this.preview && this.fly) {               // flying over the route: high behind, looking well ahead
+      want = rp.clone().addScaledVector(dir, -170).addScaledVector(up, 95);
+      look = this.geo.at(Math.min(this.geo.length, dist + 320)).addScaledVector(up, 10);
+    } else if (this.preview) {
       const t = performance.now() / 1000 * 0.06;
       want = rp.clone().add(new THREE.Vector3(Math.cos(t) * 60, 22, Math.sin(t) * 60));
       look = rp.clone().addScaledVector(up, 2);
@@ -4799,7 +4824,7 @@ export class World {
     }
     // while the menu is open, push the scene to the right so the rider isn't hidden behind it
     const w = this.renderer.domElement.width, h = this.renderer.domElement.height;
-    if (this.preview) this.camera.setViewOffset(w, h, -w * 0.22, 0, w, h);
+    if (this.preview && !this.fly) this.camera.setViewOffset(w, h, -w * 0.22, 0, w, h);
     else if (this.camera.view && this.camera.view.enabled) this.camera.clearViewOffset();
     if (!this.camPos) { this.camPos = want.clone(); this.camLook.copy(look); }
     const k = 1 - Math.exp(-dt * (this.cameraMode === 1 ? 12 : 3));

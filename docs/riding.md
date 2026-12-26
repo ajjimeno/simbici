@@ -90,6 +90,12 @@ the trainer's growing resistance until it stalls, as on a real trainer, unless E
   Death Ride's Monitor Pass, say) or the climbs you want. Remembered per route; Repeat applies to
   the part (out and back, hill repeats). A climb's best counts on the whole route and on every
   part of it; ghosts race earlier rides of the same part.
+- **Fly over**: beside the Ride button, a look at the whole route from above before you ride it.
+  The menu steps aside and the camera flies high behind a point running from the start to the
+  finish (a 10 km climb in about a minute, a long day like the Death Ride in several), easing
+  off while the ground loads; a strip at the bottom shows how far along it is, the height and
+  the gradient. `↑` `↓` double or halve the speed (×½ to ×4); **Stop**, `Esc` or the finish
+  bring the menu back.
 - **Time & food**: beside the Ride button, how long the route (or the part chosen) takes you:
   climbs at the share of FTP you pick, flats a little under it, descents easy (under 55 km/h),
   with the thinner air of high passes counted; each climb's time, the finish time from your start
