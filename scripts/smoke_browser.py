@@ -443,14 +443,17 @@ async def smoke(chrome: str, workdir: Path, shots: Path | None, quality: str = "
         print(f"  climb milestone badge shown{'' if ticks is None else ', 9 ticks on the climb bar'}")
         # a handlebar controller button, injected the way the server receives presses
         # (a connection can fail under load like a fetch: up to 3 tries of 15 s, never a hang)
-        await b.js("""for (let k = 0; ; k++) {
+        # (started, not awaited: window.__press says how far it got if the gear never changes)
+        await b.js("""window.__press = 'connecting';
+          (async () => { for (let k = 0; k < 3; k++) {
             const w = new WebSocket(`ws://${location.host}/ws`);
             const ok = await new Promise(r => { w.onopen = () => r(true); w.onerror = () => r(false); setTimeout(() => r(false), 15000); });
-            if (ok) { w.send(JSON.stringify({ cmd: 'button', button: 'shift_up_right' })); await new Promise(r => setTimeout(r, 300)); w.close(); break; }
-            w.close();
-            if (k === 2) throw new Error('no WebSocket to the server');
-          }""")
-        await b.until("document.querySelector('#gear').textContent.includes('13')", 30, "controller shift on the HUD")
+            if (ok) { w.send(JSON.stringify({ cmd: 'button', button: 'shift_up_right' })); window.__press = `sent (try ${k + 1})`;
+                      await new Promise(r => setTimeout(r, 300)); w.close(); return; }
+            w.close(); window.__press = `no connection (try ${k + 1})`;
+          } })();""")
+        await b.until("document.querySelector('#gear').textContent.includes('13')", 90, "controller shift on the HUD",
+                      diag="JSON.stringify({press: window.__press, gear: document.querySelector('#gear').textContent})")
         await b.until("/Z\\d/.test(document.querySelector('#m-wkg').textContent) && document.querySelector('#m-wkg .zpill')", 10, "power zone on the HUD")
         await b.until("!document.querySelector('#m-wbal-box').classList.contains('hidden') && /^\\d+$/.test(document.querySelector('#m-wbal').textContent)"
                       " && !document.querySelector('#m-load-box').classList.contains('hidden') && /NP/.test(document.querySelector('#m-load-sub').textContent)",
