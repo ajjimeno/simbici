@@ -2111,8 +2111,38 @@ function updateGroupPanel(s) {
     ${r.me ? `<i style="background:${myKit()}"></i>` : kitDot(r.id, r.look)}
     <span class="n">${esc(r.name)}${motivation.badge(r.me ? app.look : r.look)}</span>
     <span class="g ${r.gap_m > 0 ? 'ahead' : r.gap_m < 0 ? 'behind' : ''}">${r.me ? '' : fmtGapM(r.gap_m)}</span>
-    <span class="w">${fmt.num(r.wkg || 0, 1)} W/kg</span></div>`).join('');
+    <span class="w">${fmt.num(r.wkg || 0, 1)} W/kg</span>${r.me ? '<span class="cheer-gap"></span>'
+      : `<button class="cheer" data-cheer="${esc(r.id)}" title="${esc(t('group.cheer_title', { name: r.name }))}">${THUMB}</button>`}</div>`).join('');
+  cheersFor(g);
 }
+
+// a thumbs-up, drawn (not every system has an emoji font)
+const THUMB = '<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor" aria-hidden="true"><path d="M2 10h4v11H2zM8 21h9.2a2 2 0 0 0 2-1.6l1.6-7A2 2 0 0 0 18.8 10H14l.9-4.3A2 2 0 0 0 13 3.4L8 10z"/></svg>';
+
+// Thumbs-up from the others: a rider's count moving on, aimed at us, shows once (what they
+// had given before we saw them is not news).
+function cheersFor(riders) {
+  const me = app.group && app.group.rider_id, seen = app.cheersSeen ??= {};
+  if (!me) return;
+  for (const r of riders) {
+    const c = r.cheer, n = c && c.to === me ? c.n : 0, was = seen[r.id];
+    seen[r.id] = Math.max(was || 0, n);
+    if (was !== undefined && n > was) toast(t('group.cheered_you', { name: r.name }));
+  }
+}
+
+// the thumbs-up beside another rider (pointerdown: the panel is redrawn several times a second)
+$('#group-panel').addEventListener('pointerdown', async (e) => {
+  const b = e.target.closest('button.cheer'); if (!b) return;
+  const id = b.dataset.cheer, now = Date.now(), last = app.cheerAt ??= {};
+  if (now - (last[id] || 0) < 3000) return;
+  last[id] = now;
+  const r = (app.last && (app.last.group || []).find(x => x.id === id)) || {};
+  try {
+    const res = await fetch('/api/group/cheer', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ to: id }) });
+    if (res.ok) toast(t('group.cheered', { name: r.name || t('group.rider') }), 1800);
+  } catch { /* offline: nothing to say */ }
+});
 
 async function refreshGroup() {
   try { app.group = await (await fetch('/api/group')).json(); } catch { return; }

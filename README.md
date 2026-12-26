@@ -605,7 +605,9 @@ own computer, with their own trainer.
 On the road you see the others (each in their own kit, name over their head), and a list of the
 riders around you with the gap in metres and their W/kg. **Drafting** works as outside: tuck in
 behind someone and you save air drag, about 30% on their wheel, a fifth at 3 m, next to nothing
-past 15 m. Your speed goes up and the trainer gets lighter; the ride screen shows how sheltered you are. Only positions and those numbers are
+past 15 m. Your speed goes up and the trainer gets lighter; the ride screen shows how sheltered you are.
+Press the **thumbs-up** beside a rider in the list to give them a thumbs-up: they see "*you* gave you a
+thumbs-up!" for a moment. Only positions, those numbers and thumbs-ups are
 shared. The group code opens nothing else on the host: not its settings, rides or Strava
 connection (that needs the PIN, which is for your own tablet).
 

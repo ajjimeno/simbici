@@ -390,6 +390,15 @@ def test_network_mode_needs_the_pin(env, monkeypatch):
 
 # ----------------------------------------------------------- group ride ---
 
+def test_group_cheer_is_validated():
+    from simbici import group as groups
+    base = {"id": "abc", "name": "A"}
+    assert groups.clean({**base, "cheer": {"to": "xyz", "n": 3}})["cheer"] == {"to": "xyz", "n": 3}
+    for bad in (None, "x", {"to": "x y", "n": 1}, {"to": "xyz", "n": 0}, {"to": "xyz", "n": True},
+                {"to": "xyz", "n": 2.5}, {"to": "xyz", "n": 10**7}, {"n": 1}):
+        assert groups.clean({**base, "cheer": bad})["cheer"] is None
+
+
 def test_group_ride_between_two_simbicis(env, monkeypatch, tmp_path):
     """A host (serve --lan) and a rider who joins it: the joiner copies the host's route,
     and on that route each sees the other on the road."""
@@ -465,6 +474,18 @@ def test_group_ride_between_two_simbicis(env, monkeypatch, tmp_path):
 
             await seen_by(hws, "Joe")
             await seen_by(jws, "Host")
+
+            # a thumbs-up (not to ourselves): the joiner's next state carries it to the host
+            assert (await joiner.post("/api/group/cheer", json={"to": jc.rider_id})).status == 400
+            assert (await joiner.post("/api/group/cheer", json={"to": "../x"})).status == 400
+            assert (await joiner.post("/api/group/cheer", json={"to": hc.rider_id})).status == 200
+            joe = {}
+            for _ in range(200):
+                joe = next((r for r in hc.hub.riders() if r["name"] == "Joe"), {})
+                if joe.get("cheer"):
+                    break
+                await real_sleep(0.05)
+            assert joe["cheer"] == {"to": hc.rider_id, "n": 1}
             for ws in (hws, jws):
                 await ws.send_json({"cmd": "end"})
                 await ws.close()

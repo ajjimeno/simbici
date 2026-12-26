@@ -511,3 +511,6 @@ i.dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; marg
 #tour .tour-count { color: var(--dim); font-size: 12px; }
 #tour kbd { background: #2a313c; border-radius: 4px; padding: 0 5px; font-size: .9em; }
 #btn-tour { border-radius: 50%; width: 32px; height: 32px; padding: 0; font-weight: 700; }
+#group-panel .gr .cheer { flex: none; border: 0; background: rgba(255,255,255,.08); color: #ffd36b; border-radius: 6px; padding: 2px 5px 1px; font-size: .85em; cursor: pointer; line-height: 1; }
+#group-panel .gr .cheer:hover { background: rgba(255,255,255,.2); }
+#group-panel .gr .cheer-gap { width: 1.9em; flex: none; }

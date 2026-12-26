@@ -78,7 +78,19 @@ def clean(r: dict) -> Optional[dict]:
         "age": num("age", 0, 30, 2),    # seconds since the host heard from this rider
         # how they look on the road (validated key by key; None: the app picks a kit)
         "look": clean_look(r["look"]) if isinstance(r.get("look"), dict) and r["look"] else None,
+        "cheer": clean_cheer(r.get("cheer")),
     }
+
+
+def clean_cheer(c) -> Optional[dict]:
+    """The last thumbs-up a rider gave: to whom, and a count that goes up by one with each
+    (the one cheered sees it once, when the count moves on)."""
+    if not isinstance(c, dict) or not _ID.match(str(c.get("to", ""))):
+        return None
+    n = c.get("n")
+    if isinstance(n, bool) or not isinstance(n, int) or not 0 < n <= 1_000_000:
+        return None
+    return {"to": str(c["to"]), "n": n}
 
 
 def same_route(a: dict, b: dict) -> bool:
