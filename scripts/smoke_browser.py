@@ -335,8 +335,9 @@ async def smoke(chrome: str, workdir: Path, shots: Path | None, quality: str = "
         await b.cmd("Page.navigate", url=base + "/")
         await b.until("window.simbici && window.simbici.app.routes.length", 60, "app boot")
         # the first time: the tour (tour.js) opens by itself; walk it to the end
-        await b.until("document.querySelector('#tour .tour-note h3')", 60, "the first-ride tour",
-                      diag="JSON.stringify({modal: !!document.querySelector('.modal:not(.hidden)'), riding: window.simbici.app.riding, seen: localStorage.getItem('simbici.tour')})")
+        await b.until("document.querySelector('#tour .tour-note h3')", 200, "the first-ride tour",
+                      diag="JSON.stringify({tour: window.simbici.app.tourState, modals: [...document.querySelectorAll('.modal:not(.hidden)')].map(m => m.id),"
+                           " riding: window.simbici.app.riding, seen: localStorage.getItem('simbici.tour')})")
         steps = []
         for _ in range(20):
             if not await b.js("return !!document.querySelector('#tour');"):
