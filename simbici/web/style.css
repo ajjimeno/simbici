@@ -195,6 +195,7 @@ a { color: var(--accent); }
 }
 #climb-panel .cname { display: flex; justify-content: space-between; color: var(--fg); font-weight: 600; }
 #climb-panel .cat { background: #d7263d; color: #fff; border-radius: 6px; padding: 0 6px; font-size: calc(.8rem * var(--hud-scale)); }
+#climb-panel .cat.sprint { background: #6b3fc4; }
 #climb-panel .big { padding: 0; white-space: nowrap; font-size: calc(1.5rem * var(--hud-scale)); color: var(--fg); font-weight: 700; font-variant-numeric: tabular-nums; }
 #climb-panel .bar { height: 5px; background: rgba(255,255,255,.15); border-radius: 3px; margin: 6px 0; overflow: hidden; }
 #climb-panel .bar i { display: block; height: 100%; background: var(--accent); }

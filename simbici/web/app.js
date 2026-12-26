@@ -1411,7 +1411,7 @@ function updateClimbPanel(c) {
   panel.classList.toggle('hidden', !c && !badgeOn);
   el.classList.toggle('hidden', !c);
   if (!c) return;
-  const head = `<div class="cname"><span>${esc(climbName(c.name))}${c.count > 1 ? ` <small class="hint">${c.index}/${c.count}</small>` : ''}</span><span class="cat">${esc(climbCat(c.category))}</span></div>
+  const head = `<div class="cname"><span>${esc(climbName(c.name))}${c.count > 1 ? ` <small class="hint">${c.index}/${c.count}</small>` : ''}</span><span class="cat${c.category === 'Sprint' ? ' sprint' : ''}">${esc(climbCat(c.category))}</span></div>
     <div>${fmt.distance(c.length_m)} @ ${fmt.dec(c.avg_grade, 1)}%</div>`;
   if (c.phase === 'next') {
     el.innerHTML = `${head}<div>${t('hud.climb.starts_in', { dist: `<b>${fmt.distanceAuto(c.in_m)}</b>` })}${c.pb_s != null ? ' · ' + t('hud.climb.best', { time: fmtDur(c.pb_s) }) : ''}</div>`;
