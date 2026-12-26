@@ -375,6 +375,21 @@ async def smoke(chrome: str, workdir: Path, shots: Path | None, quality: str = "
         assert rep["top"] is (not rep["loop"]), f"End at the top shown: {rep}"
         assert ("3 laps" if rep["loop"] else "2 times") in rep["text"], f"selection: {rep['text']}"
         print(f"  Repeat: {rep['text'][:80]}")
+        # Ride a part (ride-part.js): From the foot of a later climb, the selection names the part
+        # and the server lists ghosts for it; then back to the whole route
+        part = await b.js("""
+          const box = document.querySelector('#part-box'), f = document.querySelector('#part-from'), to = document.querySelector('#part-to');
+          if (box.classList.contains('hidden')) return {shown: false};
+          const froms = [...f.options].map(o => o.textContent);
+          f.value = f.options[f.options.length - 1].value; f.dispatchEvent(new Event('change'));
+          const text = document.querySelector('#selection').textContent;
+          const c = window.simbici.app.repeatChoice(window.simbici.app.route);
+          const g = await fetch('/api/ghosts?' + window.simbici.app.ghostQuery(window.simbici.app.routeId, c));
+          f.value = '0'; f.dispatchEvent(new Event('change'));
+          return {shown: true, froms, text, part: c.part, ghosts: g.status, whole: !window.simbici.app.repeatChoice(window.simbici.app.route).part};""")
+        assert part["shown"] and len(part["froms"]) >= 2 and part["part"] and part["ghosts"] == 200 and part["whole"], f"Ride a part: {part}"
+        assert "(km " in part["text"], f"part selection: {part['text']}"
+        print(f"  Ride a part: {part['text'][:90]}")
         # ride with a workout
         await b.js("""
           document.querySelector('[data-tab=workouts]').click();

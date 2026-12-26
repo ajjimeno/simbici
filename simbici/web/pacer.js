@@ -181,7 +181,7 @@ export function initPacers({ world, send, toast, app }) {
     }
     let rides = [];
     const r = app.rideRoute || app.route;
-    const rid = r ? String(r.id).replace(/:oab$/, '') : app.routeId;
+    const rid = r ? String(r.id).replace(/:oab$/, '').replace(/:part:.*$/, '') : app.routeId;   // (the part: in the query)
     // the ride's Repeat choice (app.js): during a ride the one it started with
     const c = (app.riding && app.rideChoice) || app.repeatChoice();
     if (rid) {

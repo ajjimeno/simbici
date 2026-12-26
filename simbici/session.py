@@ -57,8 +57,11 @@ class RideSession:
         self.route = route
         self.ghost = ghost
         # climb segments: personal bests from earlier rides on this route, live comparison
-        self.climbs = segments.find_climbs(route.data["points"])
-        self.segment_bests = segments.best_times(activities_dir, route.id, self.climbs) if self.climbs else {}
+        # a part of a route (route.part_of): the whole route's climbs inside it, their records too
+        self.climbs = route.data["part_climbs"] if "part_climbs" in route.data else segments.find_climbs(route.data["points"])
+        self.segment_bests = segments.best_times(
+            activities_dir, route.data.get("base_id", route.id), self.climbs,
+            part_from=(route.data.get("part") or [0])[0]) if self.climbs else {}
         self.segment_tracker = segments.SegmentTracker(
             self.climbs, self.segment_bests, lambda aid: segments.load_track(activities_dir, aid),
             lap_m=self._lap_m(route))
@@ -706,6 +709,7 @@ class RideSession:
             **self._variant(),
             **(self.plan.summary(self.distance) if self.plan else {}),
             "segments": self.segment_results(),
+            **({"part": self.route.data["part"]} if self.route.data.get("part") else {}),
             "execution": execution.workout_score(self.intervals()) if self.workout is not None else None,
             "finish_m": self.ride_length() if self._at_finish() else None,
             "start": self.started_at, "distance_m": snap["distance"], "elapsed_s": snap["elapsed"],

@@ -1776,6 +1776,15 @@
     "no_trainer": "No hay rodillo conectado: la potencia y la velocidad se quedan en 0. Conecta uno (o el simulador) en la pestaña Dispositivos.",
     "gone": "Esta salida ya no está en marcha en simbici (¿se reinició?). Volviendo al menú.",
     "end_failed_confirm": "simbici no ha terminado esta salida (puede que no se haya guardado). ¿Volver al menú de todos modos?",
+    "part": {
+      "label": "Desde",
+      "to": "hasta",
+      "title": "Haz solo una parte de la ruta: desde la salida o el pie de una subida hasta la cima de una subida o la llegada",
+      "start": "la salida",
+      "finish": "la llegada",
+      "foot": "pie de la subida {n} ({at})",
+      "top": "cima de la subida {n}, {ele} ({at})"
+    },
     "repeat": {
       "label": "Repetir",
       "title": "Cuántas veces recorrer la ruta: una vez, subir y bajar, o vuelta tras vuelta",

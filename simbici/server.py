@@ -8,6 +8,7 @@ import hmac
 import ipaddress
 import json
 import logging
+import math
 import re
 import secrets
 import socket
@@ -1482,6 +1483,22 @@ class App:
         return web.json_response({"max": pacers.MAX_PACERS, "profiles": [
             {"id": p.id, "name": p.name, "wkg": p.wkg, "ftp_w": p.ftp_w, "kit": p.kit, "is_bot": p.is_bot} for p in ps]})
 
+    @staticmethod
+    def _part(data: dict, d0, d1) -> dict:
+        """The part of a route from d0 to d1 metres (route.part_of), or the route itself when
+        none is asked for (or it is a loop, or the numbers are no good)."""
+        if d0 in (None, "") and d1 in (None, ""):
+            return data
+        try:
+            L = data["points"][-1][3]
+            a = float(d0) if d0 not in (None, "") else 0.0
+            b = float(d1) if d1 not in (None, "") else L
+        except (TypeError, ValueError, KeyError, IndexError):
+            return data
+        if not (math.isfinite(a) and math.isfinite(b)) or b <= a:
+            return data
+        return part_of(data, a, b, find_climbs(data["points"]))
+
     async def list_ghosts(self, request):
         """Earlier rides on a route that can be raced as a ghost, best first."""
         rid = request.query.get("route_id", "")
@@ -1491,11 +1508,12 @@ class App:
         except KeyError:
             raise web.HTTPNotFound()
         # the ride being set up (Repeat): rides that got as far as it goes count as finished
+        data = self._part(data, request.query.get("part_from"), request.query.get("part_to"))
         plan = ride_plan(data, back, request.query.get("repeat", 1), request.query.get("end_at_top") in ("1", "true"))
         back = bool(plan.data.get("out_and_back"))
         length = plan.finish_at or plan.lap_m or plan.data["points"][-1][3]
-        out = ghosts.candidates(config.activities_dir(), rid, back, length)
-        if not back and not plan.lap_m:      # the imported ride: this route once, its way
+        out = ghosts.candidates(config.activities_dir(), data["id"], back, length)   # (a part: its own rides)
+        if not back and not plan.lap_m and "part" not in data:   # the imported ride: this route once, its way
             out += ghosts.imported_candidates(data)
         return web.json_response(out)
 
@@ -1651,6 +1669,8 @@ class App:
             # everything about the new ride is checked before the one on ends: a bad choice
             # is an error, and the ride you are on goes on
             data = self.routes.get(c["route_id"])
+            # the ride setup's From / To: only that part of the route
+            data = self._part(data, c.get("part_from"), c.get("part_to"))
             # the ride setup's Repeat choice: once, out and back (x N), N laps or until I stop
             plan = ride_plan(data, bool(c.get("out_and_back")), c.get("repeat", 1), bool(c.get("end_at_top")))
             route = Route(plan.data)

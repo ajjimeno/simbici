@@ -542,6 +542,48 @@ def out_and_back(data: dict) -> dict:
     return out
 
 
+def _cut(pts: list, d: float) -> list:
+    """The point at distance d along pts (interpolated)."""
+    for a, b in zip(pts, pts[1:]):
+        if a[3] <= d <= b[3]:
+            f = 0.0 if b[3] <= a[3] else (d - a[3]) / (b[3] - a[3])
+            return [a[i] + (b[i] - a[i]) * f for i in range(3)] + [d]
+    return list(pts[-1]) if d >= pts[-1][3] else list(pts[0])
+
+
+def part_of(data: dict, d0: float, d1: float, climbs: Optional[list] = None) -> dict:
+    """Ride only the part of a point-to-point route from ``d0`` to ``d1`` metres (the ride
+    setup's From / To): its points with distances counted from the part's start, the id
+    ``<id>:part:<d0>-<d1>`` (ghosts race rides of the same part) and ``base_id``, the whole
+    route's, under which its climb records are kept. ``climbs`` (the whole route's,
+    segments.find_climbs) become ``part_climbs``: those wholly inside, moved to the part's
+    distances and keeping their ids, so a climb's best counts on the whole route and on any part.
+    The whole route (or a loop) comes back as it is when the part is all of it or empty."""
+    pts = data["points"]
+    if data.get("loop") or len(pts) < 2:
+        return data
+    L = pts[-1][3]
+    d0, d1 = max(0.0, float(d0)), min(L, float(d1))
+    if d1 - d0 < 100 or (d0 <= 1 and d1 >= L - 1):
+        return data
+    inner = [list(p) for p in pts if d0 < p[3] < d1]
+    keep = [_cut(pts, d0)] + inner + [_cut(pts, d1)]
+    keep = [[p[0], p[1], p[2], round(p[3] - d0, 1)] for p in keep]
+    out = dict(data, points=keep, distance_m=round(d1 - d0, 1))
+    for k in ("turnaround_m", "out_and_back", "end_at_top", "ele_gpx", "ele_dem"):
+        out.pop(k, None)
+    out["id"] = f"{data['id']}:part:{round(d0)}-{round(d1)}"
+    out["base_id"] = data["id"]
+    out["part"] = [round(d0, 1), round(d1, 1)]
+    out["name"] = f"{data['name']} (km {d0 / 1000:.1f}-{d1 / 1000:.1f})"
+    ele = [p[2] for p in keep]
+    out["ascent_m"] = round(ascent(ele))
+    if climbs is not None:
+        out["part_climbs"] = [dict(c, start_m=round(c["start_m"] - d0, 1), end_m=round(c["end_m"] - d0, 1))
+                              for c in climbs if c["start_m"] >= d0 - 1 and c["end_m"] <= d1 + 1]
+    return out
+
+
 def turned_at(data: dict, d: float) -> dict:
     """Turn around at ``d`` on a point-to-point route (or the way up of its out and back): the
     road up to ``d``, then the same road back down to the start. Distances keep counting up."""

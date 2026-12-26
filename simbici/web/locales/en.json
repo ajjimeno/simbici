@@ -1776,6 +1776,15 @@
     "no_trainer": "No trainer connected: power and speed stay at 0. Connect one (or the simulator) on the Devices tab.",
     "gone": "This ride is no longer running in simbici (was it restarted?). Back to the menu.",
     "end_failed_confirm": "simbici did not end this ride (the ride may not be saved). Go back to the menu anyway?",
+    "part": {
+      "label": "From",
+      "to": "to",
+      "title": "Ride only part of the route: from the start or the foot of a climb, to the top of a climb or the finish",
+      "start": "the start",
+      "finish": "the finish",
+      "foot": "foot of climb {n} ({at})",
+      "top": "top of climb {n}, {ele} ({at})"
+    },
     "repeat": {
       "label": "Repeat",
       "title": "How many times to ride the route: once, up and back down, or lap after lap",

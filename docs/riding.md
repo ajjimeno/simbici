@@ -79,6 +79,11 @@ the trainer's growing resistance until it stalls, as on a real trainer, unless E
 
 ## Repeats, climbs and descents
 
+- **From / to** (a route with climbs, not a loop): ride only part of it, from the start or the
+  foot of a climb to the top of a climb or the finish — one pass of a long mountain day (the
+  Death Ride's Monitor Pass, say) or the climbs you want. Remembered per route; Repeat applies to
+  the part (out and back, hill repeats). A climb's best counts on the whole route and on every
+  part of it; ghosts race earlier rides of the same part.
 - **Repeat**: beside the Ride button, choose how many times to ride the route. A
   point-to-point route: *Once*, *Out and back* (turn at the top and descend the same road;
   the gradient, the trainer and the 3D view all follow), *Out and back ×2* to *×5*, or
