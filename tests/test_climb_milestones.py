@@ -87,3 +87,15 @@ def test_time_of_day_is_a_choice():
     with pytest.raises(ValueError):
         s.update({"time_of_day": "midnight"}, strict=True)
     assert s.time_of_day == "evening"
+
+
+def test_fuel_reminders_are_choices():
+    from simbici.config import Settings
+    s = Settings()
+    assert s.fuel_reminders == "off" and s.fuel_carbs_h == 60
+    s.update({"fuel_reminders": "Voice", "fuel_carbs_h": "90"}, strict=True)
+    assert s.fuel_reminders == "voice" and s.fuel_carbs_h == 90
+    for bad in ({"fuel_reminders": "loud"}, {"fuel_carbs_h": 200}, {"fuel_carbs_h": True}):
+        with pytest.raises(ValueError):
+            s.update(bad, strict=True)
+    assert s.fuel_reminders == "voice" and s.fuel_carbs_h == 90

@@ -102,7 +102,7 @@ export class WorkoutCues {
 
   // From a click or key press (browsers want one before audio): the beep context.
   prime() {
-    if (!(this.cfg.on || this.climbVoice) || this.ctx) { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (!(this.cfg.on || this.climbVoice || this.fuelVoice) || this.ctx) { if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (AC) this.ctx = new AC();
   }
@@ -248,6 +248,9 @@ export function initRideAssist({ sound, esc }) {
   // climb milestones (climb-milestones.js): spoken when the setting says so
   function setClimbVoice(on) { cues.climbVoice = !!on; if (on) cues.prime(); }
   const climbMilestone = (ev) => cues.climb(ev, racing);
+  // eat & drink reminders (fuel.js): spoken when that setting says so, with Sound on, not in races
+  function setFuelVoice(on) { cues.fuelVoice = !!on; if (on) cues.prime(); }
+  const fuelReminder = (text) => { if (cues.fuelVoice && cues.sound.enabled && !racing) cues.say(text, 2); };
 
-  return { enter, onState, summaryBlock, mountSettings, cues, strings: STR, setClimbVoice, climbMilestone };
+  return { enter, onState, summaryBlock, mountSettings, cues, strings: STR, setClimbVoice, climbMilestone, setFuelVoice, fuelReminder };
 }

@@ -65,6 +65,12 @@ the trainer's growing resistance until it stalls, as on a real trainer, unless E
   the cues it needs Sound on and stays quiet in races. Each milestone shows once per climb:
   riding back down or wobbling around a mark doesn't repeat it. The phone companion shows
   them too. Uncategorised climbs have none.
+- **Eat & drink reminders** (off by default; **Rider** tab → *Eat & drink reminders*). On the
+  ride clock, so pauses hold them back: "Drink: a few sips" every 15 minutes, and every 30
+  minutes "Eat: about 30 g of carbohydrate" — half of *Carbohydrate per hour* (45, 60, 75 or
+  90 g; 60 is a common start, 90 needs a trained gut). They show for a few seconds at the
+  bottom of the screen; *On with voice* also says them, with Sound on and never in races. For
+  a long day out like the Death Ride, the route's *Time & food* estimate gives the totals.
 - **Screen stays on** (on by default; **Rider** tab → *Keep the screen awake while riding*).
   Trainer data isn't keyboard or mouse input, so a long ERG workout would otherwise let the
   screensaver or display sleep start. From the start of a ride to its end (paused included),

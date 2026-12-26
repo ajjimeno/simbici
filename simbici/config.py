@@ -206,7 +206,8 @@ _NON_NEGATIVE = {"bike_weight_kg", "crr", "trainer_difficulty", "cp_w"}
 HUD_TEXT_SIZES = ("normal", "large", "xlarge")
 # Settings that are one of a few choices: anything else is refused (keeps the current value)
 _CHOICES = {"climb_milestones": ("off", "visual", "voice"), "climb_milestones_every": (10, 25),
-            "time_of_day": ("morning", "noon", "evening")}
+            "time_of_day": ("morning", "noon", "evening"), "fuel_reminders": ("off", "visual", "voice"),
+            "fuel_carbs_h": (45, 60, 75, 90)}
 
 
 def _choice(k: str, v, cur):
@@ -286,6 +287,10 @@ class Settings:
     # "voice" (also spoken, while Sound is on and never in races)
     climb_milestones: str = "visual"
     climb_milestones_every: int = 10
+    # eat & drink reminders on the ride clock (web/fuel.js): "off", "visual" or "voice"; a few
+    # sips every 15 minutes, and every 30 minutes half of fuel_carbs_h grams of carbohydrate
+    fuel_reminders: str = "off"
+    fuel_carbs_h: int = 60
     # Brake for bends (cornering.py): on descents the simulated rider slows before a bend to a
     # speed it can corner at (about 0.45 g sideways), instead of flying through hairpins at
     # whatever speed gravity gives. Off: free speed, as before. Never in races.
