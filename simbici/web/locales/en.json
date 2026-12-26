@@ -195,7 +195,9 @@
       "w_prime_kj": "W′: work above critical power (kJ)",
       "hud_training": "Training numbers on the ride screen (W′bal, TSS, IF, NP)",
       "time_of_day": "Time of day: where the sun is",
-      "cyclists": "Cyclists coming the other way"
+      "cyclists": "Cyclists coming the other way",
+      "fuel_reminders": "Eat & drink reminders (on the ride clock: drink every 15 min, eat every 30 min)",
+      "fuel_carbs_h": "Carbohydrate per hour (for the eat reminders)"
     },
     "option": {
       "virtual_shifting": {
@@ -234,6 +236,17 @@
         "morning": "Mid-morning",
         "noon": "Midday",
         "evening": "Evening (low sun, long shadows)"
+      },
+      "fuel_reminders": {
+        "off": "Off",
+        "visual": "On (on screen)",
+        "voice": "On with voice (while Sound is on, never in races)"
+      },
+      "fuel_carbs_h": {
+        "45": "45 g",
+        "60": "60 g",
+        "75": "75 g",
+        "90": "90 g (a trained gut)"
       }
     },
     "quality": {
@@ -2267,6 +2280,10 @@
       "to_line": "{dist} to the line",
       "name_one": "The sprint",
       "name_n": "Sprint {n}"
+    },
+    "fuel": {
+      "drink": "Drink: a few sips",
+      "eat": "Eat: about {grams} g of carbohydrate"
     }
   },
   "ride_devices": {

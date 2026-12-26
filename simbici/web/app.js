@@ -25,6 +25,7 @@ import { ScreenWakeLock } from './wake-lock.js';
 import { ClimbMilestones, categorised, marks, badge } from './climb-milestones.js';
 import { signPlan, baseName } from './climb-signs.js';
 import { partOf, partStops, fitPart } from './ride-part.js';
+import { FuelReminders } from './fuel.js';
 import { ZONE_COLORS, zoneOf, zoneColor, configureZones, powerZone, powerZoneColor, powerZoneCount, zoneColorAt, targetZone, zonesBlock, zoneStrip, zonesEditorHtml, bindZonesEditor, readZonesEditor } from './zones.js';
 
 const $ = (s) => document.querySelector(s);
@@ -941,6 +942,8 @@ const FIELDS = [
   ['dropout_warn_s', 'number', 1],
   ['climb_milestones', 'select', ['off', 'visual', 'voice']],
   ['climb_milestones_every', 'select', ['10', '25']],
+  ['fuel_reminders', 'select', ['off', 'visual', 'voice']],
+  ['fuel_carbs_h', 'select', ['45', '60', '75', '90']],
   ['corner_braking', 'check'],
   ['live_wind', 'check'],
   ['training_enabled', 'check'],
@@ -1371,6 +1374,19 @@ const milestoneMode = () => (app.settings && app.settings.climb_milestones) || '
 function configureMilestones() {
   milestones.setStep(app.settings.climb_milestones_every);
   rideAssist.setClimbVoice(milestoneMode() === 'voice');
+  const carbs = Number(app.settings.fuel_carbs_h) || 60;
+  if (!app.fuel || app.fuel.carbsH !== carbs) app.fuel = new FuelReminders(carbs);
+  rideAssist.setFuelVoice(app.settings.fuel_reminders === 'voice');
+}
+// eat & drink reminders (fuel.js) on the ride clock, while riding: a toast, and said if set so
+function fuelTick(s) {
+  const mode = app.settings && app.settings.fuel_reminders;
+  if (!app.riding || !app.fuel || !mode || mode === 'off' || app.spectating) return;
+  for (const ev of app.fuel.update(s.elapsed)) {
+    const line = ev.kind === 'eat' ? t('hud.fuel.eat', { grams: ev.grams }) : t('hud.fuel.drink');
+    toast(line, 8000);
+    rideAssist.fuelReminder(line);
+  }
 }
 const climbBadge = { until: 0, timer: null };
 function showClimbMilestone(ev) {
@@ -1848,6 +1864,7 @@ function updateHud(s) {
   $('#gear').title = t('hud.gear_title', { gear: s.gear, gears: s.gears, ratio: fmt.num(s.gear_ratio, 2), factor: fmt.num(s.gear_factor, 2) })
     + (s.gear_effort != null ? ' · ' + (s.gear_effort >= 1 ? t('hud.gear_effort_harder', { effort: fmt.num(s.gear_effort, 1) }) : t('hud.gear_effort_easier', { effort: fmt.num(s.gear_effort, 1) })) : '');
   climbMilestonesTick(s);
+  fuelTick(s);
   updateClimbPanel(panelSegment(s.climb, s.sprint));
   updateGroupPanel(s);
   sound.update(s.speed_kmh / 3.6, s.cadence, s.state === 'riding', !!s.braking);
