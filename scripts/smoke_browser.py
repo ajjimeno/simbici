@@ -413,6 +413,15 @@ async def smoke(chrome: str, workdir: Path, shots: Path | None, quality: str = "
         assert " h " in est and "kJ" in est, f"estimate: {est}"
         await b.js("document.querySelector('#est-close').click();")
         print(f"  Time & food: {est[:90]}")
+        # Fly over: the menu steps aside, the point runs along the route, Esc brings the menu back
+        await b.js("document.querySelector('#btn-fly').click();")
+        await b.until("document.body.classList.contains('flying') && window.simbici.world.dist > 50"
+                      " && /of|de/.test(document.querySelector('#fly-at').textContent)", 60, "the flyover to move")
+        fly = await b.js("return document.querySelector('#fly-at').textContent;")
+        await b.js("window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));")
+        await b.until("!document.body.classList.contains('flying') && window.simbici.world.dist === 0"
+                      " && window.simbici.world.rider.visible && document.querySelector('#fly-box').classList.contains('hidden')", 10, "the flyover to stop")
+        print(f"  flew over the route: {fly}, stopped with Esc")
         # ride with a workout
         await b.js("""
           document.querySelector('[data-tab=workouts]').click();

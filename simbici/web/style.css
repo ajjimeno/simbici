@@ -514,3 +514,9 @@ i.dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; marg
 #group-panel .gr .cheer { flex: none; border: 0; background: rgba(255,255,255,.08); color: #ffd36b; border-radius: 6px; padding: 2px 5px 1px; font-size: .85em; cursor: pointer; line-height: 1; }
 #group-panel .gr .cheer:hover { background: rgba(255,255,255,.2); }
 #group-panel .gr .cheer-gap { width: 1.9em; flex: none; }
+
+/* flying over a route (app.js startFly): the menu steps aside, a strip says where we are */
+body.flying #menu { display: none; }
+#fly-box { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); background: var(--bg); backdrop-filter: blur(10px);
+  border-radius: 12px; padding: 10px 16px; display: flex; gap: 14px; align-items: center; z-index: 20; font-variant-numeric: tabular-nums; }
+#fly-box button { padding: 4px 12px; }

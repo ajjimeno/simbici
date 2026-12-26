@@ -2908,5 +2908,12 @@
       "title": "Eso es todo",
       "text": "Elige una carretera y pulsa <b>Rodar</b>. Las guías de la carpeta docs (rodar, rutas, entrenamientos, entrenamiento, hardware) van más allá. ¡Disfruta de la salida!"
     }
+  },
+  "fly": {
+    "button": "Sobrevolar",
+    "title": "Sobrevuela toda la ruta desde arriba antes de rodarla (↑ ↓ velocidad, Esc para)",
+    "stop": "Parar",
+    "at": "{dist} de {total} · {ele} · {grade} %",
+    "speed": "Volando a ×{x}"
   }
 }

@@ -520,6 +520,44 @@ async function openEstimate() {
 }
 $('#btn-estimate').onclick = openEstimate;
 
+// Fly over the selected route (world.flyOver): the menu steps aside, a strip at the bottom
+// says where the flight is (km, height, gradient); Stop, Esc or the finish bring the menu back.
+function routeAt(r, d) {
+  const p = r.points; let lo = 0, hi = p.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (p[m][3] <= d) lo = m; else hi = m; }
+  const a = p[Math.max(0, lo - 3)], b = p[Math.min(p.length - 1, hi + 3)];
+  return { ele: p[lo][2], grade: b[3] > a[3] ? (b[2] - a[2]) / (b[3] - a[3]) * 100 : 0 };
+}
+function startFly() {
+  const r = app.route; if (!r || !r.points || app.riding || app.flying) return;
+  app.flying = true;
+  document.body.classList.add('flying');
+  $('#fly-box').classList.remove('hidden');
+  $('#fly-name').textContent = r.name;
+  const total = r.points[r.points.length - 1][3];
+  world.flyOver(true, stopFly);
+  app.flyTimer = setInterval(() => {
+    const d = world.dist, at = routeAt(r, d);
+    $('#fly-at').textContent = t('fly.at', { dist: fmt.distanceAuto(d), total: fmt.distanceAuto(total),
+      ele: fmt.elevation(at.ele), grade: fmt.num(at.grade, 1) });
+  }, 200);
+}
+function stopFly() {
+  if (!app.flying) return;
+  app.flying = false;
+  clearInterval(app.flyTimer);
+  world.flyOver(false);
+  document.body.classList.remove('flying');
+  $('#fly-box').classList.add('hidden');
+}
+$('#btn-fly').onclick = startFly;
+$('#fly-stop').onclick = stopFly;
+window.addEventListener('keydown', (e) => {
+  if (!app.flying) return;
+  if (e.key === 'Escape') { e.preventDefault(); stopFly(); }
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); toast(t('fly.speed', { x: fmt.dec(world.flySpeed(e.key === 'ArrowUp' ? 1 : -1), 1) }), 1200); }
+});
+
 // Ghost: race an earlier ride on the same route (and direction). The choice "best" or "none"
 // is remembered; a specific ride is picked for this ride only.
 const ghostSel = $('#ghost'), ghostPace = $('#ghost-pace');
@@ -570,6 +608,7 @@ function updateSelection() {
     : w ? t('ride.selection.pick_route_for', { name: esc(w.name) }) : t('ride.selection.pick_route');
   $('#btn-ride').disabled = !r;
   $('#btn-estimate').disabled = !r;
+  $('#btn-fly').disabled = !r;
   refreshGhosts(r && r.id, c);
 }
 
@@ -1583,6 +1622,7 @@ async function groundUnderStart() {
 }
 
 async function startRide() {
+  stopFly();
   if (!app.routeId) return;
   if (!app.route || app.route.id !== app.routeId) await selectRoute(app.routeId);
   if (!app.route || app.route.id !== app.routeId) return;   // it could not be loaded (selectRoute said why)

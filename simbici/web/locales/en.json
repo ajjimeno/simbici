@@ -2908,5 +2908,12 @@
       "title": "That's it",
       "text": "Pick a road and press <b>Ride</b>. The guides in the docs folder (riding, routes, workouts, training, hardware) go further. Enjoy the ride!"
     }
+  },
+  "fly": {
+    "button": "Fly over",
+    "title": "Fly over the whole route from above before riding it (↑ ↓ speed, Esc stops)",
+    "stop": "Stop",
+    "at": "{dist} of {total} · {ele} · {grade}%",
+    "speed": "Flying at ×{x}"
   }
 }
