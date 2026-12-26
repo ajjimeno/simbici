@@ -15,7 +15,17 @@ assert.deepEqual(f.update(4 * 3600 + DRINK_EVERY_S), [{ kind: 'drink' }]);
 assert.deepEqual(f.update(10), []);
 assert.deepEqual(f.update(DRINK_EVERY_S), [{ kind: 'drink' }]);
 // 90 g an hour: 45 g each half hour; bad clocks are ignored
-assert.deepEqual(new FuelReminders(90).update(EAT_EVERY_S), [{ kind: 'eat', grams: 45 }]);
-assert.deepEqual(new FuelReminders(75).update(EAT_EVERY_S), [{ kind: 'eat', grams: 40 }]);
+const at = (carbs, t) => { const r = new FuelReminders(carbs); r.update(0); return r.update(t); };
+assert.deepEqual(at(90, EAT_EVERY_S), [{ kind: 'eat', grams: 45 }]);
+assert.deepEqual(at(75, EAT_EVERY_S), [{ kind: 'eat', grams: 40 }]);
 assert.deepEqual(f.update(NaN), []);
+// first seen mid-ride (a reload at 50 min): nothing at once, then on the usual slots
+const g = new FuelReminders(60);
+assert.deepEqual(g.update(3000), []);
+assert.deepEqual(g.update(3599), []);
+assert.deepEqual(g.update(3600), [{ kind: 'eat', grams: 30 }]);
+// the grams follow a changed setting, the schedule doesn't move
+g.carbsH = 90;
+assert.deepEqual(g.update(3600 + DRINK_EVERY_S), [{ kind: 'drink' }]);
+assert.deepEqual(g.update(3600 + EAT_EVERY_S), [{ kind: 'eat', grams: 45 }]);
 console.log('fuel ok');

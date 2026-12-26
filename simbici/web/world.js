@@ -4544,7 +4544,15 @@ export class World {
     return true;
   }
 
-  setPreview(on) { this.preview = on; this.fly = null; if (on) { this.dist = 0; this.targetDist = 0; this.speed = 0; this.braking = false; } }
+  // (a flyover in progress ends: the rider shows again and its onEnd tells the page; a ride
+  // starts on the usual line, not where the last one was steered to)
+  setPreview(on) {
+    const f = this.fly;
+    this.preview = on; this.fly = null; this.rider.visible = true;
+    if (on) { this.dist = 0; this.targetDist = 0; this.speed = 0; this.braking = false; }
+    else { this.steer = 0; this.steerNow = 0; }
+    if (f && f.onEnd) f.onEnd();
+  }
 
   // Fly over the route before riding it (the menu's "Fly over"): the camera high behind a point
   // that runs from the start to the finish, a 10 km climb in about a minute (40-300 m/s; ×½ to ×4

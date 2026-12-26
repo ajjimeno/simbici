@@ -529,7 +529,7 @@ function routeAt(r, d) {
   return { ele: p[lo][2], grade: b[3] > a[3] ? (b[2] - a[2]) / (b[3] - a[3]) * 100 : 0 };
 }
 function startFly() {
-  const r = app.route; if (!r || !r.points || app.riding || app.flying) return;
+  const r = app.route; if (!r || !r.points || app.riding || app.flying || !world.geo) return;
   app.flying = true;
   document.body.classList.add('flying');
   $('#fly-box').classList.remove('hidden');
@@ -1399,7 +1399,7 @@ function segmentTable(segs) {
 // no climb of the ride is in it (sprints have no plan).
 async function planColumn(box, s) {
   const segs = (s && s.segments) || [], table = box && box.querySelector('table.iv');
-  if (!table || !s.route_id || !segs.some(x => x.category !== 'Sprint')) return;
+  if (!table || !s || !s.route_id || !segs.some(x => x.category !== 'Sprint')) return;
   const q = `pct=${estPrefs.pct}` + (s.part ? `&part_from=${s.part[0]}&part_to=${s.part[1]}` : '') + (estPrefs.altitude ? `&altitude=${estPrefs.altitude}` : '');
   let e;
   const base = String(s.route_id).split(':part:')[0];     // a part's ride: <id>:part:<from>-<to>
@@ -1438,7 +1438,8 @@ function configureMilestones() {
   milestones.setStep(app.settings.climb_milestones_every);
   rideAssist.setClimbVoice(milestoneMode() === 'voice');
   const carbs = Number(app.settings.fuel_carbs_h) || 60;
-  if (!app.fuel || app.fuel.carbsH !== carbs) app.fuel = new FuelReminders(carbs);
+  if (!app.fuel) app.fuel = new FuelReminders(carbs);
+  else app.fuel.carbsH = carbs;     // (mid-ride: the schedule goes on, the grams change)
   rideAssist.setFuelVoice(app.settings.fuel_reminders === 'voice');
 }
 // eat & drink reminders (fuel.js) on the ride clock, while riding: a toast, and said if set so
