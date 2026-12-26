@@ -424,7 +424,8 @@ export function initTraining({ app, toast, esc, fmtTime, startRide, showActivity
       }
       try { planView = await post('/api/training/plan', body); }
       catch (e) { toast(e.message); return; }
-      toast(t('plans.started'));
+      toast(planView.plan && planView.plan.start > (data ? data.today : new Date().toISOString().slice(0, 10))
+        ? t('plans.event.started_later', { date: fmtDay(planView.plan.start) }) : t('plans.started'));
       $('#tr-plan').innerHTML = planHtml(); bindPlan(); renderToday();
     };
     $$('#tr-plan [data-plan]').forEach(b => b.onclick = async () => {

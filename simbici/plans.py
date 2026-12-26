@@ -108,7 +108,7 @@ def LONG(hours: float, reps: int, on_min: int, pct: float = 0.72) -> dict:
     total = round(hours * 60)
     off = max(10, (total - 20 - reps * on_min) // max(1, reps - 1))
     return INT(reps, on_min * 60, off * 60, pct, "Endurance", rest=0.62,
-               name=f"Long ride {hours:g} h: {reps}x{on_min} min climbs",
+               name=f"Long {hours:g} h · {reps} climbs",
                desc=f"{hours:g} hours with {reps} climbs of {on_min} minutes at {round(pct * 100)}% FTP, "
                     f"easy riding between: the long day of a mountain event. Eat and drink as you will on the day.")
 

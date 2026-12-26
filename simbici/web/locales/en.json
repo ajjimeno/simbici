@@ -666,7 +666,8 @@
       },
       "today": "{name} is today: good luck!",
       "past": "{name} is done",
-      "starts": "the plan starts {date}"
+      "starts": "the plan starts {date}",
+      "started_later": "Plan saved: it starts {date}"
     }
   },
   "goals": {

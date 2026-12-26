@@ -255,7 +255,7 @@ def test_event_plan_ends_on_the_day(store):
     assert max(e["date"] for e in p["entries"]) < "2027-07-10"             # nothing on the day itself
     assert plans.view(p, TODAY, store)["today_workout"] is None             # it hasn't started yet
     first = plans.resolve(p, p["entries"][0], store)
-    assert first["name"] == "Long ride 2 h: 2x30 min climbs" and abs(first["duration_s"] - 7200) < 61
+    assert first["name"] == "Long 2 h · 2 climbs" and abs(first["duration_s"] - 7200) < 61
     longest = max(plans.resolve(p, e, store)["duration_s"] for e in p["entries"])
     assert abs(longest - 5 * 3600) < 61
     # five weeks to go: the last five weeks of the plan, from (about) today

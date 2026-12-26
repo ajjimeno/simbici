@@ -666,7 +666,8 @@
       },
       "today": "{name} es hoy: ¡suerte!",
       "past": "{name} ya pasó",
-      "starts": "el plan empieza el {date}"
+      "starts": "el plan empieza el {date}",
+      "started_later": "Plan guardado: empieza el {date}"
     }
   },
   "goals": {
