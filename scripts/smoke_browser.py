@@ -442,10 +442,14 @@ async def smoke(chrome: str, workdir: Path, shots: Path | None, quality: str = "
                       " && !document.querySelector('#climb-panel').classList.contains('hidden')", 10, "climb milestone badge")
         print(f"  climb milestone badge shown{'' if ticks is None else ', 9 ticks on the climb bar'}")
         # a handlebar controller button, injected the way the server receives presses
-        await b.js("""const w = new WebSocket(`ws://${location.host}/ws`);
-          await new Promise(r => w.onopen = r);
-          w.send(JSON.stringify({ cmd: 'button', button: 'shift_up_right' }));
-          await new Promise(r => setTimeout(r, 300)); w.close();""")
+        # (a connection can fail under load like a fetch: up to 3 tries of 15 s, never a hang)
+        await b.js("""for (let k = 0; ; k++) {
+            const w = new WebSocket(`ws://${location.host}/ws`);
+            const ok = await new Promise(r => { w.onopen = () => r(true); w.onerror = () => r(false); setTimeout(() => r(false), 15000); });
+            if (ok) { w.send(JSON.stringify({ cmd: 'button', button: 'shift_up_right' })); await new Promise(r => setTimeout(r, 300)); w.close(); break; }
+            w.close();
+            if (k === 2) throw new Error('no WebSocket to the server');
+          }""")
         await b.until("document.querySelector('#gear').textContent.includes('13')", 30, "controller shift on the HUD")
         await b.until("/Z\\d/.test(document.querySelector('#m-wkg').textContent) && document.querySelector('#m-wkg .zpill')", 10, "power zone on the HUD")
         await b.until("!document.querySelector('#m-wbal-box').classList.contains('hidden') && /^\\d+$/.test(document.querySelector('#m-wbal').textContent)"
