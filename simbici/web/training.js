@@ -78,7 +78,7 @@ export function initTraining({ app, toast, esc, fmtTime, startRide, showActivity
         <div><span>FTP</span><b>${d.ftp} W</b><em>${wkg} W/kg</em></div>
       </div>
       ${ftpBox(est)}${wPrimeBox(est)}
-      ${levelsBox(d.levels)}
+      ${riderTypeBox(d.rider_type)}${levelsBox(d.levels)}
       <section class="tr-sec" id="tr-plan">${planHtml()}</section>
       <section class="tr-sec"><div class="tr-head"><h3>${t('progress.curve.title')}</h3>
         <div class="chips">${['w', 'wkg'].map(u => `<button class="chip ${unit === u ? 'on' : ''}" data-unit="${u}">${u === 'w' ? t('progress.curve.watts') : 'W/kg'}</button>`).join('')}</div></div>
@@ -104,6 +104,21 @@ export function initTraining({ app, toast, esc, fmtTime, startRide, showActivity
   }
 
   const methodName = (m) => (m ? tOr(`progress.method.${m === '20min' ? 'min20' : m}`, m) : '');
+  // the rider type (rider_type.py): the four bests against Coggan's scale, and the type
+  function riderTypeBox(rt) {
+    if (!rt) return '';
+    const types = { sprinter: t('progress.rider_type.sprinter'), puncheur: t('progress.rider_type.puncheur'), pursuiter: t('progress.rider_type.pursuiter'),
+      time_trialist: t('progress.rider_type.time_trialist'), all_rounder: t('progress.rider_type.all_rounder') };
+    const about = { sprinter: t('progress.rider_type.sprinter_about'), puncheur: t('progress.rider_type.puncheur_about'), pursuiter: t('progress.rider_type.pursuiter_about'),
+      time_trialist: t('progress.rider_type.time_trialist_about'), all_rounder: t('progress.rider_type.all_rounder_about') };
+    const names = { sprint: t('progress.rider_type.sprint'), anaerobic: t('progress.rider_type.anaerobic'), vo2max: t('progress.rider_type.vo2max'), ftp: 'FTP' };
+    return `<section class="tr-sec"><h3>${t('progress.rider_type.title')}: <span class="rt-type">${types[rt.type]}</span></h3>
+      <p class="hint">${about[rt.type]}</p>
+      <div class="tr-levels">${Object.keys(names).map((k) => { const p = rt.parts[k]; return `<div class="lv">
+        <span>${names[k]}</span><b>${fmt.num(p.wkg, 1)} <small>W/kg</small></b><i><s style="width:${Math.round(p.score * 100)}%"></s></i></div>`; }).join('')}</div>
+      <p class="hint">${t('progress.rider_type.hint')}</p></section>`;
+  }
+
   // progression levels (progression.py): 1-10 per zone, from workout intervals ridden well
   function levelsBox(lv) {
     if (!lv) return '';

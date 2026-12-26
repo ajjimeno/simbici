@@ -89,6 +89,20 @@ The Progress tab reads a small cache, `training/index.json` (each ride's date, T
 efforts), updated with new or changed rides when it is opened and rebuilt from `activities/`
 if it is deleted; a few hundred rides take a second or two the first time.
 
+### Rider type
+
+The Progress tab names your rider type, like Wahoo SYSTM's 4DP or RGT's: **sprinter**, **puncheur**,
+**pursuiter**, **time-trialist** or **all-rounder**, with your best 5 s, 1 min and 5 min of the last
+90 days and your FTP in W/kg.
+
+- Each bar spans Coggan's power profile for its duration, from untrained to world class (the
+  men's table; women's sits about 10-15 % lower).
+- The type compares your short bests with your FTP against a typical rider's (5 s about 3.6 x FTP,
+  1 min 1.8 x, 5 min 1.18 x): the one 12 % or more above makes you a sprinter, a puncheur or a
+  pursuiter; all of them well below, a time-trialist; none, an all-rounder.
+- It needs your weight and a 5 s, 1 min and 5 min best (all time, if the last 90 days have none):
+  ride hard now and then, or it reads your easy rides as your best.
+
 ### Progression levels
 
 The Progress tab shows a level of 1-10 for each kind of effort: endurance, tempo, sweet spot,

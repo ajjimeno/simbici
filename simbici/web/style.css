@@ -494,3 +494,5 @@ i.dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; marg
 .tr-levels .lv i { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; }
 .tr-levels .lv s { display: block; height: 100%; background: var(--ok); }
 .tr-levels .lv.none { opacity: .45; }
+.rt-type { color: var(--accent); }
+.tr-levels .lv b small { font-size: .7rem; opacity: .7; }
