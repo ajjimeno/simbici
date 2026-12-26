@@ -86,7 +86,7 @@ def test_upload_every_sample_route_like_the_browser(env, gpx):
             r = await upload(c, "/api/routes", gpx)
             body = await r.json()
             assert r.status == 200, body
-            assert body["distance_m"] > 5000 and body["ascent_m"] > 100
+            assert body["distance_m"] > 4000 and body["ascent_m"] > 100   # (the shortest: Pacific Grade East, 4.8 km)
             routes = await (await c.get("/api/routes")).json()
             assert [x["id"] for x in routes] == [body["id"]]
             full = await (await c.get(f"/api/routes/{body['id']}")).json()
