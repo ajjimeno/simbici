@@ -3,6 +3,7 @@
 // a rider, sky and a chase camera.
 import * as THREE from 'three';
 import { Sky } from './vendor/Sky.js';
+import { sunVector, golden } from './sun.js';
 
 // Haze thins with height (aerosols, ~1.5 km scale height): the fog's density along each ray is
 // the air's mean density on it, exp(-y / HAZE_H) at height y. So from a summit one sees farther,
@@ -1828,18 +1829,11 @@ function makeArch(text, color, span = 12) {
 
 // --------------------------------------------------------------------------
 
-// Where the sun is at mid-morning (local solar time) on today's date at latitude `lat`: low in
-// winter, high in summer, and on the equator's side of the sky (north in Australia, south in
-// Europe). Returned in world axes (x east, y up, z south).
-export function sunDirection(lat, date = new Date(), solarHour = 10.5) {
-  const rad = Math.PI / 180;
-  const day = Math.floor((date - new Date(date.getFullYear(), 0, 0)) / 86400000);
-  const decl = 23.44 * rad * Math.sin(2 * Math.PI * (284 + day) / 365);
-  const phi = lat * rad, H = (solarHour - 12) * 15 * rad;
-  const el = Math.asin(Math.sin(phi) * Math.sin(decl) + Math.cos(phi) * Math.cos(decl) * Math.cos(H));
-  const az = Math.atan2(-Math.sin(H), Math.tan(decl) * Math.cos(phi) - Math.sin(phi) * Math.cos(H));   // from north, clockwise
-  const e = Math.max(14 * rad, Math.min(65 * rad, el));      // keep some light and some shadow, whatever the season
-  return new THREE.Vector3(Math.sin(az) * Math.cos(e), Math.sin(e), -Math.cos(az) * Math.cos(e));
+// Where the sun is (sun.js) at the time of day chosen (setting time_of_day), on today's date at
+// latitude `lat`, as a world-axes vector.
+export function sunDirection(lat, date = new Date(), time = 'morning') {
+  const v = sunVector(lat, date, time);
+  return new THREE.Vector3(v.x, v.y, v.z);
 }
 
 // Group ride riders: a kit colour pair from the rider's id, and a name tag over their head.
@@ -2692,6 +2686,13 @@ export class World {
     this.hemi.color.set(0xb8d2f5).lerp(new THREE.Color(0xcfe3ff), t);
     this.hemi.intensity = 1.05 + 0.15 * t;
     this.scene.fog.color.set(0xc9cbcf).lerp(new THREE.Color(0xbccde0), t);
+    // evening (sun.js golden): an orange sun, a dimmer bluish sky light, a warm haze
+    const g = golden(el);
+    this.sunLight.color.lerp(new THREE.Color(0xff9e5e), 0.75 * g);
+    this.sunLight.intensity *= 1 - 0.1 * g;
+    this.hemi.color.lerp(new THREE.Color(0xb4bfe0), 0.5 * g);
+    this.hemi.intensity *= 1 - 0.15 * g;
+    this.scene.fog.color.lerp(new THREE.Color(0xe2bc96), 0.55 * g);
     // the weather there now (setWeather): a weaker sun under cloud, more light from a greyer
     // sky, the haze as far as one sees
     const w = weatherLook(this.weather);
@@ -2777,9 +2778,7 @@ export class World {
     const [lat0, lon0] = route.points[0];
     this.origin = new Origin(lon0, lat0);
     this.originLat = lat0; this.originLon = lon0;
-    this.sun.copy(sunDirection(lat0));
-    this.sky.material.uniforms.sunPosition.value.copy(this.sun);
-    this.sunLighting();
+    this.placeSun();
     this.scenery = null; this.sideRoads = null; this.cars = null; this.traffic = null; this.trafficLook = null; this.people = null;
     if (this.trafficMesh) this.trafficMesh.visible = false;
     this.rsTiles = null; this.roadsideCrossings = null; this.town = null;
@@ -3622,6 +3621,19 @@ export class World {
   }
 
   // People on or off (the setting "people").
+  // The time of day (setting time_of_day, sun.js TIMES): the sun moves at once.
+  setTimeOfDay(time) {
+    if (time === this.timeOfDay) return;
+    this.timeOfDay = time;
+    if (this.originLat !== undefined) this.placeSun();
+  }
+
+  placeSun() {
+    this.sun.copy(sunDirection(this.originLat, new Date(), this.timeOfDay || 'morning'));
+    this.sky.material.uniforms.sunPosition.value.copy(this.sun);
+    this.sunLighting();
+  }
+
   setPeople(on) {
     this.peopleOn = !!on;
     if (!this.peopleOn && this.peopleMesh) for (const m of Object.values(this.peopleMesh)) m.visible = false;

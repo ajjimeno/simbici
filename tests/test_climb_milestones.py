@@ -76,3 +76,14 @@ def test_climb_milestones_js_under_node():
     r = subprocess.run(["node", str(ROOT / "tests/js/climb-milestones.test.mjs")], capture_output=True, text=True, timeout=60, encoding="utf-8")
     assert r.returncode == 0, r.stdout + r.stderr
     assert "climb milestones: ok" in r.stdout
+
+
+def test_time_of_day_is_a_choice():
+    from simbici.config import Settings
+    s = Settings()
+    assert s.time_of_day == "morning"
+    s.update({"time_of_day": "Evening"}, strict=True)
+    assert s.time_of_day == "evening"
+    with pytest.raises(ValueError):
+        s.update({"time_of_day": "midnight"}, strict=True)
+    assert s.time_of_day == "evening"

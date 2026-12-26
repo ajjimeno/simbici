@@ -928,6 +928,7 @@ const FIELDS = [
   ['weather_from_place', 'check'],
   ['cars', 'check'],
   ['people', 'check'],
+  ['time_of_day', 'select', ['morning', 'noon', 'evening']],
   ['furniture_from_mapillary', 'check'],
   ['walls_from_mapillary', 'check'],
   ['accounts_url', 'url'],
@@ -957,6 +958,7 @@ async function loadSettings() {
   configureMilestones();
   world.setCars(app.settings.cars !== false);
   world.setPeople(app.settings.people !== false);
+  world.setTimeOfDay(app.settings.time_of_day || 'morning');
   if ((app.settings.language || 'auto') !== languagePref()) await setLanguage(app.settings.language || 'auto');
   if ((app.settings.units || 'auto') !== unitsPreference()) setUnits(app.settings.units || 'auto');
   applyHudTextSize();
@@ -1053,6 +1055,7 @@ $('#settings-form').onsubmit = async (e) => {
   configureMilestones();
   world.setCars(app.settings.cars !== false);
   world.setPeople(app.settings.people !== false);
+  world.setTimeOfDay(app.settings.time_of_day || 'morning');
   toast(t('common.saved'));
   localRiders.refresh();      // a new name or jersey on the button
   if ((app.settings.language || 'auto') !== languagePref()) await setLanguage(app.settings.language || 'auto');
