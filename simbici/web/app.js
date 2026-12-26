@@ -983,12 +983,21 @@ async function loadActivities() {
   $$('#activity-list .del-row').forEach(b => b.onclick = (e) => { e.stopPropagation(); deleteActivities([b.dataset.id]); });
 }
 
-function intervalTable(iv) {
+// a workout's execution score (execution.py): 90+ excellent, 75+ good, 55+ fair
+const scoreClass = (v) => (v == null ? '' : v >= 90 ? 'good' : v >= 75 ? 'good' : v >= 55 ? 'meh' : 'bad');
+const scoreWord = (v) => (v >= 90 ? 'excellent' : v >= 75 ? 'good' : v >= 55 ? 'fair' : 'hard');
+
+function intervalTable(iv, ex) {
   if (!iv || !iv.length) return '';
-  return `<h3>${t('activity.intervals.title')}</h3><div class="ivwrap"><table class="iv"><tr><th>#</th><th>${t('activity.intervals.segment')}</th><th>${t('activities.col.time')}</th><th>${t('activity.intervals.target')}</th><th>${t('activities.col.avg_w')}</th><th>%</th><th>${t('activity.intervals.max_w')}</th><th>${t('activities.col.avg_hr')}</th><th>${t('activity.intervals.cad')}</th></tr>
+  const head = ex && ex.score != null
+    ? `<div class="exec"><span class="exec-score ${scoreClass(ex.score)}">${ex.score}</span><div><b>${t('activity.execution.title')} · ${t('activity.execution.' + scoreWord(ex.score))}</b>
+      <div class="hint">${t('activity.execution.detail', { pct: ex.in_range })}</div></div></div>` : '';
+  const scored = iv.some((x) => x.score != null);
+  return `<h3>${t('activity.intervals.title')}</h3>${head}<div class="ivwrap"><table class="iv"><tr><th>#</th><th>${t('activity.intervals.segment')}</th><th>${t('activities.col.time')}</th><th>${t('activity.intervals.target')}</th><th>${t('activities.col.avg_w')}</th><th>%</th>${scored ? `<th title="${t('activity.execution.col_title')}">${t('activity.execution.col')}</th>` : ''}<th>${t('activity.intervals.max_w')}</th><th>${t('activities.col.avg_hr')}</th><th>${t('activity.intervals.cad')}</th></tr>
     ${iv.map(x => `<tr><td>${x.index + 1}</td><td>${esc(segLabel(x.label))}</td><td>${fmtMin(x.duration_s)}${x.duration_s < x.planned_s - 2 ? ` <small class="hint">/ ${fmtMin(x.planned_s)}</small>` : ''}</td>
     <td>${x.target_w != null ? x.target_w + ' W' : t('activity.intervals.free')}</td><td>${x.avg_power}</td>
     <td class="${x.compliance == null ? '' : Math.abs(x.compliance - 100) <= 5 ? 'good' : Math.abs(x.compliance - 100) <= 12 ? 'meh' : 'bad'}">${x.compliance != null ? x.compliance + '%' : ''}</td>
+    ${scored ? `<td class="${scoreClass(x.score)}">${x.score != null ? x.score : ''}</td>` : ''}
     <td>${x.max_power}</td><td>${x.avg_hr || '--'}</td><td>${x.avg_cadence || '--'}</td></tr>`).join('')}</table></div>`;
 }
 
@@ -1391,7 +1400,7 @@ async function showActivity(id) {
     <canvas id="act-chart" style="width:100%;height:180px"></canvas>
     ${zonesBlock(s)}
     ${segmentTable(s.segments)}
-    ${intervalTable(a.intervals)}
+    ${intervalTable(a.intervals, s.execution)}
     <div class="row"><a class="upload primary" href="/api/activities/${id}.tcx">${t('activity.download_tcx')}</a><a class="upload" href="/api/activities/${id}.json">${t('activity.download_json')}</a> ${uploadButtons(id, s)}
     <span class="sep" style="flex:1"></span><button id="act-del" class="danger">${t('common.delete')}</button><button id="act-close">${t('common.close')}</button></div></div>`;
   onlineUploads();
@@ -1933,7 +1942,7 @@ function showSummary(m) {
     ${rideAssist.summaryBlock(s)}
     ${zonesBlock(s)}
     ${segmentTable(s.segments)}
-    ${intervalTable(m.intervals)}
+    ${intervalTable(m.intervals, s.execution)}
     <div class="row">${m.activity_id ? `<span class="hint">${t('summary.saved')}</span><a class="primary upload" href="/api/activities/${m.activity_id}.tcx">${t('activity.download_tcx')}</a> <button id="sum-detail">${t('summary.charts')}</button> ${uploadButtons(m.activity_id, s)}
       <button id="sum-del" class="danger">${t('common.delete')}</button>`
       : `<p class="hint">${t(m.not_saved ? 'summary.not_saved' : 'summary.nothing')}</p>`}

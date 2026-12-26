@@ -1894,6 +1894,16 @@
     "empty": "Aún no hay salidas."
   },
   "activity": {
+    "execution": {
+      "title": "Ejecución",
+      "excellent": "excelente",
+      "good": "buena",
+      "fair": "regular",
+      "hard": "difícil",
+      "detail": "{pct} % del tiempo a menos de un 10 % del objetivo",
+      "col": "Nota",
+      "col_title": "Lo bien que hiciste este intervalo (0-100): el tiempo a menos de un 10 % del objetivo y lo cerca que quedó su media"
+    },
     "intervals": {
       "title": "Intervalos",
       "segment": "Tramo",

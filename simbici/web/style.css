@@ -240,6 +240,10 @@ table.iv td.pr { color: #ffd166; font-weight: 700; }
 @media (max-width: 600px) { .modal .explain dl { grid-template-columns: 1fr; } .modal .explain dd { margin-bottom: 6px; } }
 .ivwrap { max-height: 320px; overflow-y: auto; }
 table.iv td, table.iv th { padding: 5px 6px; font-variant-numeric: tabular-nums; }
+/* a workout's execution score (execution.py) */
+.exec { display: flex; align-items: center; gap: 12px; margin: 4px 0 10px; }
+.exec-score { font-size: 2rem; font-weight: 800; min-width: 2.6em; text-align: center; border-radius: 10px; padding: 2px 6px; background: rgba(255,255,255,.06); font-variant-numeric: tabular-nums; }
+.exec-score.good { color: var(--ok); } .exec-score.meh { color: var(--warn); } .exec-score.bad { color: var(--bad); }
 td.good { color: var(--ok); } td.meh { color: var(--warn); } td.bad { color: var(--bad); }
 table.acts tr[data-id] { cursor: pointer; }
 table.acts tr[data-id]:hover { background: rgba(255,255,255,.04); }

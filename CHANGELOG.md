@@ -76,6 +76,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - Towns have people on the pavements beside the road you ride: most walking up and down, legs swinging, the rest standing facing the road, in all sorts of clothes. A setting turns them off ("People on the pavements in towns"); on by default.
 - Forests have the region's trees, mixed by altitude: Aleppo-style pines and oaks around the Mediterranean, oak woodland and grey pines in California, beech below spruce and fir in the Alps and the Jura, conifers in the Pacific Northwest and the north, eucalypts in Australia. Before, everywhere but Australia had firs. Same number of trees, so no slower.
 - When it rains at the route's place (the weather from Open-Meteo), the roads are wet: the asphalt darker, the grey sky shining on it looking along the road, and puddles off the wheel tracks.
+- Workout execution score: after a workout, a score of 0-100 for how well you rode it, and one for each interval — time within 10 % of the target, and how close each interval's average came. The hard intervals count most.
 
 ### Fixed
 - The START and FINISH arches now stand square across a straight stretch of road, as wide as the road. They used to sit askew over a junction where a route begins or ends with a turn or a short spur, as on Mt Donna Buang.

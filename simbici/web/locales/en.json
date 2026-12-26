@@ -1894,6 +1894,16 @@
     "empty": "No rides yet."
   },
   "activity": {
+    "execution": {
+      "title": "Execution",
+      "excellent": "excellent",
+      "good": "good",
+      "fair": "fair",
+      "hard": "a hard one",
+      "detail": "{pct}% of the time within 10% of the target",
+      "col": "Score",
+      "col_title": "How well this interval was ridden (0-100): time within 10% of the target and how close its average came"
+    },
     "intervals": {
       "title": "Intervals",
       "segment": "Segment",

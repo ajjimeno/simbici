@@ -61,6 +61,23 @@ Rides record when ERG was eased: each second's sample keeps the planned `target`
 summary has `erg_eased_s` and each interval `eased_s`, so a missed interval reads as eased, not
 as a weak one.
 
+## Execution score
+
+After a workout the summary (and the ride's page later) shows how well you rode it: a score of
+0-100 for the workout and for each interval, like Rouvy's or TrainerRoad's.
+
+- An interval's score is 60 % **time in range**: the share of its seconds whose power, smoothed
+  over 3 s so pedal noise doesn't count, was within 10 % of the target (or 15 W for easy
+  targets). The first 7 s after a change of target don't count: legs and trainers take a moment.
+- and 40 % **accuracy**: how close the interval's average came to its target (25 % off or more: 0).
+- The workout's score weights each interval by its length and target watts, so the hard minutes
+  count more than the recoveries. Free-ride segments have no score.
+- 90 and over reads *excellent*, 75 *good*, 55 *fair*, under that *a hard one*: a hint to lower the
+  intensity (or the FTP) next time, not a mark against you.
+
+The summary saves it as `execution` (`score`, `in_range`), and each interval its `score` and
+`in_range`.
+
 ## Workout editor
 
 Workouts → **New workout**, or **Edit** / **Duplicate** on a workout card (built-in workouts are
