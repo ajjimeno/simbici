@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Optional
 from xml.sax.saxutils import escape
 
-from . import config, effort, osm, segments, zones
+from . import config, effort, execution, osm, segments, zones
 from .cornering import CornerLimit
 from .ride_assist import AutoPause, SensorWatch
 from .ble.devices import DeviceManager
@@ -706,6 +706,7 @@ class RideSession:
             **self._variant(),
             **(self.plan.summary(self.distance) if self.plan else {}),
             "segments": self.segment_results(),
+            "execution": execution.workout_score(self.intervals()) if self.workout is not None else None,
             "finish_m": self.ride_length() if self._at_finish() else None,
             "start": self.started_at, "distance_m": snap["distance"], "elapsed_s": snap["elapsed"],
             "moving_s": snap["moving"], "avg_power": snap["avg_power"], "max_power": round(self.max_power),
@@ -776,6 +777,7 @@ class RideSession:
             cads = [x["cadence"] for x in ss if x["cadence"]]
             avg_p = sum(x["power"] for x in ss) / n
             avg_t = sum(tg) / len(tg) if tg else None
+            ex = execution.interval_score([x["power"] for x in ss], [x["target"] for x in ss]) or {}
             out.append({
                 "index": i, "label": seg.label or {"free": "Free ride", "ramp": "Ramp"}.get(seg.kind, "Steady"),
                 "kind": seg.kind, "planned_s": seg.duration, "duration_s": n,
@@ -787,6 +789,7 @@ class RideSession:
                 "avg_cadence": round(sum(cads) / len(cads)) if cads else 0,
                 "distance_m": round(ss[-1]["dist"] - ss[0]["dist"], 1),
                 "eased_s": sum(1 for x in ss if x.get("eased") in ("low", "stopped", "ramp")),
+                "score": ex.get("score"), "in_range": ex.get("in_range"),
             })
         return out
 

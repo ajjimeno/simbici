@@ -16,7 +16,7 @@ SUMMARY = """start distance_m elapsed_s moving_s avg_power max_power paused_s au
 avg_cadence avg_speed_kmh climbed_m kj np if tss ftp weight_kg workout_scale erg_eased_s""".split()
 SAMPLE = "t el ele dist speed power cadence hr grade target seg gear erg_w".split()
 INTERVAL = """index planned_s duration_s start_el end_el target_w avg_power max_power compliance avg_hr
-max_hr avg_cadence distance_m eased_s""".split()
+max_hr avg_cadence distance_m eased_s score in_range""".split()
 
 
 def require(condition):
@@ -34,7 +34,7 @@ def fields(row, numeric, text=()):
     out = {}
     for key in numeric:
         if key in row:
-            out[key] = None if row[key] is None and key in ("target", "target_w", "compliance", "workout_scale") else number(row[key])
+            out[key] = None if row[key] is None and key in ("target", "target_w", "compliance", "workout_scale", "score", "in_range") else number(row[key])
     for key in text:
         if key in row and row[key] is not None:
             value = row[key]
@@ -51,6 +51,9 @@ def parse(raw, now, gps):
     require(re.fullmatch(r"[0-9]{8}-[0-9]{6}", summary.get("id", "")))
     require(now - WINDOW < summary.get("start", 0) <= now)
     require(summary.get("distance_m", -1) >= 0 and summary.get("elapsed_s", -1) >= 0)
+    if "execution" in src:            # a workout's execution score (execution.py), or null
+        ex = src["execution"]
+        summary["execution"] = None if ex is None else fields(ex, ("score", "in_range"))
     for key in ("out_and_back", "partial_summary"):
         if key in src:
             require(type(src[key]) is bool)
