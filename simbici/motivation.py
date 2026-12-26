@@ -27,7 +27,7 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Callable, Iterable, Optional
 
-from . import config
+from . import config, sample_routes
 from .training import CURVE_DURATIONS, TrainingIndex, ftp_test_id
 
 VERSION = 1
@@ -53,7 +53,9 @@ VENTOUX = ("ventoux-bedoin", "ventoux-malaucene", "ventoux-sault")
 # ------------------------------------------------------------ achievements --
 # kind: total (summed over all rides) | single (one ride) | count (rides matching a test) |
 #       climbs (distinct famous climbs, optionally from a set) | power (a power-curve best, W or
-#       W/kg) | weeks (riding-week streak) | goal_week (weekly-goal streak) | goal_month
+#       W/kg) | weeks (riding-week streak) | goal_week (weekly-goal streak) | goal_month |
+#       routes (a collection of sample routes, each ridden to the end: ``among`` lists them,
+#       a tuple in it being one place's alternatives, like either side of a pass)
 @dataclass(frozen=True)
 class Achievement:
     id: str
@@ -118,6 +120,24 @@ ACHIEVEMENTS: list[Achievement] = [
     A("ventoux", "Giant of Provence", "Mont Ventoux, any side", "silver", "Famous climbs", "climbs", 1, among=VENTOUX),
     A("ventoux-3", "Cinglé", "All three sides of Mont Ventoux", "gold", "Famous climbs", "climbs", 3, among=VENTOUX),
     A("stelvio", "Stelvio", "Passo dello Stelvio, either side", "silver", "Famous climbs", "climbs", 1, among=("stelvio-prato", "stelvio-bormio")),
+    # collections of the sample routes (simbici/samples), each ridden to its end
+    A("col-death-ride-passes", "California Alps", "The Death Ride's five climbs: Monitor Pass and Ebbetts Pass from both sides, and Carson Pass",
+      "silver", "Collections", "routes", 5,
+      among=("monitor-pass-east", "monitor-pass-west", "ebbetts-pass-east", "ebbetts-pass-west", "carson-pass")),
+    A("col-death-ride", "Death Ride", "The whole Death Ride course in one ride", "gold", "Collections", "routes", 1, among=("death-ride",)),
+    A("col-bay-area", "Bay Area classics", "Old La Honda, Kings Mountain, Tunitas Creek, Mt Hamilton, Mt Diablo (either gate) and Mt Tamalpais",
+      "silver", "Collections", "routes", 6,
+      among=("old-la-honda", "kings-mountain", "tunitas-creek", "mt-hamilton", ("mt-diablo-north", "mt-diablo-south"), "mt-tamalpais")),
+    A("col-victorian-alps", "Victorian Alps", "Mt Hotham, Falls Creek (either side), Mt Buffalo, Mt Buller, Mt Baw Baw, Lake Mountain and Mt Donna Buang",
+      "gold", "Collections", "routes", 7,
+      among=(("mt-hotham", "mt-hotham-omeo"), ("falls-creek", "falls-creek-back-of-falls"), "mt-buffalo", "mt-buller",
+             "mt-baw-baw", "lake-mountain", "mt-donna-buang")),
+    A("col-mallorca", "Mallorca", "Sa Calobra and Cap de Formentor", "bronze", "Collections", "routes", 2,
+      among=("sa-calobra", "cap-de-formentor")),
+    A("col-castellon", "Castellón", "The Desierto de las Palmas (any way up), the Vilafamés loop and the Onda loop", "bronze",
+      "Collections", "routes", 3,
+      among=(("desierto-de-las-palmas-benicassim", "desierto-de-las-palmas-castellon", "desierto-de-las-palmas-loop"),
+             "castellon-vilafames-loop", "castellon-onda-loop")),
     # power
     A("sprint-1000", "1,000 W sprint", "1,000 W for 5 seconds", "silver", "Power", "power", 1000, "w:5", unit="W"),
     A("wkg20-3", "3 W/kg for 20 min", "Hold 3 W/kg for 20 minutes", "bronze", "Power", "power", 3, "wkg:1200", unit="W/kg"),
@@ -256,20 +276,45 @@ def _next_month(d: date) -> date:
 
 # --------------------------------------------------------- the evaluation --
 
+SAMPLE = "sample:"      # climb_routes' id for a sample route (the "routes" collections)
+
+
 def climb_routes(routes_dir: Optional[Path] = None) -> dict[str, tuple[str, float]]:
-    """route id -> (climb id, route length m), for the routes added from the climb library."""
+    """route id -> (climb id, route length m), for the routes added from the climb library,
+    and (``sample:<file>``, length) for the sample routes (by their name: sample_routes.py)."""
     out = {}
     cid_re, len_re = re.compile(r'"climb_id":"([a-z0-9-]+)"'), re.compile(r'"distance_m":([0-9.]+)')
+    name_re = re.compile(r'"name":\s*"((?:[^"\\]|\\.)*)"')
+    samples = sample_routes.by_name()
     for p in (routes_dir or config.routes_dir()).glob("*.json"):
         try:
             text = p.read_text(encoding="utf-8")
         except OSError:
             continue
+        ln = len_re.search(text)
+        length = float(ln.group(1)) if ln else 0.0
         m = cid_re.search(text)
         if m:
-            ln = len_re.search(text)
-            out[p.stem] = (m.group(1), float(ln.group(1)) if ln else 0.0)
+            out[p.stem] = (m.group(1), length)
+            continue
+        n = name_re.search(text[:2000])
+        try:
+            name = json.loads(f'"{n.group(1)}"') if n else ""
+        except ValueError:
+            name = ""
+        if name in samples:
+            out[p.stem] = (SAMPLE + samples[name], length)
     return out
+
+
+def _famous(c: str) -> bool:
+    return not c.startswith(SAMPLE)
+
+
+def _collected(a: Achievement, done: list[str]) -> int:
+    """How many of a "routes" collection's places were ridden."""
+    got = {c[len(SAMPLE):] for c in done if c.startswith(SAMPLE)}
+    return sum(1 for x in a.among if (set(x) if isinstance(x, tuple) else {x}) & got)
 
 
 def evaluate(rides: list[dict], goals: dict, climbs: dict, today: date) -> dict:
@@ -321,7 +366,9 @@ def evaluate(rides: list[dict], goals: dict, climbs: dict, today: date) -> dict:
                 counts[a.id] += 1
                 if counts[a.id] >= a.target:
                     earn(a, r)
-            elif a.kind == "climbs" and len([c for c in done_climbs if not a.among or c in a.among]) >= a.target:
+            elif a.kind == "climbs" and len([c for c in done_climbs if (c in a.among if a.among else _famous(c))]) >= a.target:
+                earn(a, r)
+            elif a.kind == "routes" and _collected(a, done_climbs) >= a.target:
                 earn(a, r)
             elif a.kind == "power":
                 unit, dur = a.metric.split(":")
@@ -368,7 +415,9 @@ def evaluate(rides: list[dict], goals: dict, climbs: dict, today: date) -> dict:
         if a.kind == "count":
             return [counts[a.id], a.target]
         if a.kind == "climbs":
-            return [len([c for c in done_climbs if not a.among or c in a.among]), a.target]
+            return [len([c for c in done_climbs if (c in a.among if a.among else _famous(c))]), a.target]
+        if a.kind == "routes":
+            return [_collected(a, done_climbs), a.target]
         if a.kind == "power":
             return [round(best_power.get(a.metric, 0.0), 2), a.target]
         if a.kind == "weeks":

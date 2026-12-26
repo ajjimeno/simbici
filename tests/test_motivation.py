@@ -143,6 +143,11 @@ def test_every_achievement_is_earnable():
                          race={"finished": True, "pos": 1, "of": 5}, pacers={"n": 1, "beat": 1},
                          curve=curve(s5=1200, s1200=360), weight_kg=70))
     rides.append(rec(TODAY, distance_m=210_000, climbed_m=8900, seconds=10 * 3600, tss=500))
+    # and every sample route of the collections
+    stems = {y for a in ACHIEVEMENTS if a.kind == "routes" for x in a.among for y in (x if isinstance(x, tuple) else (x,))}
+    for stem in sorted(stems):
+        climbs[f"s-{stem}"] = (f"sample:{stem}", 10_000.0)
+        rides.append(rec(TODAY, distance_m=10_000, route_id=f"s-{stem}"))
     goals = {"week": {"rides": 1}, "month": {"rides": 2}, "since": start.isoformat()}
     e = earned(sorted(rides, key=lambda r: r["date"]), goals, climbs)
     missing = [a.id for a in ACHIEVEMENTS if a.id not in e]
@@ -400,3 +405,24 @@ def test_off_switch(home):
 def test_on_by_default(home):
     from simbici.config import Settings
     assert Settings().motivation_enabled is True
+
+
+def test_collections_of_sample_routes():
+    from simbici.motivation import evaluate
+    climbs = {"m1": ("sample:mallorca-x", 1), "sc": ("sample:sa-calobra", 10_000.0), "cf": ("sample:cap-de-formentor", 20_000.0),
+              "dn": ("sample:mt-diablo-south", 18_000.0)}
+    half = [rec(TODAY, distance_m=12_000, route_id="cf"), rec(TODAY, distance_m=10_000, route_id="sc")]
+    ev = evaluate(half, {}, climbs, TODAY)
+    assert ev["progress"]["col-mallorca"] == [1, 2] and "col-mallorca" not in ev["earned"]   # Formentor not finished
+    assert "famous-climb" not in ev["earned"]                    # samples aren't the famous-climb library
+    ev = evaluate(half + [rec(TODAY, distance_m=19_500, route_id="cf"), rec(TODAY, distance_m=18_000, route_id="dn")], {}, climbs, TODAY)
+    assert "col-mallorca" in ev["earned"]
+    assert ev["progress"]["col-bay-area"] == [1, 6]              # either Diablo gate counts
+
+
+def test_sample_routes_are_known_by_name(tmp_path):
+    from simbici.motivation import climb_routes
+    (tmp_path / "abc.json").write_text(json.dumps({"id": "abc", "name": "Sa Calobra from the port to Coll dels Reis",
+                                                   "distance_m": 10200.5, "points": []}, separators=(",", ":")), encoding="utf-8")
+    (tmp_path / "def.json").write_text(json.dumps({"id": "def", "name": "My commute", "distance_m": 5000, "points": []}, separators=(",", ":")), encoding="utf-8")
+    assert climb_routes(tmp_path) == {"abc": ("sample:sa-calobra", 10200.5)}

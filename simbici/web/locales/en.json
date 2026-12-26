@@ -754,7 +754,8 @@
       "consistency": "Consistency",
       "workouts": "Workouts",
       "racing": "Racing",
-      "habits": "Habits"
+      "habits": "Habits",
+      "collections": "Collections"
     },
     "list": {
       "first-ride": {
@@ -872,6 +873,30 @@
       "stelvio": {
         "name": "Stelvio",
         "desc": "Passo dello Stelvio, either side"
+      },
+      "col-death-ride-passes": {
+        "name": "California Alps",
+        "desc": "The Death Ride's five climbs: Monitor Pass and Ebbetts Pass from both sides, and Carson Pass"
+      },
+      "col-death-ride": {
+        "name": "Death Ride",
+        "desc": "The whole Death Ride course in one ride"
+      },
+      "col-bay-area": {
+        "name": "Bay Area classics",
+        "desc": "Old La Honda, Kings Mountain, Tunitas Creek, Mt Hamilton, Mt Diablo (either gate) and Mt Tamalpais"
+      },
+      "col-victorian-alps": {
+        "name": "Victorian Alps",
+        "desc": "Mt Hotham, Falls Creek (either side), Mt Buffalo, Mt Buller, Mt Baw Baw, Lake Mountain and Mt Donna Buang"
+      },
+      "col-mallorca": {
+        "name": "Mallorca",
+        "desc": "Sa Calobra and Cap de Formentor"
+      },
+      "col-castellon": {
+        "name": "Castellón",
+        "desc": "The Desierto de las Palmas (any way up), the Vilafamés loop and the Onda loop"
       },
       "sprint-1000": {
         "name": "1,000 W sprint",
