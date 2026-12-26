@@ -26,12 +26,12 @@ from itertools import accumulate
 from pathlib import Path
 from typing import Iterable, Optional
 
-from . import config
+from . import config, progression
 
 # the durations of the power curve, in seconds
 CURVE_DURATIONS = [1, 2, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 420, 600,
                    900, 1200, 1800, 2400, 3600]
-INDEX_VERSION = 6          # 6: persistent recording identity
+INDEX_VERSION = 7          # 6: persistent recording identity; 7: progression levels
                            # 5: route finish and average power
                            # 2: route, race, pacer and workout-completion fields (motivation.py)
                            # 3: time in zone; 4: base_workout_id (the library workout a plan
@@ -139,6 +139,7 @@ def ride_record(aid: str, doc: dict) -> dict:
         "route_id": s.get("route_id"), "workout_done": _workout_done(doc),
         "race": _race_brief(s.get("race")), "pacers": _pacer_brief(s.get("pacers")),
         "zones": _zone_seconds(s.get("zones")),
+        "levels": progression.ride_levels(doc.get("samples") or [], s.get("ftp")),
     }
 
 
@@ -512,5 +513,6 @@ def progress(settings, today: Optional[date] = None, index: Optional[TrainingInd
         "estimate": est, "ftp_history": hist.changes[-20:],
         "pmc": chart[-365:], "now": chart[-1] if chart else {"ctl": 0, "atl": 0, "tsb": 0},
         "weekly": weekly_totals(rides, today),
+        "levels": progression.levels(rides, today),
         "index": {**idx.stats, "ms": round((time.perf_counter() - t0) * 1000)},
     }

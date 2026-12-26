@@ -485,3 +485,12 @@ i.dot { display: inline-block; width: 9px; height: 9px; border-radius: 2px; marg
 .look-editor > .look-preview { grid-column: 2; grid-row: 3; position: sticky; top: 8px; }
 .look-editor > .look-locks { grid-column: 1 / -1; grid-row: 4; margin: 0; }
 @media (max-width: 700px) { .look-editor > .look-locks { grid-row: auto; } .look-editor > .look-grid { grid-row: auto; } }
+
+/* progression levels (Progress tab) */
+.tr-levels { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.tr-levels .lv { background: rgba(255,255,255,.05); border-radius: 8px; padding: 8px 10px; display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: baseline; }
+.tr-levels .lv span { font-size: .85rem; opacity: .85; }
+.tr-levels .lv b { font-size: 1.4rem; font-variant-numeric: tabular-nums; }
+.tr-levels .lv i { grid-column: 1 / -1; height: 5px; border-radius: 3px; background: rgba(255,255,255,.1); overflow: hidden; }
+.tr-levels .lv s { display: block; height: 100%; background: var(--ok); }
+.tr-levels .lv.none { opacity: .45; }

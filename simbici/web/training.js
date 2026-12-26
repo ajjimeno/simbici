@@ -78,6 +78,7 @@ export function initTraining({ app, toast, esc, fmtTime, startRide, showActivity
         <div><span>FTP</span><b>${d.ftp} W</b><em>${wkg} W/kg</em></div>
       </div>
       ${ftpBox(est)}${wPrimeBox(est)}
+      ${levelsBox(d.levels)}
       <section class="tr-sec" id="tr-plan">${planHtml()}</section>
       <section class="tr-sec"><div class="tr-head"><h3>${t('progress.curve.title')}</h3>
         <div class="chips">${['w', 'wkg'].map(u => `<button class="chip ${unit === u ? 'on' : ''}" data-unit="${u}">${u === 'w' ? t('progress.curve.watts') : 'W/kg'}</button>`).join('')}</div></div>
@@ -103,6 +104,21 @@ export function initTraining({ app, toast, esc, fmtTime, startRide, showActivity
   }
 
   const methodName = (m) => (m ? tOr(`progress.method.${m === '20min' ? 'min20' : m}`, m) : '');
+  // progression levels (progression.py): 1-10 per zone, from workout intervals ridden well
+  function levelsBox(lv) {
+    if (!lv) return '';
+    const names = { endurance: t('progress.levels.endurance'), tempo: t('progress.levels.tempo'), sweet_spot: t('progress.levels.sweet_spot'),
+      threshold: t('progress.levels.threshold'), vo2max: t('progress.levels.vo2max'), anaerobic: t('progress.levels.anaerobic') };
+    const any = Object.values(lv).some(Boolean);
+    return `<section class="tr-sec"><h3 title="${t('progress.levels.title_hint')}">${t('progress.levels.title')}</h3>
+      ${any ? `<div class="tr-levels">${Object.keys(names).map((k) => {
+        const v = lv[k];
+        return `<div class="lv${v ? '' : ' none'}" title="${v ? t('progress.levels.from', { date: fmtDay(v.date), best: fmt.num(v.best, 1) }) : t('progress.levels.none')}">
+          <span>${names[k]}</span><b>${v ? fmt.num(v.level, 1) : '–'}</b><i><s style="width:${v ? v.level * 10 : 0}%"></s></i></div>`;
+      }).join('')}</div>` : ''}
+      <p class="hint">${t(any ? 'progress.levels.hint' : 'progress.levels.empty')}</p></section>`;
+  }
+
   // an FTP estimate's description, from its method and numbers (the server's English as a fallback)
   const estLabel = (m) => {
     const p = m.params;

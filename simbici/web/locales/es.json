@@ -384,6 +384,20 @@
     "rider_switching": "Cambiando de ciclista: un momento."
   },
   "progress": {
+    "levels": {
+      "title": "Niveles de progresión",
+      "title_hint": "Cuánto ha avanzado tu entrenamiento en cada tipo de esfuerzo, de 1 a 10",
+      "endurance": "Resistencia",
+      "tempo": "Tempo",
+      "sweet_spot": "Sweet spot",
+      "threshold": "Umbral",
+      "vo2max": "VO2máx",
+      "anaerobic": "Anaeróbico",
+      "from": "De tu salida del {date} (entonces nivel {best}; baja poco a poco pasadas dos semanas)",
+      "none": "Ningún intervalo bien hecho en esta zona en los últimos 90 días",
+      "hint": "De los intervalos de entrenamiento que hiciste bien (nota de ejecución 70 o más) en los últimos 90 días: más tiempo e intervalos más largos en una zona suben su nivel. Elige un entrenamiento algo por encima de tu nivel para progresar.",
+      "empty": "Haz entrenamientos para ver tus niveles: cada intervalo bien hecho sube el nivel de su zona."
+    },
     "reading": "Leyendo tus salidas…",
     "off": "Entrenamiento y progreso está desactivado.",
     "form": {

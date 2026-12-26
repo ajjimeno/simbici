@@ -384,6 +384,20 @@
     "rider_switching": "Changing rider: one moment."
   },
   "progress": {
+    "levels": {
+      "title": "Progression levels",
+      "title_hint": "How far your training has come in each kind of effort, 1-10",
+      "endurance": "Endurance",
+      "tempo": "Tempo",
+      "sweet_spot": "Sweet spot",
+      "threshold": "Threshold",
+      "vo2max": "VO2max",
+      "anaerobic": "Anaerobic",
+      "from": "From your ride of {date} (level {best} then; it fades slowly after two weeks)",
+      "none": "No well-ridden workout intervals here in the last 90 days",
+      "hint": "From the workout intervals you rode well (execution score 70+) over the last 90 days: longer and more time in a zone raise its level. Pick a workout a little above your level to progress.",
+      "empty": "Ride workouts to see your levels: each interval you ride well raises the level of its zone."
+    },
     "reading": "Reading your rides…",
     "off": "Training & progress is off.",
     "form": {
