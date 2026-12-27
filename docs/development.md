@@ -155,3 +155,19 @@ Mt Hotham, on a copy of the sample cut there, which reuses the sample's cached s
 from run to run in the road race, so look at the picture and run it again if it isn't right.
 
 Look at every picture before committing it: nothing half-loaded, no overlays left open.
+
+## How heavy the 3D view is
+
+`scripts/bench.py` rides three sample routes (a town, a mountain pass, a coast) at each
+graphics preset and prints, per run, the load time, draw calls, triangles, the JavaScript time
+per frame (update and draw, mean and 95th percentile), geometries, textures and memory:
+
+```bash
+.venv/bin/python scripts/bench.py                                   # all routes and presets
+.venv/bin/python scripts/bench.py --routes ebbetts-pass-east --quality tablet,medium --json out.json
+```
+
+Draw calls, triangles, geometries and textures are the same on any computer, so compare those
+across runs anywhere; the times are this computer's. The first run of a route downloads its
+scenery (`--cache` keeps it). When a load never finishes, it prints the requests still open and
+how long image decoding takes. Put the numbers before and after in any PR about speed.
