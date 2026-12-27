@@ -481,7 +481,7 @@ def test_remote_client_over_http_and_websocket(tmp_path):
             await ctl.signup(eid, "A")
             await ctl.join(eid)
             feed = ctl.feed
-            for _ in range(100):
+            for _ in range(300):        # (up to 15 s: a busy Windows runner has taken more than 5)
                 if feed.status == "connected" and len(feed._samples) >= 2:
                     break
                 await asyncio.sleep(0.05)
