@@ -74,8 +74,8 @@ export const QUALITY = {
   // budget tablets (Amazon Fire, entry Android): coarser terrain and imagery, few trees,
   // no antialiasing, 30 fps
   tablet: { maxBuildings: 2500, buildingGlass: false, nearRadius: 1, farRadius: 1, horizonRadius: 0, coreRadius: -1, treeRadius: 0, shadows: 0, pixelRatio: 0.85,
-            maxTrees: 500, maxBushes: 0, farBlocks: 0, clouds: false, nearSegs: 64, nearImgZ: 15, antialias: false, maxFps: 30, rider: 'medium', signRange: 350, signRes: 0.5 , sleepers: 0 },
-  low:    { nearRadius: 1, farRadius: 1, horizonRadius: 0, coreRadius: -1, treeRadius: 0, shadows: 0,    pixelRatio: 1, maxTrees: 1500, maxBushes: 300, farBlocks: 2500, clouds: false, rider: 'medium', signRange: 500, signRes: 0.5 , sleepers: 0 },
+            maxTrees: 500, maxBushes: 0, maxShoreRocks: 500, farBlocks: 0, clouds: false, nearSegs: 64, nearImgZ: 15, antialias: false, maxFps: 30, rider: 'medium', signRange: 350, signRes: 0.5 , sleepers: 0 },
+  low:    { nearRadius: 1, farRadius: 1, horizonRadius: 0, coreRadius: -1, treeRadius: 0, shadows: 0,    pixelRatio: 1, maxTrees: 1500, maxBushes: 300, maxShoreRocks: 1200, farBlocks: 2500, clouds: false, rider: 'medium', signRange: 500, signRes: 0.5 , sleepers: 0 },
   medium: { nearRadius: 2, farRadius: 2, horizonRadius: 2, coreRadius: 0,  treeRadius: 1, shadows: 1024, pixelRatio: 1.5, maxTrees: 2500, maxBushes: 800, farBlocks: 6000, clouds: true, signRange: 900, signRes: 1 , sleepers: 2.4 },
   high:   { nearRadius: 2, farRadius: 3, horizonRadius: 2, coreRadius: 1,  treeRadius: 1, shadows: 2048, pixelRatio: 2, maxTrees: 3500, maxBushes: 1500, farBlocks: 12000, clouds: true, signRange: 1400, signRes: 1 , sleepers: 1.6 },
 };
@@ -2331,7 +2331,8 @@ export class World {
     const px = t.shoreMask, b = t.bounds;
     if (!px || !t.dem || !this.q.maxTrees) return;
     const rocks = [], W = (b.x1 - b.x0) / 256, H = (b.z1 - b.z0) / 256;
-    for (let j = 1; j < 255 && rocks.length < 2500; j++) for (let i = 1; i < 255; i++) {
+    const most = this.q.maxShoreRocks ?? 2500;     // per tile (a long rocky shore fills it)
+    for (let j = 1; j < 255 && rocks.length < most; j++) for (let i = 1; i < 255; i++) {
       const q = (j * 256 + i) * 4, sea = px[q + 2];
       if (sea < 24 || sea > 232 || px[q + 1] > 30) continue;
       let sand = false;

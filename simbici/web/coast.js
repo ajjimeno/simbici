@@ -44,7 +44,8 @@ export function pierGeometry(areas, lines, base = 0) {
   const decks = [], posts = [];
   const y = base + DECK_Y;
   const post = (x, z) => {
-    const p = new THREE.CylinderGeometry(0.14, 0.16, DECK_Y + 2.5, 6);
+    // five sides and no ends (its top is under the deck, its foot under water): 10 triangles, not 24
+    const p = new THREE.CylinderGeometry(0.14, 0.16, DECK_Y + 2.5, 5, 1, true);
     p.translate(x, base + (DECK_Y - 2.5) / 2, z);
     posts.push(p.toNonIndexed());
   };

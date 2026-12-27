@@ -170,4 +170,5 @@ per frame (update and draw, mean and 95th percentile), geometries, textures and 
 Draw calls, triangles, geometries and textures are the same on any computer, so compare those
 across runs anywhere; the times are this computer's. The first run of a route downloads its
 scenery (`--cache` keeps it). When a load never finishes, it prints the requests still open and
-how long image decoding takes. Put the numbers before and after in any PR about speed.
+how long image decoding takes. `--breakdown` lists the parts of the scene with the most triangles
+(by the property of the world that holds their material). Put the numbers before and after in any PR about speed.

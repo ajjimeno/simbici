@@ -50,6 +50,8 @@ release it becomes that version's section. Don't edit this file by hand.
 ### Changed
 - Time & food counts altitude: up high you hold less power (about 12 % less at 2,000 m if you live low, 8 % if you're used to it), so mountain passes take longer and a target time needs more effort. Choose "I live low", "Used to it" or "Not counted".
 - The haze thins with height, as the air does: from high on a long climb the distant mountains are clearer, and looking down the valleys keep more of their haze. At the route's start, where the weather's visibility is measured, it is as before.
+- Lighter coast for tablets and phones: harbour posts take 10 triangles instead of 24 (no ends: those are under the deck and the water) and the tablet and low presets place fewer shore rocks (500 and 1200 a tile, was 2500). On the Castellón route the tablet preset draws 16% fewer triangles.
+- `scripts/bench.py --breakdown` lists the parts of the scene with the most triangles.
 - Birds: small flocks wheel over the land ahead, beating their wings and gliding (none in rain or snow).
 - Climbs are called by the pass or peak at their top (from OpenStreetMap: "Monitor Pass", "Col de la Faucille") instead of "Climb 3", on the climb panel, the summit signs, Time & food and the climbs table.
 - The ride summary's climbs table has a Plan column: each climb's Time & food estimate at your chosen effort, and how far ahead or behind you rode it.
