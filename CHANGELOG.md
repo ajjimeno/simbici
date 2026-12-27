@@ -53,6 +53,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - Lighter coast for tablets and phones: harbour posts take 10 triangles instead of 24 (no ends: those are under the deck and the water) and the tablet and low presets place fewer shore rocks (500 and 1200 a tile, was 2500). On the Castellón route the tablet preset draws 16% fewer triangles.
 - `scripts/bench.py --breakdown` lists the parts of the scene with the most triangles.
 - Birds: small flocks wheel over the land ahead, beating their wings and gliding (none in rain or snow).
+- Parked cars further than 150 m are drawn without their wheels and roof (24 triangles instead of 84): on Beach Road the cars take 70% fewer triangles.
 - Climbs are called by the pass or peak at their top (from OpenStreetMap: "Monitor Pass", "Col de la Faucille") instead of "Climb 3", on the climb panel, the summit signs, Time & food and the climbs table.
 - The ride summary's climbs table has a Plan column: each climb's Time & food estimate at your chosen effort, and how far ahead or behind you rode it.
 - The ground within 50 m of the rider is sharper: grass gets tufts (dark clumps, lighter yellow-green tips) and bare ground a fine grit, where the aerial photo was a smooth smear.
