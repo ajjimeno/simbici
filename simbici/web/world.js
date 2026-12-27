@@ -67,7 +67,7 @@ const TWO_R = 2 * 6371000;   // for the Earth-curvature drop, d^2 / 2R (about 50
 // Trees: full crowns within treeHiM metres of the camera (at most treeHiMax of them: the
 // distance shrinks when a forest has more), a low-poly crown beyond, and past treeThinM only
 // every other tree.
-const TREE_LOD = { treeHiM: 280, treeHiMax: 1500, treeThinM: 1100 };
+const TREE_LOD = { treeHiM: 280, treeHiMax: 1500, treeThinM: 1100, treeFullM: 90 };   // treeFullM: the finest crown within
 const TREES_NEAR_M = 150;   // a tile's trees within this of the road come first (makeTrees)
 const ORIGIN = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
 export const QUALITY = {
@@ -1574,6 +1574,12 @@ function shadeCrown(pos) {
 // Open, clumpy canopy: Australian eucalypts. Unit size, centred on the crown.
 function eucalyptCrown() {
   return mergeParts([[0, 0, 0, 1], [0.55, 0.3, 0.2, 0.7], [-0.5, 0.25, -0.3, 0.75], [0.1, 0.7, -0.1, 0.6], [-0.2, -0.25, 0.5, 0.6]], 0.35);
+}
+
+// The same five lumps, coarser, for trees in the middle distance (100 triangles instead of 400:
+// past ~90 m the finer facets don't show).
+function eucalyptCrownMid() {
+  return mergeParts([[0, 0, 0, 1], [0.55, 0.3, 0.2, 0.7], [-0.5, 0.25, -0.3, 0.75], [0.1, 0.7, -0.1, 0.6], [-0.2, -0.25, 0.5, 0.6]], 0.35, 0);
 }
 
 // The same crown for trees in the distance: two coarse lumps (40 triangles instead of 400).
@@ -3559,7 +3565,8 @@ export class World {
   // Trees mapped one by one (street and park trees, rows of them): broadleaf unless mapped
   // needle-leaved, their mapped height or a street tree's. A trunk and the full crown each.
   mappedTrees(list, t) {
-    const kit = this.treeKit(), crowns = this.crowns, out = [];
+    this.treeKit();
+    const out = [];
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
     for (const needle of [0, 1]) {
       const these = list.filter((tr) => tr[3] === needle);
@@ -3568,23 +3575,25 @@ export class World {
       // a broadleaf street or park tree loses its leaves where the region's own broadleaf trees do
       // (planes and limes in the Jura; not Mallorca's or Victoria's evergreens)
       const bare = !needle && (treeMix(this.treeRegion, 500).broadleaf || 0) >= 0.4;
-      const trunks = new THREE.InstancedMesh(bare ? kit.bareTrunkG : kit.trunkG, kit.trunk, n);
-      const crown = new THREE.InstancedMesh(needle ? crowns.conifer : crowns.eucalypt, bare ? kit.bare : kit.crown, n);
-      crown.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3);
+      const d = { n, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n),
+        trunk: new Float32Array(16 * n), crown: new Float32Array(16 * n), col: new Float32Array(3 * n) };
       these.forEach(([x, z, h0], i) => {
         const r = (((Math.floor(x * 7.3) * 73856093) ^ (Math.floor(z * 5.1) * 19349663)) >>> 0) / 4294967296;
         const h = h0 > 0 ? h0 : needle ? 12 + 6 * r : 7 + 5 * r;
         const y = this.groundAt(x, z, t);
         q.setFromAxisAngle(up, r * 6.28);
-        m.compose(p.set(x, y - 0.5, z), q, s.set(0.8, h * 0.62, 0.8)); trunks.setMatrixAt(i, m);
+        d.x[i] = x; d.y[i] = y; d.z[i] = z;
+        m.compose(p.set(x, y - 0.5, z), q, s.set(0.8, h * 0.62, 0.8)).toArray(d.trunk, 16 * i);
         if (needle) { const rad = h * 0.18; m.compose(p.set(x, y + h * 0.18, z), q, s.set(rad * 2, h * 0.85, rad * 2)); }
         else { const rad = Math.max(1.8, h * 0.3); m.compose(p.set(x, y + h * 0.7, z), q, s.set(rad, rad * (0.8 + 0.3 * r), rad)); }
-        crown.setMatrixAt(i, m);
+        m.toArray(d.crown, 16 * i);
         if (needle) col.setHSL(0.3 + r * 0.06, 0.28, 0.13 + r * 0.04); else col.setHSL(0.22 + r * 0.07, 0.38, 0.2 + r * 0.07);
-        crown.setColorAt(i, col);
+        col.toArray(d.col, 3 * i);
       });
-      for (const o of [trunks, crown]) { o.castShadow = true; o.computeBoundingSphere(); out.push(o); }
-      if (bare && this.leafU.value >= 0.5) crown.castShadow = false;
+      // drawn by distance like the forest's (updateTreeLod): a street tree 500 m off is 40 triangles, not 400
+      this.treeLodMeshes(d, !!needle, bare);
+      (t.mappedLod ??= []).push(d);
+      out.push(...d.meshes);
     }
     return out;
   }
@@ -4135,6 +4144,7 @@ export class World {
     const k = this.treeKind;
     this.crowns ??= { eucalypt: eucalyptCrown(), conifer: coniferCrown() };
     this.crownsLo ??= { eucalypt: eucalyptCrownLo(), conifer: coniferCrownLo() };
+    this.crownsMid ??= { eucalypt: eucalyptCrownMid(), conifer: this.crowns.conifer };   // (a cone is light already)
     if (!this.treeMats) {
       const trunkG = new THREE.CylinderGeometry(0.16, 0.32, 1, 6, 1, true); trunkG.translate(0, 0.5, 0);
       this.treeMats = { trunkG, bareTrunkG: bareTrunk(), trunk: new THREE.MeshLambertMaterial({ color: 0x8f8373 }),   // grey-brown bark
@@ -4385,19 +4395,28 @@ export class World {
       // the kind's colour, lighter where the imagery under the tree is
       col.setHSL(sh.hsl[0], sh.hsl[1], sh.hsl[2] + lum * sh.lumK).toArray(d.col, 3 * i);
     });
-    const hiG = cone ? this.crowns.conifer : this.crowns.eucalypt, loG = cone ? this.crownsLo.conifer : this.crownsLo.eucalypt;
+    return this.treeLodMeshes(d, cone, bare);
+  }
+
+  // A group's meshes, filled by updateTreeLod by distance from the camera: the trunks and the
+  // full crowns near, the coarser crowns (with trunks) further, the low-poly crowns beyond.
+  // d: { n, x, y, z, trunk (matrices), crown (matrices), col }.
+  treeLodMeshes(d, cone, bare) {
+    const kit = this.treeKit(), n = d.n, k = cone ? 'conifer' : 'eucalypt';
     const trunks = new THREE.InstancedMesh(bare ? kit.bareTrunkG : kit.trunkG, kit.trunk, n);
     const cm = bare ? kit.bare : kit.crown;
-    const hi = new THREE.InstancedMesh(hiG, cm, n), lo = new THREE.InstancedMesh(loG, cm, n);
-    for (const c of [hi, lo]) c.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3);
+    const hi = new THREE.InstancedMesh(this.crowns[k], cm, n), lo = new THREE.InstancedMesh(this.crownsLo[k], cm, n);
+    const mid = new THREE.InstancedMesh(this.crownsMid[k], cm, n);
+    for (const c of [hi, mid, lo]) c.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3);
     // one bounding sphere for the group (the counts change, the sphere needn't)
     lo.instanceMatrix.array.set(d.crown); lo.computeBoundingSphere();
     const sph = lo.boundingSphere.clone(); sph.radius += 40;
-    for (const c of [trunks, hi, lo]) { c.boundingSphere = sph.clone(); c.count = 0; c.instanceMatrix.setUsage(THREE.DynamicDrawUsage); }
+    for (const c of [trunks, hi, mid, lo]) { c.boundingSphere = sph.clone(); c.count = 0; c.instanceMatrix.setUsage(THREE.DynamicDrawUsage); }
     trunks.castShadow = true;
-    hi.castShadow = !bare || this.leafU.value < 0.5;   // (bare twigs: only the trunk's shadow; far crowns are outside the shadow box anyway)
+    hi.castShadow = mid.castShadow = !bare || this.leafU.value < 0.5;   // (bare twigs: only the trunk's shadow; far crowns are outside the shadow box anyway)
     lo.castShadow = false;
-    d.meshes = [trunks, hi, lo];
+    d.meshes = [trunks, hi, lo, mid];
+    this.treeLodAt = null;     // sorted at the next frame
     return d;
   }
 
@@ -4455,32 +4474,42 @@ export class World {
     (this.treeLodAt ??= new THREE.Vector3()).copy(c);
     const L = { ...TREE_LOD, ...this.q };
     this.treeHiR ??= L.treeHiM;
-    const hiR2 = this.treeHiR ** 2, thinR2 = L.treeThinM ** 2;
+    const hiR2 = this.treeHiR ** 2, thinR2 = L.treeThinM ** 2, fullR2 = Math.min(L.treeFullM, this.treeHiR) ** 2;
     let hiTotal = 0;
     for (const t of this.near.values()) {
-      if (!t.treeData || !t.trees) continue;
-      for (const d of t.treeData) {
-        const [trunks, hi, lo] = d.meshes;
-        if (!trunks.visible) continue;
-        const tm = trunks.instanceMatrix.array, hm = hi.instanceMatrix.array, lm = lo.instanceMatrix.array;
-        const hc = hi.instanceColor.array, lc = lo.instanceColor.array;
-        let nh = 0, nl = 0;
+      // the forest's groups, and the mapped trees' (street and park trees: roadside or town);
+      // a mapped group is forgotten once its meshes have left the scene
+      if (t.mappedLod) t.mappedLod = t.mappedLod.filter((d) => d.meshes[0].parent || !d.shown);
+      const groups = [...(t.trees && t.treeData || []), ...(t.mappedLod || [])];
+      for (const d of groups) {
+        const [trunks, hi, lo, mid] = d.meshes;
+        if (!trunks.visible || !trunks.parent) continue;
+        d.shown = true;
+        const tm = trunks.instanceMatrix.array, hm = hi.instanceMatrix.array, lm = lo.instanceMatrix.array, mm = mid.instanceMatrix.array;
+        const hc = hi.instanceColor.array, lc = lo.instanceColor.array, mc = mid.instanceColor.array;
+        let nt = 0, nh = 0, nm = 0, nl = 0;
         for (let i = 0; i < d.n; i++) {
           const dx = d.x[i] - c.x, dz = d.z[i] - c.z, r2 = dx * dx + dz * dz;
           if (r2 < hiR2) {
-            tm.set(d.trunk.subarray(16 * i, 16 * i + 16), 16 * nh);
-            hm.set(d.crown.subarray(16 * i, 16 * i + 16), 16 * nh);
-            hc.set(d.col.subarray(3 * i, 3 * i + 3), 3 * nh); nh++;
+            tm.set(d.trunk.subarray(16 * i, 16 * i + 16), 16 * nt); nt++;
+            if (r2 < fullR2) {
+              hm.set(d.crown.subarray(16 * i, 16 * i + 16), 16 * nh);
+              hc.set(d.col.subarray(3 * i, 3 * i + 3), 3 * nh); nh++;
+            } else {
+              mm.set(d.crown.subarray(16 * i, 16 * i + 16), 16 * nm);
+              mc.set(d.col.subarray(3 * i, 3 * i + 3), 3 * nm); nm++;
+            }
           } else if (r2 < thinR2 || !(i & 1)) {
             lm.set(d.crown.subarray(16 * i, 16 * i + 16), 16 * nl);
             lc.set(d.col.subarray(3 * i, 3 * i + 3), 3 * nl); nl++;
           }
         }
-        trunks.count = hi.count = nh; lo.count = nl;
-        for (const [a, k, len] of [[trunks.instanceMatrix, nh, 16], [hi.instanceMatrix, nh, 16], [hi.instanceColor, nh, 3], [lo.instanceMatrix, nl, 16], [lo.instanceColor, nl, 3]]) {
+        trunks.count = nt; hi.count = nh; mid.count = nm; lo.count = nl;
+        for (const [a, k, len] of [[trunks.instanceMatrix, nt, 16], [hi.instanceMatrix, nh, 16], [hi.instanceColor, nh, 3],
+                                   [mid.instanceMatrix, nm, 16], [mid.instanceColor, nm, 3], [lo.instanceMatrix, nl, 16], [lo.instanceColor, nl, 3]]) {
           a.clearUpdateRanges(); a.addUpdateRange(0, Math.max(1, k) * len); a.needsUpdate = true;
         }
-        hiTotal += nh;
+        hiTotal += nt;
       }
     }
     // keep the full crowns within budget: pull the distance in when over, let it grow back
