@@ -110,12 +110,12 @@ async def main(a) -> list[dict]:
     cache = Path(a.cache)
     cache.mkdir(parents=True, exist_ok=True)
     (home / "cache").symlink_to(cache.resolve(), target_is_directory=True)
-    (home / "companion.json").write_text(json.dumps({"enabled": False, "port": free_port()}))
+    (home / "companion.json").write_text(json.dumps({"enabled": False, "port": free_port()}), encoding="utf-8")
     port = free_port()
     base = f"http://127.0.0.1:{port}"
     env = dict(os.environ, SIMBICI_HOME=str(home), SIMBICI_COMPANION_BIND="127.0.0.1", SIMBICI_KEEP_AWAKE="off", SIMBICI_SAMPLES="0")
     srv = _spawn([sys.executable, "-m", "simbici", "-v", "serve", "--sim", "--no-browser", "--port", str(port)],
-                 env=env, cwd=ROOT, stdout=open(work / "server.log", "w"), stderr=subprocess.STDOUT)
+                 env=env, cwd=ROOT, stdout=open(work / "server.log", "w", encoding="utf-8"), stderr=subprocess.STDOUT)
     b = None
     rows = []
     try:
@@ -160,4 +160,4 @@ if __name__ == "__main__":
     a = ap.parse_args()
     rows = asyncio.run(main(a))
     if a.json:
-        Path(a.json).write_text(json.dumps(rows, indent=1))
+        Path(a.json).write_text(json.dumps(rows, indent=1), encoding="utf-8")
