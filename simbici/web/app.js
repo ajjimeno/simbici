@@ -100,6 +100,10 @@ function connectWs() {
   ws.onopen = () => {
     const again = connectWs.opened; connectWs.opened = true;
     connectWs.lost = false;
+    // ended the ride on a socket that had already died (the server drops a page too busy to read
+    // for SEND_TIMEOUT_S): the end never arrived, so it goes again (once ended, the server
+    // answers a second end with an empty "finished")
+    if (again && app.riding && app.endSent && sendEnd.cmd && !outbox.includes(sendEnd.cmd)) outbox.push(sendEnd.cmd);
     while (outbox.length && ws.readyState === 1) ws.send(outbox.shift());
     handlebar?.connected(again);
   };
@@ -2030,7 +2034,9 @@ function noSession() {
 // to end the ride), offer the way out instead of leaving the rider stuck.
 function sendEnd(discard = false) {
   app.endSent = true;
-  send({ cmd: 'end', ...(discard ? { discard: true } : {}) });
+  const cmd = { cmd: 'end', ...(discard ? { discard: true } : {}) };
+  sendEnd.cmd = JSON.stringify(cmd);
+  send(cmd);
   clearTimeout(sendEnd.t);
   const ride = app.rideOpenedAt;
   sendEnd.t = setTimeout(async () => {

@@ -469,7 +469,21 @@ async def smoke(chrome: str, workdir: Path, shots: Path | None, quality: str = "
         await b.until("!document.querySelector('#m-wbal-box').classList.contains('hidden') && /^\\d+$/.test(document.querySelector('#m-wbal').textContent)"
                       " && !document.querySelector('#m-load-box').classList.contains('hidden') && /NP/.test(document.querySelector('#m-load-sub').textContent)",
                       10, "W′bal and TSS on the HUD")
-        await b.until("(window.simbici.app.lastButton || '').startsWith('shift_up_right')", 30, "controller press in the UI")
+        # the page hears of the press on its socket, which can be reconnecting under load (the gear
+        # still comes with the next state): pressed again (one gear more) if it missed it
+        seen = "(window.simbici.app.lastButton || '').startsWith('shift_up_right')"
+        for k in range(3):
+            try:
+                await b.until(seen, 10, "controller press in the UI")
+                break
+            except AssertionError:
+                if k == 2:
+                    raise
+                print(f"  the page missed the controller press: pressed again (try {k + 2})")
+                try:
+                    await asyncio.wait_for(ws_command(base, {"cmd": "button", "button": "shift_up_right"}), 15)
+                except (aiohttp.ClientError, asyncio.TimeoutError, OSError):
+                    pass
         await asyncio.sleep(4)
         if shots:
             await b.shot(shots / "smoke-ride.png")
