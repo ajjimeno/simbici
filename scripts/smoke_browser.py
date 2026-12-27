@@ -154,7 +154,10 @@ class Browser:
 
     def __init__(self, chrome: str, workdir: Path, size: str = "1600,900", gl: str = "swiftshader"):
         self.port = free_port()
-        angle = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] if gl == "swiftshader" else ["--enable-gpu"]
+        # (software compositing too: on WSL the compositor otherwise goes through the shared GPU, and a
+        # busy GPU, e.g. a training job, stalls the page for seconds)
+        angle = (["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-gpu-compositing"] if gl == "swiftshader"
+                 else ["--enable-gpu"])
         self.proc = _spawn([chrome, "--headless=new", f"--remote-debugging-port={self.port}", "--no-sandbox",
                                       *angle, "--ignore-gpu-blocklist",
                                       # don't wait for a desktop keyring over D-Bus: with a session bus but no
@@ -1073,6 +1076,10 @@ async def handlebar_step(b: Browser, shots: Path | None) -> None:
     await b.js("""const w = new WebSocket(`ws://${location.host}/ws`); await new Promise(r => w.onopen = r);
       for (const _ of [1, 2]) w.send(JSON.stringify({ cmd: 'button', button: 'a' }));
       await new Promise(r => setTimeout(r, 600)); w.close();""")
+    # one row goes (in its own time on a busy computer), and the second A doesn't take another
+    gone = f"document.querySelectorAll('#pacer-dialog [data-act=del]').length <= {rows - 1}"
+    await b.until(gone, 10, "a pacer removed by A")
+    await asyncio.sleep(1)
     left = await b.js("return document.querySelectorAll('#pacer-dialog [data-act=del]').length;")
     assert left == rows - 1, f"A twice on remove: {rows} pacers, now {left}"
     await press("b")
