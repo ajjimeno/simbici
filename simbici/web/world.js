@@ -67,6 +67,7 @@ const TWO_R = 2 * 6371000;   // for the Earth-curvature drop, d^2 / 2R (about 50
 // Trees: full crowns within treeHiM metres of the camera (at most treeHiMax of them: the
 // distance shrinks when a forest has more), a low-poly crown beyond, and past treeThinM only
 // every other tree.
+const CAR_FULL_M = 150;      // parked cars further than this: no wheels or roof (updateCarLod)
 const TREE_LOD = { treeHiM: 280, treeHiMax: 1500, treeThinM: 1100, treeFullM: 90 };   // treeFullM: the finest crown within
 const TREES_NEAR_M = 150;   // a tile's trees within this of the road come first (makeTrees)
 const ORIGIN = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
@@ -3678,12 +3679,13 @@ export class World {
     for (const m of t.roads || []) { this.scene.remove(m); m.geometry.dispose(); }
     t.roads = null;
     if (t.cars) { this.scene.remove(t.cars); t.cars.dispose(); t.cars = null; }
+    if (t.carsLo) { this.scene.remove(t.carsLo); t.carsLo.dispose(); t.carsLo = null; t.carData = null; }
   }
 
   // Cars on or off (the setting "cars"): the parked ones and the traffic.
   setCars(on) {
     this.carsOn = !!on;
-    for (const t of this.near.values()) if (t.cars) t.cars.visible = this.carsOn;
+    for (const t of this.near.values()) if (t.cars) t.cars.visible = t.carsLo.visible = this.carsOn;
     if (this.trafficMesh && !this.carsOn) this.trafficMesh.visible = false;
   }
 
@@ -3810,17 +3812,23 @@ export class World {
     }
   }
 
-  // The cars' one merged geometry (cars.js carParts) and material, made once.
+  // The cars' one merged geometry (cars.js carParts) and material, made once; lo: the body and
+  // the cabin only (24 triangles instead of 84), for cars further than CAR_FULL_M.
   carKitGet() {
     if (!this.carKit) {
-      const gs = carParts().map(({ size, at, shade }) => {
-        const g = new THREE.BoxGeometry(...size).translate(...at);
-        const n = g.attributes.position.count;
-        g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(shade), 3));
-        return g;
-      });
-      this.carKit = { geo: mergeGeometries(gs), mat: new THREE.MeshLambertMaterial({ vertexColors: true }) };
-      gs.forEach((g) => g.dispose());
+      const merge = (parts) => {
+        const gs = parts.map(({ size, at, shade }) => {
+          const g = new THREE.BoxGeometry(...size).translate(...at);
+          const n = g.attributes.position.count;
+          g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(shade), 3));
+          return g;
+        });
+        const geo = mergeGeometries(gs);
+        gs.forEach((g) => g.dispose());
+        return geo;
+      };
+      const parts = carParts();
+      this.carKit = { geo: merge(parts), lo: merge(parts.slice(0, 2)), mat: new THREE.MeshLambertMaterial({ vertexColors: true }) };
     }
     return this.carKit;
   }
@@ -3922,8 +3930,9 @@ export class World {
   makeTileCars(t) {
     const b = t.bounds, mine = (this.cars || []).filter(([x, z]) => x >= b.x0 && x < b.x1 && z >= b.z0 && z < b.z1);
     if (!mine.length) return;
-    const kit = this.carKitGet();
-    const im = new THREE.InstancedMesh(kit.geo, kit.mat, mine.length);
+    const kit = this.carKitGet(), n = mine.length;
+    const im = new THREE.InstancedMesh(kit.geo, kit.mat, n), lo = new THREE.InstancedMesh(kit.lo, kit.mat, n);
+    const d = { n, x: new Float32Array(n), z: new Float32Array(n), m: new Float32Array(16 * n), col: new Float32Array(3 * n), hi: im, lo };
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YXZ'), p = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), c = new THREE.Color();
     mine.forEach(([x, z, yaw, col, ry, slope], i) => {
       let y, pitch;
@@ -3938,12 +3947,20 @@ export class World {
       }
       e.set(-pitch, yaw, 0);
       m.compose(p.set(x, y, z), q.setFromEuler(e), one);
-      im.setMatrixAt(i, m);
-      im.setColorAt(i, c.setHex(CAR_COLOURS[col]));
+      im.setMatrixAt(i, m); m.toArray(d.m, 16 * i);
+      im.setColorAt(i, c.setHex(CAR_COLOURS[col])); c.toArray(d.col, 3 * i);
+      d.x[i] = x; d.z[i] = z;
     });
+    lo.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3);
+    // one bounding sphere for both (the counts change with the camera, the sphere needn't)
+    im.computeBoundingSphere(); lo.boundingSphere = im.boundingSphere.clone();
+    for (const k of [im, lo]) k.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     im.castShadow = true; im.receiveShadow = true;
-    im.visible = this.carsOn !== false;
-    this.scene.add(im); t.cars = im;
+    lo.castShadow = false; lo.receiveShadow = true;      // (far: outside the shadow box anyway)
+    lo.count = 0;
+    im.visible = lo.visible = this.carsOn !== false;
+    this.scene.add(im, lo); t.cars = im; t.carsLo = lo; t.carData = d;
+    this.carLodAt = null;      // sorted at the next frame
   }
 
   nearMaterial(map, sea, fields = fieldTexture(null)) {
@@ -4516,6 +4533,30 @@ export class World {
     this.treeHiR = hiTotal > L.treeHiMax ? Math.max(60, this.treeHiR * 0.8) : Math.min(L.treeHiM, this.treeHiR * 1.1);
   }
 
+  // Parked cars by distance from the camera: whole within CAR_FULL_M, the body and cabin beyond.
+  // Re-sorted when the camera has moved 20 m.
+  updateCarLod() {
+    const c = this.camera.position;
+    if (this.carLodAt && (c.x - this.carLodAt.x) ** 2 + (c.z - this.carLodAt.z) ** 2 < 400) return;
+    (this.carLodAt ??= new THREE.Vector3()).copy(c);
+    const full2 = CAR_FULL_M ** 2;
+    for (const t of this.near.values()) {
+      const d = t.carData;
+      if (!d) continue;
+      const hm = d.hi.instanceMatrix.array, lm = d.lo.instanceMatrix.array, hc = d.hi.instanceColor.array, lc = d.lo.instanceColor.array;
+      let nh = 0, nl = 0;
+      for (let i = 0; i < d.n; i++) {
+        const dx = d.x[i] - c.x, dz = d.z[i] - c.z, src = d.m.subarray(16 * i, 16 * i + 16), col = d.col.subarray(3 * i, 3 * i + 3);
+        if (dx * dx + dz * dz < full2) { hm.set(src, 16 * nh); hc.set(col, 3 * nh); nh++; }
+        else { lm.set(src, 16 * nl); lc.set(col, 3 * nl); nl++; }
+      }
+      d.hi.count = nh; d.lo.count = nl;
+      for (const [a, k, len] of [[d.hi.instanceMatrix, nh, 16], [d.hi.instanceColor, nh, 3], [d.lo.instanceMatrix, nl, 16], [d.lo.instanceColor, nl, 3]]) {
+        a.clearUpdateRanges(); a.addUpdateRange(0, Math.max(1, k) * len); a.needsUpdate = true;
+      }
+    }
+  }
+
   // Cut a hole in a coarse ring where the finer ring around the rider is fully loaded.
   updateHole() {
     if (this.riderTile) this.cutHole(this.near, NEAR_Z, this.q.nearRadius, this.riderTile, this.holeU, 1);
@@ -4727,6 +4768,7 @@ export class World {
       // at the wrong size, a near one filling the screen
       if (this.raceTags) { placeLabels(this.camera, this.renderer, this.raceTags); this.raceTags = null; }
       this.updateTreeLod();
+      this.updateCarLod();
       this.updateClimbSigns(dt);
       this.placeSunLight(rp, subj ? subj.dir : dir);
     }
