@@ -1145,7 +1145,7 @@ async def race_step(b: Browser, route_ids: list, shots: Path | None) -> None:
     # the shortest sample route: the bots must still be racing when we watch
     rid = await b.js("return [...window.simbici.app.routes].sort((a, b) => a.distance_m - b.distance_m)[0].id;")
     ev = await b.js(f"""const r = await fetch('/api/race/events', {{ method: 'POST', headers: {{ 'Content-Type': 'application/json' }},
-      body: JSON.stringify({{ name: 'Smoke race', route_id: '{rid}', start_in_s: 25, bots_per_category: 8, format: 'road' }}) }});
+      body: JSON.stringify({{ name: 'Smoke race', route_id: '{rid}', start_in_s: 60, bots_per_category: 8, format: 'road' }}) }});
       return [r.status, await r.json()];""")
     assert ev[0] == 201, f"event not created: {ev}"
     eid = ev[1]["event"]["id"]
@@ -1191,7 +1191,7 @@ async def race_step(b: Browser, route_ids: list, shots: Path | None) -> None:
         await b.shot(shots / "race-waiting.png")
     # the gun: the race clock starts our ride
     await b.until("window.simbici.app.last.state === 'riding' && window.simbici.app.last.race"
-                  " && window.simbici.app.last.race.phase === 'racing'", 60, "the ride to start on the gun")
+                  " && window.simbici.app.last.race.phase === 'racing'", 120, "the ride to start on the gun")
     await b.until("window.simbici.app.last.race.riders.filter(r => r.state === 'racing' && r.distance > 20).length >= 20",
                   60, "bots racing")
     drawn = await b.js("""const w = window.simbici.world, rs = [...w.racers.values()];
