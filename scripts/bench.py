@@ -9,8 +9,9 @@ Draw calls, triangles, geometries and textures are what the scene asks of the gr
 the same on any computer, so they compare runs anywhere (this one renders in software). The
 times are this computer's JavaScript per frame: ``update`` (everything but drawing: riders,
 scenery streaming, camera) and ``draw`` (three.js preparing and sending the frame), mean and
-95th percentile. ``load`` is from the ride starting to nothing left loading (scenery from the
-cache after the first run). The scenery is kept in a cache of its own between runs
+95th percentile. ``first`` is from the ride starting to the first picture (no tile loading),
+``load`` to nothing left loading, the nearby imagery sharpened too (scenery from the cache after
+the first run). The scenery is kept in a cache of its own between runs
 (``--cache``), so only the first run of a route waits for OpenStreetMap.
 """
 from __future__ import annotations
@@ -89,8 +90,15 @@ async def bench_one(b: Browser, base: str, work: Path, route: str, quality: str,
     await s.select_route(route)
     t0 = time.time()
     await s.ride()
-    try:
-        await s.settled("load", 3.0, a_timeout)
+    first, first_imgs = None, None       # the first picture: no tile loading, the Loading box gone
+    while time.time() - t0 < a_timeout:
+        if await b.js("return !window.simbici.world.loading && document.querySelector('#loading').classList.contains('hidden');"):
+            first = round(time.time() - t0, 1)
+            first_imgs = await b.js("return window.__decode.length;")   # images decoded by then (any computer)
+            break
+        await asyncio.sleep(0.5)
+    try:                                 # ... and everything, the nearby imagery sharpened too
+        await s.settled("load", 3.0, max(1.0, a_timeout - (time.time() - t0)))
         load = round(time.time() - t0 - 3.0, 1)
     except AssertionError as e:          # measured anyway; the row says what never finished
         print(f"  {e}", flush=True)
@@ -100,7 +108,7 @@ async def bench_one(b: Browser, base: str, work: Path, route: str, quality: str,
     await asyncio.sleep(seconds)
     out = json.loads(await b.js(REPORT))
     await s.send({"cmd": "end", "discard": True})
-    return {"route": route, "quality": quality, "load_s": load, **out}
+    return {"route": route, "quality": quality, "first_s": first, "first_images": first_imgs, "load_s": load, **out}
 
 
 async def main(a) -> list[dict]:
@@ -130,7 +138,7 @@ async def main(a) -> list[dict]:
                 row = await bench_one(b, base, work, names[r], q, a.seconds, a.load_timeout)
                 row["route"] = r
                 rows.append(row)
-                print(f"{r[:28]:28} {q:6} load {row['load_s'] if row['load_s'] is not None else '  >max':>6} s  calls {row['calls']:6.0f}  tris {row['triangles'] / 1000:7.0f}k"
+                print(f"{r[:28]:28} {q:6} first {row['first_s'] if row['first_s'] is not None else '>max':>6} s ({row['first_images'] or '-'} images)  load {row['load_s'] if row['load_s'] is not None else '>max':>6} s  calls {row['calls']:6.0f}  tris {row['triangles'] / 1000:7.0f}k"
                       f"  update {row['update_ms']:5.1f} ms (p95 {row['update_p95']:5.1f})  draw {row['draw_ms']:5.1f} ms"
                       f"  geo {row['geometries']:5}  tex {row['textures']:4}  heap {row['heap_mb'] or 0:5.0f} MB", flush=True)
     finally:

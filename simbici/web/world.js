@@ -3993,10 +3993,12 @@ export class World {
   }
 
   // level: 0 near (detailed, road carved, trees), 1 far, 2 horizon
-  async loadTile(store, z, x, y, segs, iz, level, prio = 5) {
+  // finalIz: the imagery zoom the tile should end up with; it is drawn first with `iz` (coarser:
+  // a few pictures instead of dozens) and sharpened later (sharpenImagery), nearest tiles first
+  async loadTile(store, z, x, y, segs, iz, level, prio = 5, finalIz = iz) {
     const isNear = level === 0;
     const key = `${x},${y}`;
-    const t = { z, x, y, dead: false };
+    const t = { z, x, y, dead: false, wantIz: finalIz };
     store.set(key, t);
     this.loading++; this.onProgress(this.loading);
     try {
@@ -4034,6 +4036,7 @@ export class World {
       const mat = isNear ? this.nearMaterial(tex, sea, t.fieldTex || fieldTexture(null)) : this.farMaterial(tex, level === 1 ? this.holeU : this.holeFarU, sea);
       t.mesh = new THREE.Mesh(geom, mat);
       t.tex = tex; t.iz = iz;
+      if (t.wantIz > iz) this.retryAt = Math.min(this.retryAt, performance.now());   // to be sharpened: look again now
       if (im.missing) { t.imgMissing = im.missing; t.imgTries = 1; t.imgRetryAt = performance.now() + retryDelay(1) * 1000; this.retryAt = Math.min(this.retryAt, t.imgRetryAt); }
       t.mesh.receiveShadow = isNear;
       if (!isNear) t.mesh.position.y = level === 1 ? -4 : -30;  // coarser rings sit just under the finer ones
@@ -4042,6 +4045,47 @@ export class World {
       this.updateHole();
     } finally {
       this.loading--; this.onProgress(this.loading);
+    }
+  }
+
+  // near tiles still drawn with coarser imagery than they will have (screenshots wait for them)
+  get sharpening() {
+    let n = 0;
+    for (const t of this.near.values()) if (t.mesh && t.wantIz > t.iz) n++;
+    return n;
+  }
+
+  // The tile's imagery at its final zoom (loadTile drew it coarser first): a new texture of the
+  // sharper picture; trees and roof colours are read again from it.
+  async sharpenImagery(t, prio) {
+    t.sharpening = true;
+    const iz = t.wantIz;
+    const im = await loadImagery(t.z, t.x, t.y, iz, prio, () => !t.dead);
+    t.sharpening = false;
+    if (t.dead || !t.mesh) return;
+    const n = 2 ** Math.max(0, Math.min(iz, imageryMaxZoom) - t.z), all = Math.max(1, n * n);
+    if (im.missing >= all) {   // none came: keep the coarse picture and try again later
+      t.sharpenTries = (t.sharpenTries || 0) + 1;
+      t.sharpenAt = performance.now() + retryDelay(t.sharpenTries) * 1000;
+      this.retryAt = Math.min(this.retryAt, t.sharpenAt);
+      return;
+    }
+    if (im.missing) {          // some did: the rest are fetched again like any missing imagery
+      t.imgMissing = im.missing; t.imgTries = 1;
+      t.imgRetryAt = performance.now() + retryDelay(1) * 1000;
+      this.retryAt = Math.min(this.retryAt, t.imgRetryAt);
+    }
+    const tex = new THREE.CanvasTexture(im.canvas);   // (a new one: its size changes)
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = this.maxAniso;
+    const old = t.tex;
+    t.mesh.material.map = tex;
+    t.tex = tex; t.iz = iz;
+    old?.dispose();
+    if (t.img) {               // near tile: trees and roofs are read from the picture
+      t.img = im.canvas;
+      if (t.trees) { this.dropTrees(t); this.maybeTrees(t); }
+      this.roofColours(t, true);
     }
   }
 
@@ -4478,16 +4522,24 @@ export class World {
         const k = `${tx + i},${ty + j}`;
         keep.add(k);
         const izz = isNear && Math.abs(i) <= this.q.coreRadius && Math.abs(j) <= this.q.coreRadius ? CORE_IMG_Z : iz;
+        // near tiles come first with coarse imagery (4 pictures, not 16-64), sharpened after
+        const first = isNear ? Math.min(izz, NEAR_Z + 1) : izz;
         // near tiles around the rider first, then the far ring, then the outer near ring
         const prio = [0, 1.5, 2.5][level] + Math.hypot(i, j);
         const t = store.get(k);
         if (!t) {
           const f = this.tileFails.get(`${level}:${k}`);
           if (f && f.at > now) next = Math.min(next, f.at);
-          else this.loadTile(store, z, tx + i, ty + j, segs, izz, level, prio);
+          else this.loadTile(store, z, tx + i, ty + j, segs, first, level, prio, izz);
         } else if (t.imgMissing && t.mesh) {
           if (t.imgRetryAt <= now) this.refreshImagery(t);
           else next = Math.min(next, t.imgRetryAt);
+        } else if (t.mesh) {
+          if (izz > (t.wantIz || 0)) t.wantIz = izz;    // the rider came near: the core's sharper pictures
+          if (t.wantIz > t.iz && !t.sharpening) {
+            if ((t.sharpenAt || 0) <= now) this.sharpenImagery(t, 10 + prio);   // after every first load
+            else next = Math.min(next, t.sharpenAt);
+          }
         }
       }
       for (const [k, t] of store) {

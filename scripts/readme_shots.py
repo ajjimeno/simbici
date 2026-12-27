@@ -63,6 +63,7 @@ LOOK = {
 PENDING = """(() => {
   const w = window.simbici.world, out = [];
   if (w.loading) out.push(`${w.loading} tiles loading`);
+  if (w.sharpening) out.push(`${w.sharpening} tiles sharpening`);
   if (!document.querySelector('#loading').classList.contains('hidden')) out.push('Loading box');
   if (!w.override) {
     const tiles = [...w.near.values(), ...w.far.values(), ...w.horizon.values()];
