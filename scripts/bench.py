@@ -62,6 +62,30 @@ if (!w.__benchFrame) {
 window.__bench = { frame: [], draw: [], calls: [], tris: [], t0: performance.now() };
 """
 
+# where the triangles are: every visible mesh in the scene (in view or not), grouped by its name
+# or its parent's, else its kind; instanced meshes count every instance
+BREAKDOWN = """
+const by = {}, w = window.simbici.world, names = new Map();
+// a material or geometry's name: the world's property (or a property of one of its plain objects) holding it
+for (const [k, v] of Object.entries(w)) {
+  if (v && (v.isMaterial || v.isBufferGeometry)) names.set(v, k);
+  else if (v && typeof v === 'object' && !v.isObject3D && !Array.isArray(v) && !(v instanceof Map))
+    for (const [k2, v2] of Object.entries(v)) if (v2 && (v2.isMaterial || v2.isBufferGeometry) && !names.has(v2)) names.set(v2, `${k}.${k2}`);
+}
+w.scene.traverseVisible((o) => {
+  if (!o.isMesh || !o.geometry) return;
+  const g = o.geometry, n = g.index ? g.index.count : (g.attributes.position ? g.attributes.position.count : 0);
+  const inst = o.isInstancedMesh ? o.count : 1;
+  const mat = Array.isArray(o.material) ? o.material[0] : o.material;
+  let k = o.name || (o.parent && o.parent.name) || names.get(mat) || names.get(g) || '';
+  if (!k) k = `${o.isInstancedMesh ? 'instanced ' : ''}${g.type} ${o.material && o.material.type || ''}`;
+  const e = by[k] || (by[k] = { tris: 0, meshes: 0 });
+  e.tris += n / 3 * inst; e.meshes++;
+});
+return JSON.stringify(Object.entries(by).sort((a, b) => b[1].tris - a[1].tris).slice(0, 15)
+  .map(([k, v]) => [k, Math.round(v.tris / 1000) + 'k', v.meshes]));
+"""
+
 REPORT = """
 const b = window.__bench, r = window.simbici.world.renderer; window.__bench = null;
 const n = Math.min(b.frame.length, b.draw.length);
@@ -79,7 +103,7 @@ return JSON.stringify({
 """
 
 
-async def bench_one(b: Browser, base: str, work: Path, route: str, quality: str, seconds: float, a_timeout: float) -> dict:
+async def bench_one(b: Browser, base: str, work: Path, route: str, quality: str, seconds: float, a_timeout: float, a_breakdown: bool = False) -> dict:
     await b.cmd("Page.navigate", url="about:blank")
     await b.cmd("Page.addScriptToEvaluateOnNewDocument",
                 source=FETCH_WATCH + f"localStorage.setItem('simbici.quality', '{quality}'); localStorage.setItem('simbici.maxfps', '0');"
@@ -106,6 +130,8 @@ async def bench_one(b: Browser, base: str, work: Path, route: str, quality: str,
         load = None
     await b.js(PROBE)
     await asyncio.sleep(seconds)
+    if a_breakdown:
+        print("  triangles by part:", await b.js(BREAKDOWN), flush=True)
     out = json.loads(await b.js(REPORT))
     await s.send({"cmd": "end", "discard": True})
     return {"route": route, "quality": quality, "first_s": first, "first_images": first_imgs, "load_s": load, **out}
@@ -135,7 +161,7 @@ async def main(a) -> list[dict]:
         await b.start()
         for r in routes:
             for q in [q for q in a.quality.split(",") if q]:
-                row = await bench_one(b, base, work, names[r], q, a.seconds, a.load_timeout)
+                row = await bench_one(b, base, work, names[r], q, a.seconds, a.load_timeout, a.breakdown)
                 row["route"] = r
                 rows.append(row)
                 print(f"{r[:28]:28} {q:6} first {row['first_s'] if row['first_s'] is not None else '>max':>6} s ({row['first_images'] or '-'} images)  load {row['load_s'] if row['load_s'] is not None else '>max':>6} s  calls {row['calls']:6.0f}  tris {row['triangles'] / 1000:7.0f}k"
@@ -164,6 +190,7 @@ if __name__ == "__main__":
     ap.add_argument("--chrome")
     ap.add_argument("--json", help="also write the rows here")
     ap.add_argument("--load-timeout", type=float, default=600, help="seconds to wait for the scenery before measuring anyway")
+    ap.add_argument("--breakdown", action="store_true", help="also list the parts of the scene with the most triangles")
     ap.add_argument("--keep", action="store_true", help="keep the work folder (server.log, browser profile)")
     a = ap.parse_args()
     rows = asyncio.run(main(a))
