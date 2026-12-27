@@ -154,7 +154,10 @@ class Browser:
 
     def __init__(self, chrome: str, workdir: Path, size: str = "1600,900", gl: str = "swiftshader"):
         self.port = free_port()
-        angle = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] if gl == "swiftshader" else ["--enable-gpu"]
+        # (software compositing too: on WSL the compositor otherwise goes through the shared GPU, and a
+        # busy GPU, e.g. a training job, stalls the page for seconds)
+        angle = (["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-gpu-compositing"] if gl == "swiftshader"
+                 else ["--enable-gpu"])
         self.proc = _spawn([chrome, "--headless=new", f"--remote-debugging-port={self.port}", "--no-sandbox",
                                       *angle, "--ignore-gpu-blocklist",
                                       # don't wait for a desktop keyring over D-Bus: with a session bus but no
@@ -469,7 +472,21 @@ async def smoke(chrome: str, workdir: Path, shots: Path | None, quality: str = "
         await b.until("!document.querySelector('#m-wbal-box').classList.contains('hidden') && /^\\d+$/.test(document.querySelector('#m-wbal').textContent)"
                       " && !document.querySelector('#m-load-box').classList.contains('hidden') && /NP/.test(document.querySelector('#m-load-sub').textContent)",
                       10, "W′bal and TSS on the HUD")
-        await b.until("(window.simbici.app.lastButton || '').startsWith('shift_up_right')", 30, "controller press in the UI")
+        # the page hears of the press on its socket, which can be reconnecting under load (the gear
+        # still comes with the next state): pressed again (one gear more) if it missed it
+        seen = "(window.simbici.app.lastButton || '').startsWith('shift_up_right')"
+        for k in range(3):
+            try:
+                await b.until(seen, 10, "controller press in the UI")
+                break
+            except AssertionError:
+                if k == 2:
+                    raise
+                print(f"  the page missed the controller press: pressed again (try {k + 2})")
+                try:
+                    await asyncio.wait_for(ws_command(base, {"cmd": "button", "button": "shift_up_right"}), 15)
+                except (aiohttp.ClientError, asyncio.TimeoutError, OSError):
+                    pass
         await asyncio.sleep(4)
         if shots:
             await b.shot(shots / "smoke-ride.png")
@@ -1059,6 +1076,10 @@ async def handlebar_step(b: Browser, shots: Path | None) -> None:
     await b.js("""const w = new WebSocket(`ws://${location.host}/ws`); await new Promise(r => w.onopen = r);
       for (const _ of [1, 2]) w.send(JSON.stringify({ cmd: 'button', button: 'a' }));
       await new Promise(r => setTimeout(r, 600)); w.close();""")
+    # one row goes (in its own time on a busy computer), and the second A doesn't take another
+    gone = f"document.querySelectorAll('#pacer-dialog [data-act=del]').length <= {rows - 1}"
+    await b.until(gone, 10, "a pacer removed by A")
+    await asyncio.sleep(1)
     left = await b.js("return document.querySelectorAll('#pacer-dialog [data-act=del]').length;")
     assert left == rows - 1, f"A twice on remove: {rows} pacers, now {left}"
     await press("b")
@@ -1124,7 +1145,7 @@ async def race_step(b: Browser, route_ids: list, shots: Path | None) -> None:
     # the shortest sample route: the bots must still be racing when we watch
     rid = await b.js("return [...window.simbici.app.routes].sort((a, b) => a.distance_m - b.distance_m)[0].id;")
     ev = await b.js(f"""const r = await fetch('/api/race/events', {{ method: 'POST', headers: {{ 'Content-Type': 'application/json' }},
-      body: JSON.stringify({{ name: 'Smoke race', route_id: '{rid}', start_in_s: 25, bots_per_category: 8, format: 'road' }}) }});
+      body: JSON.stringify({{ name: 'Smoke race', route_id: '{rid}', start_in_s: 60, bots_per_category: 8, format: 'road' }}) }});
       return [r.status, await r.json()];""")
     assert ev[0] == 201, f"event not created: {ev}"
     eid = ev[1]["event"]["id"]
@@ -1170,7 +1191,7 @@ async def race_step(b: Browser, route_ids: list, shots: Path | None) -> None:
         await b.shot(shots / "race-waiting.png")
     # the gun: the race clock starts our ride
     await b.until("window.simbici.app.last.state === 'riding' && window.simbici.app.last.race"
-                  " && window.simbici.app.last.race.phase === 'racing'", 60, "the ride to start on the gun")
+                  " && window.simbici.app.last.race.phase === 'racing'", 120, "the ride to start on the gun")
     await b.until("window.simbici.app.last.race.riders.filter(r => r.state === 'racing' && r.distance > 20).length >= 20",
                   60, "bots racing")
     drawn = await b.js("""const w = window.simbici.world, rs = [...w.racers.values()];

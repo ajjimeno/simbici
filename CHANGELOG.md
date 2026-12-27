@@ -145,6 +145,10 @@ release it becomes that version's section. Don't edit this file by hand.
 - Road signs seen in Mapillary's photos look like the region's: in North America a regulatory sign (a speed limit, no parking...) is a white plate and a warning a yellow diamond, instead of Europe's red-rimmed disc and triangle everywhere. No-entry signs (a red disc with a white bar) and one-way signs (a black plate with an arrow in North America, a blue square elsewhere) are drawn as such. Routes already downloaded fetch their street furniture again once.
 - The website's guide page (the README) is published at README.html, with its links pointing at the site's pages.
 - The website's guide page (the README) is published again next to the landing page.
+- Ending a ride while the connection had silently dropped (a busy computer or a sleepy tablet) no longer gets lost: the page sends the end again when it reconnects.
+- The browser smoke test presses the controller button again when the page missed it while its connection was reconnecting under load.
+- The smoke test composites in software too (on WSL a busy GPU stalled the page for seconds) and waits for a removed pacer instead of a fixed 0.6 s.
+- The smoke test's road race starts 60 s after it is made (was 25 s: a slow computer reached the waiting room after the gun).
 - The browser smoke test's controller step no longer fails when headless Chrome can't open a new connection under load: the press is sent from the test itself.
 - A ride started straight after picking its route no longer begins on blank ground. Ride waits up to 15 s ("Loading the road…") until the ground under the first 300 m has loaded.
 - The street a route starts or ends in runs right up to the start and the finish, instead of stopping 10 to 14 m short and leaving bare ground behind the start line (College Avenue at the Berkeley Hills loop's start).
