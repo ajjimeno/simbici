@@ -115,13 +115,18 @@ function purgeQueue() {
 }
 // alive(): returns false once the tile was discarded (rider moved on / route changed),
 // so stale downloads are dropped instead of delaying the ones that matter.
+// A download holds one of the queue's slots only until its bytes are here: decoding the picture
+// (slow on a weak tablet or a busy computer) happens after, while the next download runs.
 function loadBitmap(url, prio = 5, alive = null) {
   return new Promise((resolve) => {
     queue.push({ prio, alive, resolve, run: async () => {
+      let blob = null;
       try {
         const r = await fetch(url);
-        resolve(r.ok ? await createImageBitmap(await r.blob()) : null);
-      } catch { resolve(null); }
+        if (r.ok) blob = await r.blob();
+      } catch { /* offline, refused: no picture */ }
+      if (!blob) { resolve(null); return; }
+      createImageBitmap(blob).then(resolve, () => resolve(null));    // (not awaited: frees the slot)
     } });
     pump();
   });
