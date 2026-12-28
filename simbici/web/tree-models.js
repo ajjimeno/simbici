@@ -260,9 +260,12 @@ export function broadleafModel(detail = 'hi') {
 // the base, as world.js places the cones. Redwoods: a narrower, more ragged column, and more
 // whorls of shorter branches.
 function coneModel(detail, redwood) {
-  const whorls = { hi: 8, mid: 6, lo: 3 }[detail], per = { hi: 5, mid: 4, lo: 3 }[detail];
-  const along = detail === 'hi' ? [0.45, 0.88] : detail === 'mid' ? [0.42, 0.85] : [0.7];
-  const cards = detail === 'mid' ? 1 : 2, r = rng(redwood ? 71 : 67), clumps = [], limbs = [];
+  // (most trees are far: the far ones cost what the solid cones did, 10 triangles)
+  const whorls = { hi: 6, mid: 5, lo: 2 }[detail], per = { hi: 4, mid: 3, lo: 2 }[detail];
+  const along = detail === 'hi' ? [0.45, 0.88] : [0.68];
+  // one card a spray (they lie nearly level: a second, crossed, adds little); far, more upright,
+  // to be seen from the side
+  const cards = 1, flat = detail === 'lo' ? 0.4 : 0.72, r = rng(redwood ? 71 : 67), clumps = [], limbs = [];
   for (let w = 0; w < whorls; w++) {
     const y = 0.04 + 0.86 * (w + 0.5 * r()) / whorls;
     const R = redwood ? 0.5 * Math.pow(1 - y, 0.55) * (0.75 + 0.5 * r()) : 0.55 * Math.pow(1 - y / 1.03, 0.95);
@@ -271,9 +274,16 @@ function coneModel(detail, redwood) {
       const len = R * (0.8 + 0.35 * r());
       for (const f of along) {
         const d = len * f;
-        clumps.push({ p: V(cx * d, y - 0.1 * f * f * len, cz * d), s: Math.max(0.05, len * (along.length > 1 ? 0.36 : 0.62)), flat: 0.72, yaw });
+        clumps.push({ p: V(cx * d, y - 0.1 * f * f * len, cz * d), s: Math.max(0.05, len * (along.length > 1 ? 0.36 : detail === 'lo' ? 0.8 : 0.62)), flat, yaw });
       }
     }
+  }
+  if (detail === 'lo') {
+    // far: the cone's outline, not its branches: upright tufts up the middle, smaller upward
+    clumps.length = 0;
+    [[0.26, 0.5, 0], [0.56, 0.34, 1.6], [0.84, 0.18, 0.8]].forEach(([y, sz, yaw], i) =>
+      clumps.push({ p: V(0, y, 0), s: sz * (redwood ? 0.8 : 1), flat: 0, yaw: yaw + i }));
+    clumps.push({ p: V(0, 0.36, 0), s: 0.44, flat: 0, yaw: 2.4 });
   }
   clumps.push({ p: V(0, 0.95, 0), s: 0.07, flat: 0 });                                     // the spire
   if (detail === 'hi') limbs.push([V(0, 0.4, 0), V(0, 0.97, 0), 0.03, 0.006]);

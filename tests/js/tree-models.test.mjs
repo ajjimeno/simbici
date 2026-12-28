@@ -33,7 +33,9 @@ for (const k of LEAFY) {
     // limbs near (scrub has none; the cones only their leader)
     if (det === 'hi' && k !== 'shrub') assert.ok(limbs > 0, `${k} ${det} limbs`);
   }
-  // lighter with distance, and no heavier than the solid crowns they replace (400, 100, 40)
-  assert.ok(tris.hi <= 400 && tris.mid <= 100 && tris.lo <= 40, `${k}: ${JSON.stringify(tris)}`);
+  // lighter with distance, and about what the solid crowns they replace cost: 400, 100, 40 for
+  // the round ones; the cones' far crowns no more than the solid cones' 10 (most trees are far)
+  const cone = k === 'conifer' || k === 'redwood';
+  assert.ok(tris.hi <= 400 && tris.mid <= 100 && tris.lo <= (cone ? 10 : 40) && tris.lo < tris.mid && tris.mid < tris.hi, `${k}: ${JSON.stringify(tris)}`);
 }
 console.log('leaf crowns build, within budget');
