@@ -12,9 +12,10 @@
 // colour tints only the leaves).
 import * as THREE from 'three';
 
-export const LEAFY = new Set(['eucalypt', 'pine']);
-// the trunks' bark (linear RGB): eucalypts pale and smooth, pines red-brown
-export const BARK = { eucalypt: [0.62, 0.58, 0.5], pine: [0.26, 0.15, 0.1] };
+export const LEAFY = new Set(['eucalypt', 'pine', 'oak', 'broadleaf']);
+// the trunks' bark (linear RGB): eucalypts pale and smooth, pines red-brown, oaks dark and
+// furrowed, beeches and maples smooth grey
+export const BARK = { eucalypt: [0.62, 0.58, 0.5], pine: [0.26, 0.15, 0.1], oak: [0.2, 0.17, 0.14], broadleaf: [0.42, 0.4, 0.37] };
 
 // The atlas: 2×2 cells of 256 px. 0: eucalyptus (long hanging leaves), 1: pine needles in
 // tufts, 2: broad leaves, 3: bark (opaque, for the limbs). Leaves light grey-green: the
@@ -209,15 +210,85 @@ export function pineModel(detail = 'hi') {
   return build(clumps, CELL.pine, limbs, [0.45, 0.27, 0.18], cards, sides);
 }
 
-export const LEAFY_MODELS = { eucalypt: eucalyptModel, pine: pineModel };
+// Oak (holm, cork, valley oaks): a broad, low dome, dense, of broad leaves; dark limbs reaching
+// out more than up from a short trunk.
+export function oakModel(detail = 'hi') {
+  const [share, cards, sides, pieces] = COUNTS[detail];
+  const r = rng(37), clumps = [], limbs = [];
+  const masses = [[V(0, 0.42, 0), 0.5, 0.3]];
+  for (let k = 0; k < 6; k++) {
+    const a = k * 1.0472 + 0.25 * Math.sin(k * 2.3), d = 0.58 + 0.08 * (k % 2);
+    masses.push([V(Math.cos(a) * d, 0.02 + 0.1 * ((k * 2) % 3) / 2, Math.sin(a) * d), 0.4, 0.3]);
+  }
+  masses.forEach(([c, rx, ry], k) => {
+    mass(r, c, rx, ry, Math.max(1, Math.round(7 * share)), (detail === 'hi' ? 0.3 : detail === 'mid' ? 0.42 : 0.5) * (rx / 0.4), 0.45, clumps);
+    if (detail !== 'lo' && k > 0) limb(limbs, -0.85 + 0.1 * (k % 2), c, 0.05, 0.02, -0.15, pieces);
+  });
+  return build(clumps, CELL.broad, limbs, [0.42, 0.37, 0.32], cards, sides);
+}
+
+// Broadleaf (beech, maple, lime): a tall rounded crown, fresh green, in tiers up a central
+// leader; bare in winter (world.js gives it the deciduous trunk and the leaves fall:
+// leafShader's leafOff).
+export function broadleafModel(detail = 'hi') {
+  const [share, cards, sides, pieces] = COUNTS[detail];
+  const r = rng(53), clumps = [], limbs = [];
+  const masses = [[V(0, 0.66, 0), 0.4, 0.3]];
+  for (const [y, d, n, off] of [[-0.45, 0.5, 4, 0], [0.12, 0.48, 4, 0.785]]) {
+    for (let k = 0; k < n; k++) {
+      const a = off + k * 1.5708 + 0.2 * Math.sin(k * 1.7 + y);
+      masses.push([V(Math.cos(a) * d, y + 0.05 * (k % 2), Math.sin(a) * d), 0.4, 0.34]);
+    }
+  }
+  masses.forEach(([c, rx, ry], k) => {
+    mass(r, c, rx, ry, Math.max(1, Math.round(5.4 * share)), (detail === 'hi' ? 0.3 : detail === 'mid' ? 0.42 : 0.5) * (rx / 0.4), 0.4, clumps);
+    if (detail !== 'lo' && k > 0) {
+      limb(limbs, -0.95 + 0.4 * (c.y > 0 ? 1 : 0), c, 0.045, 0.016, 0.15, pieces);
+      // near, a twig on from the limb's end, up and out (the crown's shape in winter)
+      if (detail === 'hi') limbs.push([V(c.x * 0.85, c.y - 0.05, c.z * 0.85), V(c.x * 1.15, c.y + 0.3, c.z * 1.15), 0.016, 0.006]);
+    }
+  });
+  if (detail === 'hi') limbs.push([V(0, -1.0, 0), V(0, 0.7, 0), 0.05, 0.02]);      // the leader, up the middle
+  return build(clumps, CELL.broad, limbs, [0.62, 0.6, 0.56], cards, sides);
+}
+
+export const LEAFY_MODELS = { eucalypt: eucalyptModel, pine: pineModel, oak: oakModel, broadleaf: broadleafModel };
 
 // A leaf crown's material changes for a MeshLambertMaterial (map: leafAtlas, alphaTest, double
 // sided, vertex colours): the instance's colour tints the leaves only, brightened (the kinds'
 // colours are dark: they were made for the solid crowns' darker shading). Call from the
-// material's onBeforeCompile, after the other changes.
-export function leafShader(sh) {
+// material's onBeforeCompile, after the other changes. leafOff (a uniform, 0 in leaf .. 1 bare;
+// trees.js leafOff): for the trees that lose their leaves: they brown, then fall a clump at a
+// time (cells of 1.2 m), leaving the limbs.
+export function leafShader(sh, leafOff = null) {
   const chunk = THREE.ShaderChunk.color_vertex;
   if (!chunk.includes('vColor.xyz *= instanceColor.xyz;') || !sh.vertexShader.includes('#include <color_vertex>')) throw new Error('leafShader: shader changed ' + chunk.includes('vColor.xyz *= instanceColor.xyz;') + ' ' + sh.vertexShader.includes('#include <color_vertex>'));
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float leaf;')
     .replace('#include <color_vertex>', chunk.replace('vColor.xyz *= instanceColor.xyz;', 'vColor.xyz *= mix(vec3(1.0), instanceColor.xyz * 2.6, leaf);'));
+  if (leafOff) leafFall(sh, leafOff);
+}
+
+// The leaves falling (see leafShader), also for the shadows' depth material (with depth, no
+// colour: the shadows lose the leaves with the crown).
+export function leafFall(sh, leafOff, depth = false) {
+  sh.uniforms.leafOff = leafOff;
+  if (depth) sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float leaf;');
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vLeaf;\nvarying vec3 vLeafW;')
+    .replace('#include <project_vertex>', `#include <project_vertex>
+      {
+        mat4 wm = modelMatrix;
+        #ifdef USE_INSTANCING
+          wm = modelMatrix * instanceMatrix;
+        #endif
+        vLeafW = (wm * vec4(transformed, 1.0)).xyz;
+        vLeaf = leaf;
+      }`);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vLeaf;\nvarying vec3 vLeafW;\nuniform float leafOff;')
+    .replace(depth ? '#include <alphatest_fragment>' : '#include <color_fragment>', `${depth ? '#include <alphatest_fragment>' : '#include <color_fragment>'}
+      if (vLeaf > 0.5 && leafOff > 0.0) {
+        vec3 c = floor(mod(vLeafW, 4096.0) / 1.2);
+        float h = fract(sin(dot(c, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+        if (h < leafOff * 1.05 - 0.05) discard;
+        ${depth ? '' : 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.42, 0.2) * (0.6 + 0.5 * h), smoothstep(0.0, 0.5, leafOff) * 0.75);'}
+      }`);
 }
