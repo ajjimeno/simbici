@@ -28,7 +28,7 @@ const HAZE_H = 1500;
 \t\tfloat fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth * hazeK );`);
 }
 import { makeRider, figureGeometry } from './rider.js';
-import { LEAFY, LEAFY_MODELS, BARK, leafAtlas, leafShader, leafFall } from './tree-models.js';
+import { LEAFY, LEAFY_MODELS, leafAtlas, leafShader, leafFall, trunkPose, barkTexture } from './tree-models.js';
 import { coarseTerrainIndex } from './terrain-lod.js';
 import { lodPlan, safeColor } from './race.js';
 import { layoutLabels, LABEL } from './labels.js';
@@ -4182,7 +4182,10 @@ export class World {
     this.crownsMid ??= { eucalypt: eucalyptCrownMid(), conifer: this.crowns.conifer };   // (a cone is light already)
     if (!this.treeMats) {
       const trunkG = new THREE.CylinderGeometry(0.16, 0.32, 1, 6, 1, true); trunkG.translate(0, 0.5, 0);
-      this.treeMats = { trunkG, bareTrunkG: bareTrunk(), trunk: new THREE.MeshLambertMaterial({ color: 0x8f8373 }),   // grey-brown bark
+      // a leaf crown's: thinner at the top, where its own limbs (thin) carry on, flared at the foot
+      const leafTrunkG = new THREE.CylinderGeometry(0.08, 0.3, 1, 7, 1, true).translate(0, 0.5, 0);
+      { const P = leafTrunkG.attributes.position; for (let i = 0; i < P.count; i++) if (P.getY(i) < 0.01) { P.setX(i, P.getX(i) * 1.35); P.setZ(i, P.getZ(i) * 1.35); } }
+      this.treeMats = { trunkG, leafTrunkG, bareTrunkG: bareTrunk(), trunk: new THREE.MeshLambertMaterial({ color: 0x8f8373 }),   // grey-brown bark
         crown: snowyCrown(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }), this.snowU, this.treeSnowU),
         bare: bareCrown(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }), this.leafU) };
     }
@@ -4423,15 +4426,21 @@ export class World {
     const d = { n, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n),
       trunk: new Float32Array(16 * n), crown: new Float32Array(16 * n), col: new Float32Array(3 * n) };
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
+    const qt = new THREE.Quaternion(), ax = new THREE.Vector3();
     spots.forEach(([X, Y, Z, lum], i) => {
       d.x[i] = X; d.y[i] = Y; d.z[i] = Z;
       const sh = treeShape(kinds[i]);
       const wk = spots[i].windK;
       if (wk && kinds[i] !== 'pine' && !CONE.has(kinds[i])) { sh.hgt *= wk; sh.rx *= 0.5 + wk * 0.5; sh.ry *= wk; }
       q.setFromAxisAngle(up, Math.random() * 6.28);
-      m.compose(p.set(X, Y - 0.5, Z), q, s.set(1, sh.hgt * sh.trunk, 1)).toArray(d.trunk, 16 * i);
-      if (cone) m.compose(p.set(X, Y + sh.hgt * sh.base, Z), q, s.set(sh.rx, sh.ry, sh.rx));
-      else m.compose(p.set(X, Y + sh.hgt * sh.at, Z), q, s.set(sh.rx, sh.ry, sh.rx));
+      // a leaf crown's trunk: its kind's girth, and a lean the crown follows
+      const tp = model ? trunkPose(kinds[i], sh.hgt) : { girth: 1, lean: 0, dir: 0 };
+      const lx = Math.cos(tp.dir), lz = Math.sin(tp.dir), th = sh.hgt * sh.trunk;
+      qt.setFromAxisAngle(ax.set(lz, 0, -lx), tp.lean).multiply(q);
+      m.compose(p.set(X, Y - 0.5, Z), qt, s.set(tp.girth, th, tp.girth)).toArray(d.trunk, 16 * i);
+      const off = Math.sin(tp.lean) * th;
+      if (cone) m.compose(p.set(X + lx * off, Y + sh.hgt * sh.base, Z + lz * off), q, s.set(sh.rx, sh.ry, sh.rx));
+      else m.compose(p.set(X + lx * off, Y + sh.hgt * sh.at, Z + lz * off), q, s.set(sh.rx, sh.ry, sh.rx));
       m.toArray(d.crown, 16 * i);
       // the kind's colour, lighter where the imagery under the tree is
       col.setHSL(sh.hsl[0], sh.hsl[1], sh.hsl[2] + lum * sh.lumK).toArray(d.col, 3 * i);
@@ -4463,7 +4472,7 @@ export class World {
     this.leafDepths ??= { ever: depth(false), falls: depth(true) };
     const f = LEAFY_MODELS[model];
     this.leafKits[model] = { hi: f('hi'), mid: f('mid'), lo: f('lo'), mat: this.leafMats[DECIDUOUS.has(model) ? 'falls' : 'ever'], depth: this.leafDepths[DECIDUOUS.has(model) ? 'falls' : 'ever'],
-      trunk: new THREE.MeshLambertMaterial({ color: new THREE.Color(...BARK[model]) }) };
+      trunk: new THREE.MeshLambertMaterial({ map: barkTexture(model) }) };      // (the bark's colour is the picture's)
     return this.leafKits[model];
   }
 
@@ -4475,7 +4484,7 @@ export class World {
     const kit = this.treeKit(), n = d.n, k = cone ? 'conifer' : 'eucalypt';
     const lk = model ? this.leafKit(model) : null;
     // (a leaf crown has its limbs: they are what is left in winter, not the bare tree's twigs)
-    const trunks = new THREE.InstancedMesh(bare && !lk ? kit.bareTrunkG : kit.trunkG, lk ? lk.trunk : kit.trunk, n);
+    const trunks = new THREE.InstancedMesh(lk ? kit.leafTrunkG : bare ? kit.bareTrunkG : kit.trunkG, lk ? lk.trunk : kit.trunk, n);
     const cm = lk ? lk.mat : bare ? kit.bare : kit.crown;
     const hi = new THREE.InstancedMesh(lk ? lk.hi : this.crowns[k], cm, n), lo = new THREE.InstancedMesh(lk ? lk.lo : this.crownsLo[k], cm, n);
     const mid = new THREE.InstancedMesh(lk ? lk.mid : this.crownsMid[k], cm, n);

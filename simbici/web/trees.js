@@ -83,8 +83,8 @@ export function treeShape(kind, rnd = Math.random) {
       return { hgt, trunk: 0.5, at: 0.62, rx: rad, ry: rad * (0.55 + u() * 0.2), hsl: [0.17 + u() * 0.06, 0.2 + u() * 0.12, 0.12 + u() * 0.04], lumK: 1 / 1100 };
     }
     case 'broadleaf': {        // beech, maple: tall, rounded, fresh green
-      const hgt = 15 + u() * 13, rad = 3 + u() * 2.5;
-      return { hgt, trunk: 0.6, at: 0.68, rx: rad, ry: rad * (1 + u() * 0.3), hsl: [0.24 + u() * 0.06, 0.34 + u() * 0.16, 0.19 + u() * 0.06], lumK: 1 / 1000 };
+      const hgt = 15 + u() * 13, rad = hgt * (0.22 + u() * 0.07);     // a crown about half as wide as the tree is tall
+      return { hgt, trunk: 0.55, at: 0.64, rx: rad, ry: rad * (0.95 + u() * 0.25), hsl: [0.24 + u() * 0.06, 0.34 + u() * 0.16, 0.19 + u() * 0.06], lumK: 1 / 1000 };
     }
     case 'shrub': {            // scrub, heath, maquis, coastal tea-tree: low, dense, wider than tall
       const hgt = 2.2 + u() * 2.6, rad = hgt * (0.55 + u() * 0.3);
