@@ -74,7 +74,7 @@ for (const [k, v] of Object.entries(w)) {
 }
 w.scene.traverseVisible((o) => {
   if (!o.isMesh || !o.geometry) return;
-  const g = o.geometry, n = g.index ? g.index.count : (g.attributes.position ? g.attributes.position.count : 0);
+  const g = o.geometry, n = Math.min(g.drawRange.count, g.index ? g.index.count : (g.attributes.position ? g.attributes.position.count : 0));
   const inst = o.isInstancedMesh ? o.count : 1;
   const mat = Array.isArray(o.material) ? o.material[0] : o.material;
   let k = o.name || (o.parent && o.parent.name) || names.get(mat) || names.get(g) || '';
