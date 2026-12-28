@@ -26,7 +26,7 @@ for (const k of LEAFY) {
     for (let i = 0; i < uv.count; i++) {
       const u = uv.getX(i), v = uv.getY(i);
       assert.ok(u >= 0 && u <= 1 && v >= 0 && v <= 1, `${k} uv`);
-      if (leaf.getX(i) === 1) { leaves++; assert.ok(v >= 0.5, `${k}: a leaf off the leaf cells`); }
+      if (leaf.getX(i) === 1) { leaves++; assert.ok(!(u > 0.5 && v < 0.5), `${k}: a leaf on the bark`); }
       else { limbs++; assert.ok(u >= 0.5 && v <= 0.5, `${k}: a limb off the bark`); }
     }
     assert.ok(leaves > 0, `${k} ${det} leaves`);

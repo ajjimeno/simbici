@@ -28,7 +28,7 @@ const HAZE_H = 1500;
 \t\tfloat fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth * hazeK );`);
 }
 import { makeRider, figureGeometry } from './rider.js';
-import { LEAFY, LEAFY_MODELS, BARK, leafAtlas, leafShader } from './tree-models.js';
+import { LEAFY, LEAFY_MODELS, BARK, leafAtlas, leafShader, leafFall } from './tree-models.js';
 import { lodPlan, safeColor } from './race.js';
 import { layoutLabels, LABEL } from './labels.js';
 import { kitLook } from './look.js';
@@ -4280,7 +4280,7 @@ export class World {
     });
     for (const [key, idx] of groups) {
       const k0 = kinds[idx[0]], leafy = LEAFY.has(key);
-      const g = this.treeGroup(idx.map((i) => spots[i]), idx.map((i) => kinds[i]), !leafy && CONE.has(k0), !leafy && DECIDUOUS.has(k0), leafy ? key : null);
+      const g = this.treeGroup(idx.map((i) => spots[i]), idx.map((i) => kinds[i]), !leafy && CONE.has(k0), DECIDUOUS.has(k0), leafy ? key : null);
       t.treeData.push(g); meshes.push(...g.meshes);
     }
     return [...meshes, ...town];      // updateTreeLod sorts each group's meshes
@@ -4434,16 +4434,23 @@ export class World {
     this.leafKits ??= {};
     if (this.leafKits[model]) return this.leafKits[model];
     const map = leafAtlas();
-    if (!this.leafMat) {
+    // two materials: evergreen leaves, and leaves that fall in winter (this.leafU)
+    const leafMat = (falls) => {
       const m = snowyCrown(new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true }), this.snowU, this.treeSnowU);
       const before = m.onBeforeCompile;
-      m.onBeforeCompile = (sh) => { before(sh); leafShader(sh); };
-      m.customProgramCacheKey = () => 'leaf-crown';
-      this.leafMat = m;
-      this.leafDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.5, side: THREE.DoubleSide });
-    }
+      m.onBeforeCompile = (sh) => { before(sh); leafShader(sh, falls ? this.leafU : null); };
+      m.customProgramCacheKey = () => (falls ? 'leaf-crown-falls' : 'leaf-crown');
+      return m;
+    };
+    this.leafMats ??= { ever: leafMat(false), falls: leafMat(true) };
+    const depth = (falls) => {
+      const m = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.5, side: THREE.DoubleSide });
+      if (falls) { m.onBeforeCompile = (sh) => leafFall(sh, this.leafU, true); m.customProgramCacheKey = () => 'leaf-depth-falls'; }
+      return m;
+    };
+    this.leafDepths ??= { ever: depth(false), falls: depth(true) };
     const f = LEAFY_MODELS[model];
-    this.leafKits[model] = { hi: f('hi'), mid: f('mid'), lo: f('lo'), mat: this.leafMat, depth: this.leafDepth,
+    this.leafKits[model] = { hi: f('hi'), mid: f('mid'), lo: f('lo'), mat: this.leafMats[DECIDUOUS.has(model) ? 'falls' : 'ever'], depth: this.leafDepths[DECIDUOUS.has(model) ? 'falls' : 'ever'],
       trunk: new THREE.MeshLambertMaterial({ color: new THREE.Color(...BARK[model]) }) };
     return this.leafKits[model];
   }
@@ -4455,7 +4462,8 @@ export class World {
   treeLodMeshes(d, cone, bare, model = null) {
     const kit = this.treeKit(), n = d.n, k = cone ? 'conifer' : 'eucalypt';
     const lk = model ? this.leafKit(model) : null;
-    const trunks = new THREE.InstancedMesh(bare ? kit.bareTrunkG : kit.trunkG, lk ? lk.trunk : kit.trunk, n);
+    // (a leaf crown has its limbs: they are what is left in winter, not the bare tree's twigs)
+    const trunks = new THREE.InstancedMesh(bare && !lk ? kit.bareTrunkG : kit.trunkG, lk ? lk.trunk : kit.trunk, n);
     const cm = lk ? lk.mat : bare ? kit.bare : kit.crown;
     const hi = new THREE.InstancedMesh(lk ? lk.hi : this.crowns[k], cm, n), lo = new THREE.InstancedMesh(lk ? lk.lo : this.crownsLo[k], cm, n);
     const mid = new THREE.InstancedMesh(lk ? lk.mid : this.crownsMid[k], cm, n);
