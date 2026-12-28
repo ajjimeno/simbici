@@ -29,6 +29,7 @@ const HAZE_H = 1500;
 }
 import { makeRider, figureGeometry } from './rider.js';
 import { LEAFY, LEAFY_MODELS, BARK, leafAtlas, leafShader, leafFall } from './tree-models.js';
+import { coarseTerrainIndex } from './terrain-lod.js';
 import { lodPlan, safeColor } from './race.js';
 import { layoutLabels, LABEL } from './labels.js';
 import { kitLook } from './look.js';
@@ -1505,6 +1506,15 @@ function terrainGeometry(b, dem, segs, road, skirt, carve = true, surf = null, c
   const nrm = g.attributes.normal.array;
   for (const [s, k] of skirtSrc) { nrm[s * 3] = nrm[k * 3]; nrm[s * 3 + 1] = nrm[k * 3 + 1]; nrm[s * 3 + 2] = nrm[k * 3 + 2]; }
   g.computeBoundingSphere();
+  if (carve) {
+    // room for the coarse triangles after the fine ones, in the same index buffer (tileDetail
+    // switches with the draw range: a second index buffer would outlive the geometry on the GPU)
+    const fine = g.index.array, both = new fine.constructor(fine.length * 2);
+    both.set(fine);
+    g.setIndex(new THREE.BufferAttribute(both, 1));
+    g.setDrawRange(0, fine.length);
+    g.userData.fineN = fine.length; g.userData.gridN = segs * segs * 6;
+  }
   return g;
 }
 
@@ -2570,6 +2580,7 @@ export class World {
       const old = t.mesh.geometry;
       t.mesh.geometry = terrainGeometry(t.bounds, t.dem, t.segs, geo, 40, true, t.sea, t.cliffs);
       old.dispose();
+      this.tileDetail(t, !!t.coarse);
       this.makeTileRoads(t);
       this.makeTileRoadside(t);
       if (t.trees && this.townTrees() && !t.treesInTown) { this.dropTrees(t); this.maybeTrees(t); }   // the town is known now
@@ -4080,6 +4091,7 @@ export class World {
       if (!isNear) t.mesh.position.y = level === 1 ? -4 : -30;  // coarser rings sit just under the finer ones
       this.scene.add(t.mesh);
       if (isNear) { t.img = img; t.dem = dem; t.bounds = b; t.segs = segs; this.makeTileRoads(t); this.makeTileRoadside(t); this.maybeTrees(t); this.roofColours(t); this.joinCoast(t); this.shoreRocks(t); this.farBuildings(t); }
+      if (isNear && this.riderTile) this.tileDetail(t, Math.max(Math.abs(x - this.riderTile[0]), Math.abs(y - this.riderTile[1])) >= 2);
       this.updateHole();
     } finally {
       this.loading--; this.onProgress(this.loading);
@@ -4601,6 +4613,37 @@ export class World {
     }
   }
 
+  // A near tile two rings or more from the rider (1.8-2.4 km on) is drawn with the coarser
+  // triangles of terrain-lod.js where they keep to the ground; back to the fine ones when the
+  // rider comes near. Only the draw range changes.
+  tileDetail(t, coarse) {
+    t.coarse = coarse;
+    const g = t.mesh?.geometry, u = g?.userData;
+    if (!u?.fineN) return;
+    if (!coarse) { g.setDrawRange(0, u.fineN); return; }
+    const pos = g.attributes.position;
+    if (u.coarseV !== pos.version) {
+      const a = g.index.array, c = coarseTerrainIndex(pos.array, t.segs, this.roadBlocks(t));
+      a.set(c, u.fineN);
+      a.copyWithin(u.fineN + c.length, u.gridN, u.fineN);     // and the skirts
+      u.coarseN = c.length + u.fineN - u.gridN; u.coarseV = pos.version;
+      g.index.needsUpdate = true;
+    }
+    g.setDrawRange(u.fineN, u.coarseN);
+  }
+
+  // Which 2×2 blocks of a tile's grid a road crosses or passes near (the ridden road within 40 m
+  // of a block's centre, a side road within 25 m): there coarser ground must keep strictly under
+  // the road (terrain-lod.js).
+  roadBlocks(t) {
+    const B = t.segs / 2, b = t.bounds, out = new Uint8Array(B * B), side = this.sideRoads;
+    for (let by = 0; by < B; by++) for (let bx = 0; bx < B; bx++) {
+      const X = b.x0 + (2 * bx + 1) / t.segs * (b.x1 - b.x0), Z = b.z0 + (2 * by + 1) / t.segs * (b.z1 - b.z0);
+      if (this.geo.nearest(X, Z, 40) || (side && side.edgeDist(X, Z, 25) < 25)) out[by * B + bx] = 1;
+    }
+    return out;
+  }
+
   // Cut a hole in a coarse ring where the finer ring around the rider is fully loaded.
   updateHole() {
     if (this.riderTile) this.cutHole(this.near, NEAR_Z, this.q.nearRadius, this.riderTile, this.holeU, 1);
@@ -4681,6 +4724,7 @@ export class World {
     // along a tile edge doesn't rebuild them), and dropped beyond
     for (const t of this.near.values()) {
       const off = Math.max(Math.abs(t.x - cx), Math.abs(t.y - cy));
+      this.tileDetail(t, off >= 2);
       if (t.trees && off > this.q.treeRadius + 1) this.dropTrees(t);
       else if (t.trees) for (const m of t.trees) m.visible = off <= this.q.treeRadius;
       else this.maybeTrees(t);
