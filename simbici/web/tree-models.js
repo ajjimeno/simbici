@@ -169,12 +169,12 @@ function limb(limbs, y0, c, r0, r1, bend = 0.25, pieces = 2) {
 }
 
 // clumps scattered in an ellipsoid mass (centre c, radii rx, ry), n of them, size s, flatness f
-function mass(r, c, rx, ry, n, s, f, out) {
+function mass(r, c, rx, ry, n, s, f, out, floor = -Infinity) {
   for (let i = 0; i < n; i++) {
     let x, y, z, L;
     do { x = r() * 2 - 1; y = r() * 2 - 1; z = r() * 2 - 1; L = Math.hypot(x, y, z); } while (L > 1 || L < 1e-3);
     const k = (0.45 + 0.55 * L) / L;       // more at the outside, where the light is
-    out.push({ p: new THREE.Vector3(c.x + x * rx * k, c.y + y * ry * k, c.z + z * rx * k), s: s * (0.8 + r() * 0.4), flat: f });
+    out.push({ p: new THREE.Vector3(c.x + x * rx * k, Math.max(floor, c.y + y * ry * k), c.z + z * rx * k), s: s * (0.8 + r() * 0.4), flat: f });
   }
 }
 
@@ -207,7 +207,8 @@ export function pineModel(detail = 'hi') {
     masses.push([V(Math.cos(a) * d, 0.12 + 0.12 * ((k * 3) % 2), Math.sin(a) * d), 0.34, 0.17]);
   }
   masses.forEach(([c, rx, ry], k) => {
-    mass(r, c, rx, ry, Math.max(1, Math.round(6 * share)), (detail === 'hi' ? 0.27 : detail === 'mid' ? 0.36 : 0.52) * (rx / 0.34), 0.85, clumps);
+    // (the umbrella: dense, domed above, flat beneath)
+    mass(r, c, rx, ry, Math.max(1, Math.round(6 * share)), (detail === 'hi' ? 0.36 : detail === 'mid' ? 0.47 : 0.66) * (rx / 0.34), 0.85, clumps, 0.08);
     if (detail !== 'lo') limb(limbs, -1.1 + 0.15 * (k % 3), c, 0.05, 0.018, 0.3, pieces);
   });
   return build(clumps, CELL.pine, limbs, [0.45, 0.27, 0.18], cards, sides);
@@ -224,7 +225,7 @@ export function oakModel(detail = 'hi') {
     masses.push([V(Math.cos(a) * d, 0.02 + 0.1 * ((k * 2) % 3) / 2, Math.sin(a) * d), 0.4, 0.3]);
   }
   masses.forEach(([c, rx, ry], k) => {
-    mass(r, c, rx, ry, Math.max(1, Math.round(7 * share)), (detail === 'hi' ? 0.3 : detail === 'mid' ? 0.42 : 0.5) * (rx / 0.4), 0.45, clumps);
+    mass(r, c, rx, ry, Math.max(1, Math.round(7 * share)), (detail === 'hi' ? 0.37 : detail === 'mid' ? 0.5 : 0.5) * (rx / 0.4), 0.45, clumps);
     if (detail !== 'lo' && k > 0) limb(limbs, -0.85 + 0.1 * (k % 2), c, 0.05, 0.02, -0.15, pieces);
   });
   return build(clumps, CELL.broad, limbs, [0.42, 0.37, 0.32], cards, sides);
@@ -244,7 +245,7 @@ export function broadleafModel(detail = 'hi') {
     }
   }
   masses.forEach(([c, rx, ry], k) => {
-    mass(r, c, rx, ry, Math.max(1, Math.round(5.4 * share)), (detail === 'hi' ? 0.3 : detail === 'mid' ? 0.42 : 0.5) * (rx / 0.4), 0.4, clumps);
+    mass(r, c, rx, ry, Math.max(1, Math.round(5.4 * share)), (detail === 'hi' ? 0.37 : detail === 'mid' ? 0.5 : 0.5) * (rx / 0.4), 0.4, clumps);
     if (detail !== 'lo' && k > 0) {
       limb(limbs, -0.95 + 0.4 * (c.y > 0 ? 1 : 0), c, 0.045, 0.016, 0.15, pieces);
       // near, a twig on from the limb's end, up and out (the crown's shape in winter)
@@ -261,7 +262,7 @@ export function broadleafModel(detail = 'hi') {
 // whorls of shorter branches.
 function coneModel(detail, redwood) {
   // (most trees are far: the far ones cost what the solid cones did, 10 triangles)
-  const whorls = { hi: 6, mid: 5, lo: 2 }[detail], per = { hi: 4, mid: 3, lo: 2 }[detail];
+  const whorls = { hi: 8, mid: 5, lo: 2 }[detail], per = { hi: 5, mid: 3, lo: 2 }[detail];
   const along = detail === 'hi' ? [0.45, 0.88] : [0.68];
   // one card a spray (they lie nearly level: a second, crossed, adds little); far, more upright,
   // to be seen from the side
@@ -304,6 +305,64 @@ export function shrubModel(detail = 'hi') {
   }
   for (const [c, rx, ry] of masses) mass(r, c, rx, ry, Math.max(1, Math.round(6 * share)), detail === 'hi' ? 0.32 : detail === 'mid' ? 0.45 : 0.52, 0.35, clumps);
   return build(clumps, CELL.broad, [], [0.4, 0.33, 0.27], cards);
+}
+
+// A trunk's girth (a multiple of the shared trunk's 0.32 m at the base), thicker as the tree is
+// taller, and its lean (radians; the pines and gums grow crooked, the cones straight): the
+// photos' trees stand on trunks, not poles.
+const GIRTH = { eucalypt: 1.4, pine: 1.3, oak: 2.0, broadleaf: 1.8, conifer: 1.0, redwood: 2.4, shrub: 0.6 };
+const LEAN = { eucalypt: 0.12, pine: 0.16, oak: 0.06, broadleaf: 0.03 };
+export function trunkPose(kind, hgt, rnd = Math.random) {
+  const girth = (GIRTH[kind] ?? 1) * Math.min(1.5, Math.max(0.6, Math.sqrt(hgt / 16))) * (0.85 + rnd() * 0.3);
+  return { girth, lean: (LEAN[kind] || 0) * rnd() * rnd() * 2, dir: rnd() * Math.PI * 2 };
+}
+
+// Bark, painted once a kind (a 64 × 256 canvas, wrapped around the trunk): eucalypts smooth and
+// pale, shedding in cream, grey and salmon patches; pines red-brown plates parted by dark
+// cracks; oaks dark and deeply furrowed; broadleaf trees smooth grey with faint rings;
+// the cones' bark rough and brown, the redwoods' red and stringy.
+const barks = {};
+export function barkTexture(kind) {
+  if (barks[kind]) return barks[kind];
+  const W = 64, H = 256, c = document.createElement('canvas');
+  c.width = W; c.height = H;
+  const g = c.getContext('2d'), r = rng(101 + kind.length * 7);
+  const fill = (col) => { g.fillStyle = col; g.fillRect(0, 0, W, H); };
+  const rgb = (a, k = 1) => `rgb(${a.map((v) => Math.round(Math.min(255, v * k))).join(',')})`;
+  // (each patch drawn three times across, so the bark wraps without a seam)
+  const blob = (x, y, w, h, col) => { g.fillStyle = col; for (const o of [-W, 0, W]) { g.beginPath(); g.ellipse(x + o, y, w, h, 0, 0, 7); g.fill(); } };
+  const crack = (x, col, wob, wid) => {
+    g.strokeStyle = col; g.lineWidth = wid;
+    for (const o of [-W, 0, W]) { g.beginPath(); let xx = x + o; g.moveTo(xx, 0); for (let y = 0; y <= H; y += 8) { xx += (r() - 0.5) * wob; g.lineTo(xx, y); } g.stroke(); }
+  };
+  if (kind === 'eucalypt') {
+    // (large soft patches, long up the trunk, of nearly the same pale tone)
+    fill('rgb(214,208,194)');
+    for (let i = 0; i < 22; i++) blob(r() * W, r() * H, 8 + r() * 14, 20 + r() * 40, `rgba(${[[190, 186, 176], [232, 228, 216], [206, 178, 156], [180, 178, 170]][i % 4]},0.55)`);
+    for (let i = 0; i < 6; i++) blob(r() * W, r() * H, 1 + r() * 1.5, 4 + r() * 8, 'rgba(130,112,96,0.5)');
+  } else if (kind === 'pine') {
+    fill('rgb(72,56,46)');
+    for (let y = 0; y < H; y += 14 + r() * 10) for (let x = 0; x < W; x += 12 + r() * 8)
+      blob(x + r() * 5, y + r() * 6, 5 + r() * 3, 6 + r() * 5, rgb([176, 120, 90], 0.75 + r() * 0.4));
+  } else if (kind === 'redwood') {
+    fill('rgb(150,82,60)');
+    for (let i = 0; i < 26; i++) crack(r() * W, rgb([70, 32, 22], 0.8 + r() * 0.4), 3, 1 + r() * 2.5);
+    for (let i = 0; i < 14; i++) crack(r() * W, 'rgba(176,104,78,0.7)', 2, 1);
+  } else if (kind === 'broadleaf') {
+    fill('rgb(150,148,140)');
+    for (let i = 0; i < 30; i++) blob(r() * W, r() * H, 4 + r() * 10, 3 + r() * 8, `rgba(${r() < 0.5 ? '120,124,112' : '178,176,166'},0.45)`);
+    for (let y = 0; y < H; y += 18 + r() * 30) { g.fillStyle = 'rgba(90,88,82,0.35)'; g.fillRect(0, y, W, 1.5); }
+  } else {      // oak, the cones, scrub: dark, furrowed
+    const base = { oak: [96, 86, 74], conifer: [112, 92, 76] }[kind] || [100, 88, 76];
+    fill(rgb(base));
+    for (let i = 0; i < 18; i++) crack(r() * W, rgb(base, 0.45), 6, 2 + r() * 3);
+    for (let i = 0; i < 14; i++) crack(r() * W, rgb(base, 1.3), 4, 1);
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(1, 3);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return (barks[kind] = t);
 }
 
 export const LEAFY_MODELS = { eucalypt: eucalyptModel, pine: pineModel, oak: oakModel, broadleaf: broadleafModel,
