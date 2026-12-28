@@ -28,6 +28,7 @@ const HAZE_H = 1500;
 \t\tfloat fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth * hazeK );`);
 }
 import { makeRider, figureGeometry } from './rider.js';
+import { LEAFY, LEAFY_MODELS, BARK, leafAtlas, leafShader } from './tree-models.js';
 import { lodPlan, safeColor } from './race.js';
 import { layoutLabels, LABEL } from './labels.js';
 import { kitLook } from './look.js';
@@ -777,7 +778,12 @@ function bareTrunk() {
       parts.push(limb(b, c, 0.05, 0.02));
     }
   }
-  return mergeGeometries(parts);
+  // the instance stretches all of it to the trunk's height: the limbs rose metres over the
+  // crown, through it in summer (spikes out of the leaves). Above the trunk's top they rise
+  // 0.45 as much, staying in the crown.
+  const g = mergeGeometries(parts), P = g.attributes.position;
+  for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (y > 1) P.setY(i, 1 + (y - 1) * 0.45); }
+  return g;
 }
 
 // A deciduous tree's crown out of leaf (leafU: trees.js leafOff, 0 in leaf .. 1 bare): grey-brown
@@ -4265,10 +4271,16 @@ export class World {
     t.treeData = [];
     const meshes = [];
     // the cones; the evergreen crowns; the deciduous ones (bare in winter: their own material)
-    for (const [cone, bare] of [[true, false], [false, false], [false, true]]) {
-      const idx = []; kinds.forEach((k, i) => { if (CONE.has(k) === cone && DECIDUOUS.has(k) === bare) idx.push(i); });
-      if (!idx.length) continue;
-      const g = this.treeGroup(idx.map((i) => spots[i]), idx.map((i) => kinds[i]), cone, bare);
+    // (and a group of its own for each kind with a leaf crown: tree-models.js)
+    const groups = new Map();
+    kinds.forEach((k, i) => {
+      const key = LEAFY.has(k) ? k : `${CONE.has(k)},${DECIDUOUS.has(k)}`;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(i);
+    });
+    for (const [key, idx] of groups) {
+      const k0 = kinds[idx[0]], leafy = LEAFY.has(key);
+      const g = this.treeGroup(idx.map((i) => spots[i]), idx.map((i) => kinds[i]), !leafy && CONE.has(k0), !leafy && DECIDUOUS.has(k0), leafy ? key : null);
       t.treeData.push(g); meshes.push(...g.meshes);
     }
     return [...meshes, ...town];      // updateTreeLod sorts each group's meshes
@@ -4394,7 +4406,7 @@ export class World {
   // A tile's trees of one crown shape: every tree's place, trunk and crown matrices and colour
   // (updateTreeLod copies them into the meshes: near ones get a trunk and the full crown, far
   // ones the low-poly crown).
-  treeGroup(spots, kinds, cone, bare = false) {
+  treeGroup(spots, kinds, cone, bare = false, model = null) {
     const n = spots.length, kit = this.treeMats;
     const d = { n, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n),
       trunk: new Float32Array(16 * n), crown: new Float32Array(16 * n), col: new Float32Array(3 * n) };
@@ -4412,18 +4424,42 @@ export class World {
       // the kind's colour, lighter where the imagery under the tree is
       col.setHSL(sh.hsl[0], sh.hsl[1], sh.hsl[2] + lum * sh.lumK).toArray(d.col, 3 * i);
     });
-    return this.treeLodMeshes(d, cone, bare);
+    return this.treeLodMeshes(d, cone, bare, model);
+  }
+
+  // A kind with a leaf crown: its three details, the leaf material (the solid crowns' snow, sway
+  // and cloud shadows, then leafShader), a depth material with the leaves' gaps for the shadows,
+  // and its bark. Made once a kind.
+  leafKit(model) {
+    this.leafKits ??= {};
+    if (this.leafKits[model]) return this.leafKits[model];
+    const map = leafAtlas();
+    if (!this.leafMat) {
+      const m = snowyCrown(new THREE.MeshLambertMaterial({ map, alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true }), this.snowU, this.treeSnowU);
+      const before = m.onBeforeCompile;
+      m.onBeforeCompile = (sh) => { before(sh); leafShader(sh); };
+      m.customProgramCacheKey = () => 'leaf-crown';
+      this.leafMat = m;
+      this.leafDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map, alphaTest: 0.5, side: THREE.DoubleSide });
+    }
+    const f = LEAFY_MODELS[model];
+    this.leafKits[model] = { hi: f('hi'), mid: f('mid'), lo: f('lo'), mat: this.leafMat, depth: this.leafDepth,
+      trunk: new THREE.MeshLambertMaterial({ color: new THREE.Color(...BARK[model]) }) };
+    return this.leafKits[model];
   }
 
   // A group's meshes, filled by updateTreeLod by distance from the camera: the trunks and the
   // full crowns near, the coarser crowns (with trunks) further, the low-poly crowns beyond.
   // d: { n, x, y, z, trunk (matrices), crown (matrices), col }.
-  treeLodMeshes(d, cone, bare) {
+  // model: a kind with a leaf crown (tree-models.js), or null for the solid crowns.
+  treeLodMeshes(d, cone, bare, model = null) {
     const kit = this.treeKit(), n = d.n, k = cone ? 'conifer' : 'eucalypt';
-    const trunks = new THREE.InstancedMesh(bare ? kit.bareTrunkG : kit.trunkG, kit.trunk, n);
-    const cm = bare ? kit.bare : kit.crown;
-    const hi = new THREE.InstancedMesh(this.crowns[k], cm, n), lo = new THREE.InstancedMesh(this.crownsLo[k], cm, n);
-    const mid = new THREE.InstancedMesh(this.crownsMid[k], cm, n);
+    const lk = model ? this.leafKit(model) : null;
+    const trunks = new THREE.InstancedMesh(bare ? kit.bareTrunkG : kit.trunkG, lk ? lk.trunk : kit.trunk, n);
+    const cm = lk ? lk.mat : bare ? kit.bare : kit.crown;
+    const hi = new THREE.InstancedMesh(lk ? lk.hi : this.crowns[k], cm, n), lo = new THREE.InstancedMesh(lk ? lk.lo : this.crownsLo[k], cm, n);
+    const mid = new THREE.InstancedMesh(lk ? lk.mid : this.crownsMid[k], cm, n);
+    if (lk) for (const c of [hi, mid]) c.customDepthMaterial = lk.depth;     // shadows with the leaves' gaps
     for (const c of [hi, mid, lo]) c.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3);
     // one bounding sphere for the group (the counts change, the sphere needn't)
     lo.instanceMatrix.array.set(d.crown); lo.computeBoundingSphere();

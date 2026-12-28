@@ -1,0 +1,223 @@
+// Tree crowns made of leaf clumps: small textured cards with the sky showing through their
+// gaps, gathered in the masses of the kind's crown, with the limbs that carry them. Used for the
+// kinds listed in LEAFY (world.js treeGroup); the others keep the solid crowns.
+//
+// A crown is unit-sized like the solid ones: centred on (0, 0, 0), about 1 across each way; an
+// instance scales it by the tree's rx, ry, rx (trees.js treeShape). Three details: hi near the
+// camera, mid further, lo in the distance (world.js updateTreeLod).
+//
+// Attributes: position, normal (out from the crown's middle, so a crown is lit as a whole, not
+// card by card), uv (into leafAtlas), color (darker inside the crown and underneath: cheap
+// ambient occlusion; the limbs' bark colour) and leaf (1 on leaves, 0 on limbs: the instance's
+// colour tints only the leaves).
+import * as THREE from 'three';
+
+export const LEAFY = new Set(['eucalypt', 'pine']);
+// the trunks' bark (linear RGB): eucalypts pale and smooth, pines red-brown
+export const BARK = { eucalypt: [0.62, 0.58, 0.5], pine: [0.26, 0.15, 0.1] };
+
+// The atlas: 2×2 cells of 256 px. 0: eucalyptus (long hanging leaves), 1: pine needles in
+// tufts, 2: broad leaves, 3: bark (opaque, for the limbs). Leaves light grey-green: the
+// instance's colour gives the kind's and the tree's hue.
+const CELL = { eucalypt: 0, pine: 1, broad: 2, bark: 3 };
+let atlas = null;
+export function leafAtlas() {
+  if (atlas) return atlas;
+  const N = 512, H = 256, c = document.createElement('canvas');
+  c.width = c.height = N;
+  const g = c.getContext('2d');
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const shade = (l, a = 1) => { const v = Math.round(l * 255); return `rgba(${Math.round(v * 0.96)},${v},${Math.round(v * 0.88)},${a})`; };
+  // 0: eucalyptus: thin twigs drooping from the top, long sickle-shaped leaves hanging off them
+  g.save(); g.beginPath(); g.rect(0, 0, H, H); g.clip();
+  for (let t = 0; t < 6; t++) {
+    let x = 20 + rnd() * 216, y = 6 + rnd() * 30;
+    const dx = (rnd() - 0.5) * 1.4;
+    g.strokeStyle = 'rgba(120,105,90,1)'; g.lineWidth = 2;
+    for (let s = 0; s < 9; s++) {
+      const nx = x + dx * 22 + (rnd() - 0.5) * 10, ny = y + 22 + rnd() * 6;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
+      for (const side of [-1, 1]) {
+        if (rnd() < 0.25) continue;
+        const L = 34 + rnd() * 30, W = 5 + rnd() * 4, a = Math.PI / 2 + side * (0.25 + rnd() * 0.45);
+        g.save(); g.translate(nx, ny); g.rotate(a - Math.PI / 2);
+        g.fillStyle = shade(0.62 + rnd() * 0.33);
+        g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(W * 1.4, L * 0.45, side * 3, L); g.quadraticCurveTo(-W * 0.6, L * 0.5, 0, 0); g.fill();
+        g.restore();
+      }
+      x = nx; y = ny;
+      if (y > H - 20) break;
+    }
+  }
+  g.restore();
+  // 1: pine: tufts of needles radiating from short shoots, tight at the centre, open at the edge
+  g.save(); g.beginPath(); g.rect(H, 0, H, H); g.clip();
+  for (let k = 0; k < 26; k++) {
+    const cx = H + 30 + rnd() * 196, cy = 30 + rnd() * 196, n = 40 + Math.floor(rnd() * 30);
+    for (let i = 0; i < n; i++) {
+      const a = rnd() * Math.PI * 2, L = 14 + rnd() * 26;
+      g.strokeStyle = shade(0.5 + rnd() * 0.42); g.lineWidth = 1.6 + rnd();
+      g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L * 0.8); g.stroke();
+    }
+  }
+  g.restore();
+  // 2: broad leaves: overlapping ovals with a darker vein
+  g.save(); g.beginPath(); g.rect(0, H, H, H); g.clip();
+  for (let k = 0; k < 220; k++) {
+    const x = 14 + rnd() * 228, y = H + 14 + rnd() * 228, L = 12 + rnd() * 9;
+    g.save(); g.translate(x, y); g.rotate(rnd() * Math.PI * 2);
+    const l = 0.55 + rnd() * 0.4;
+    g.fillStyle = shade(l); g.beginPath(); g.ellipse(0, 0, L, L * 0.55, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = shade(l * 0.8); g.lineWidth = 1; g.beginPath(); g.moveTo(-L, 0); g.lineTo(L, 0); g.stroke();
+    g.restore();
+  }
+  g.restore();
+  // 3: bark: grey-brown with vertical streaks (the limbs' vertex colour tints it per kind)
+  const grey = (l, a = 1) => { const v = Math.round(l * 255); return `rgba(${v},${v},${v},${a})`; };
+  g.fillStyle = grey(0.78); g.fillRect(H, H, H, H);
+  for (let k = 0; k < 400; k++) {
+    g.fillStyle = grey(0.55 + rnd() * 0.45, 0.5);
+    g.fillRect(H + rnd() * H, H + rnd() * H, 1 + rnd() * 3, 6 + rnd() * 30);
+  }
+  atlas = new THREE.CanvasTexture(c);
+  atlas.colorSpace = THREE.SRGBColorSpace;
+  atlas.anisotropy = 4;
+  return atlas;
+}
+
+const rng = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+
+// One builder for every crown: clumps (centre, size, how flat: 0 hanging .. 1 lying), the cell of
+// the atlas, limbs from the trunk's top to the masses, and how many cards a clump gets.
+function build(clumps, cell, limbs, bark, cardsPer, sides = 4) {
+  const pos = [], nor = [], uv = [], col = [], leaf = [], idx = [];
+  const u0 = (cell % 2) * 0.5, v0 = cell < 2 ? 0.5 : 0;     // (uv: v up; the canvas's row 0 is the top)
+  const quad = (p, a, b, n, k, shadeAt) => {
+    const base = pos.length / 3;
+    const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+    const rot = k % 4;
+    for (let i = 0; i < 4; i++) {
+      const [s, t] = corners[i];
+      const x = p.x + a.x * s + b.x * t, y = p.y + a.y * s + b.y * t, z = p.z + a.z * s + b.z * t;
+      pos.push(x, y, z);
+      const [cs, ct] = corners[(i + rot) % 4];
+      uv.push(u0 + (cs + 1) / 4, v0 + (ct + 1) / 4);
+      const o = new THREE.Vector3(x, y * 1.4, z);
+      const m = o.length() || 1;
+      nor.push(...n(o.divideScalar(m)));
+      const g = shadeAt(x, y, z);
+      col.push(g, g, g); leaf.push(1);
+    }
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+  // the crown's extent, for the shading
+  let ylo = Infinity, yhi = -Infinity, rmax = 0;
+  for (const c of clumps) { ylo = Math.min(ylo, c.p.y - c.s); yhi = Math.max(yhi, c.p.y + c.s); rmax = Math.max(rmax, Math.hypot(c.p.x, c.p.z) + c.s); }
+  const shadeAt = (x, y, z) => {
+    const up = (y - ylo) / Math.max(1e-6, yhi - ylo), out = Math.min(1, Math.hypot(x, z) / Math.max(0.2, rmax));
+    return Math.min(1.05, 0.42 + 0.4 * up + 0.28 * out);
+  };
+  const normalOut = (o) => { const v = new THREE.Vector3(o.x, o.y + 0.35, o.z).normalize(); return [v.x, v.y, v.z]; };
+  const r = rng(91);
+  let k = 0;
+  for (const c of clumps) {
+    // cardsPer cards through the clump's centre, turned about; flat clumps' cards lie nearly level
+    for (let j = 0; j < cardsPer; j++, k++) {
+      const yaw = r() * Math.PI * 2 + j * Math.PI / cardsPer;
+      const tilt = c.flat * (Math.PI / 2 - 0.35) + (r() - 0.5) * 0.5;     // 0: upright (hanging leaves), ~1.2: lying
+      const a = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw)).multiplyScalar(c.s);
+      const b = new THREE.Vector3(-Math.sin(yaw) * Math.sin(tilt), Math.cos(tilt), Math.cos(yaw) * Math.sin(tilt)).multiplyScalar(c.s);
+      quad(c.p, a, b, normalOut, k, shadeAt);
+    }
+  }
+  // limbs: open five-sided tapered tubes, bark from the atlas, the bark colour in the vertex colour
+  for (const [from, to, r0, r1] of limbs) {
+    const d = new THREE.Vector3().subVectors(to, from), L = d.length();
+    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
+    const g = new THREE.CylinderGeometry(r1, r0, L, sides, 1, true).translate(0, L / 2, 0).applyQuaternion(q).translate(from.x, from.y, from.z);
+    const base = pos.length / 3, P = g.attributes.position, Nn = g.attributes.normal, U = g.attributes.uv;
+    for (let i = 0; i < P.count; i++) {
+      pos.push(P.getX(i), P.getY(i), P.getZ(i)); nor.push(Nn.getX(i), Nn.getY(i), Nn.getZ(i));
+      uv.push(0.5 + U.getX(i) * 0.5, U.getY(i) * 0.5);
+      col.push(...bark); leaf.push(0);
+    }
+    for (let i = 0; i < g.index.count; i++) idx.push(base + g.index.getX(i));
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  geo.setAttribute('leaf', new THREE.Float32BufferAttribute(leaf, 1));
+  geo.setIndex(idx);
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+// a limb from the trunk (at height y0 of the crown's frame) to a mass at c: up and out, then
+// bending toward it; two pieces, thinner at the end
+function limb(limbs, y0, c, r0, r1, bend = 0.25, pieces = 2) {
+  const a = V(0, y0, 0), mid = V(c.x * 0.45, y0 + (c.y - y0) * (0.55 + bend), c.z * 0.45), end = V(c.x * 0.85, c.y - 0.05, c.z * 0.85);
+  const rm = (r0 + r1) / 2;
+  if (pieces === 1) limbs.push([a, end, r0, r1]);
+  else limbs.push([a, mid, r0, rm], [mid, end, rm, r1]);
+}
+
+// clumps scattered in an ellipsoid mass (centre c, radii rx, ry), n of them, size s, flatness f
+function mass(r, c, rx, ry, n, s, f, out) {
+  for (let i = 0; i < n; i++) {
+    let x, y, z, L;
+    do { x = r() * 2 - 1; y = r() * 2 - 1; z = r() * 2 - 1; L = Math.hypot(x, y, z); } while (L > 1 || L < 1e-3);
+    const k = (0.45 + 0.55 * L) / L;       // more at the outside, where the light is
+    out.push({ p: new THREE.Vector3(c.x + x * rx * k, c.y + y * ry * k, c.z + z * rx * k), s: s * (0.8 + r() * 0.4), flat: f });
+  }
+}
+
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+// share of the clumps, cards per clump, sides of a limb's tube, pieces of a limb
+const COUNTS = { hi: [1, 2, 4, 2], mid: [0.45, 1, 3, 1], lo: [0.1, 2, 3, 1] };
+
+// Eucalypt: an open crown of a few separate masses, the sky between them; long leaves hanging;
+// pale limbs forking up to each mass.
+export function eucalyptModel(detail = 'hi') {
+  const [share, cards, sides, pieces] = COUNTS[detail];
+  const r = rng(11), clumps = [], limbs = [];
+  const masses = [[V(0.05, 0.45, 0.05), 0.5, 0.32], [V(-0.6, 0.1, 0.25), 0.42, 0.3], [V(0.6, 0.05, -0.25), 0.45, 0.3],
+    [V(0.1, -0.2, 0.62), 0.38, 0.26], [V(-0.2, 0.15, -0.62), 0.4, 0.28], [V(0.45, 0.62, 0.4), 0.3, 0.22]];
+  masses.forEach(([c, rx, ry], k) => {
+    mass(r, c, rx, ry, Math.max(1, Math.round(9 * share)), (detail === 'hi' ? 0.28 : detail === 'mid' ? 0.4 : 0.58) * (rx / 0.42), 0.15, clumps);
+    if (detail !== 'lo') limb(limbs, -1.0 + 0.12 * (k % 3), c, 0.042, 0.016, 0.1 + 0.1 * (k % 2), pieces);
+  });
+  return build(clumps, CELL.eucalypt, limbs, [0.95, 0.92, 0.86], cards, sides);
+}
+
+// Pine (stone and Aleppo pines): an umbrella of needle tufts, flat and wide, on bare limbs that
+// fork out from the trunk; seen from the road, the limbs show under it.
+export function pineModel(detail = 'hi') {
+  const [share, cards, sides, pieces] = COUNTS[detail];
+  const r = rng(23), clumps = [], limbs = [];
+  const masses = [[V(0, 0.32, 0), 0.42, 0.2]];
+  for (let k = 0; k < 7; k++) {
+    const a = k * 0.8976 + 0.3 * Math.sin(k * 3.1), d = 0.62 + 0.12 * ((k * 5) % 3) / 2;
+    masses.push([V(Math.cos(a) * d, 0.12 + 0.12 * ((k * 3) % 2), Math.sin(a) * d), 0.34, 0.17]);
+  }
+  masses.forEach(([c, rx, ry], k) => {
+    mass(r, c, rx, ry, Math.max(1, Math.round(6 * share)), (detail === 'hi' ? 0.27 : detail === 'mid' ? 0.36 : 0.52) * (rx / 0.34), 0.85, clumps);
+    if (detail !== 'lo') limb(limbs, -1.1 + 0.15 * (k % 3), c, 0.05, 0.018, 0.3, pieces);
+  });
+  return build(clumps, CELL.pine, limbs, [0.45, 0.27, 0.18], cards, sides);
+}
+
+export const LEAFY_MODELS = { eucalypt: eucalyptModel, pine: pineModel };
+
+// A leaf crown's material changes for a MeshLambertMaterial (map: leafAtlas, alphaTest, double
+// sided, vertex colours): the instance's colour tints the leaves only, brightened (the kinds'
+// colours are dark: they were made for the solid crowns' darker shading). Call from the
+// material's onBeforeCompile, after the other changes.
+export function leafShader(sh) {
+  const chunk = THREE.ShaderChunk.color_vertex;
+  if (!chunk.includes('vColor.xyz *= instanceColor.xyz;') || !sh.vertexShader.includes('#include <color_vertex>')) throw new Error('leafShader: shader changed ' + chunk.includes('vColor.xyz *= instanceColor.xyz;') + ' ' + sh.vertexShader.includes('#include <color_vertex>'));
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float leaf;')
+    .replace('#include <color_vertex>', chunk.replace('vColor.xyz *= instanceColor.xyz;', 'vColor.xyz *= mix(vec3(1.0), instanceColor.xyz * 2.6, leaf);'));
+}
