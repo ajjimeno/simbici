@@ -4292,7 +4292,7 @@ export class World {
     });
     for (const [key, idx] of groups) {
       const k0 = kinds[idx[0]], leafy = LEAFY.has(key);
-      const g = this.treeGroup(idx.map((i) => spots[i]), idx.map((i) => kinds[i]), !leafy && CONE.has(k0), DECIDUOUS.has(k0), leafy ? key : null);
+      const g = this.treeGroup(idx.map((i) => spots[i]), idx.map((i) => kinds[i]), CONE.has(k0), DECIDUOUS.has(k0), leafy ? key : null);
       t.treeData.push(g); meshes.push(...g.meshes);
     }
     return [...meshes, ...town];      // updateTreeLod sorts each group's meshes
