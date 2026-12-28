@@ -757,66 +757,6 @@ function snowyCrown(m, snowU, treeSnowU) {
   return m;
 }
 
-// A deciduous tree's trunk with its limbs, for the trees that lose their leaves: in winter the
-// crown (bareCrown) is only twigs, and these show through it. Unit height like the plain trunk
-// (an instance scales y to the trunk's height, x and z by 1: the limbs reach out ~2 m in
-// metres); five limbs from the upper trunk out and up, each forking into two twigs. Open
-// tapered cylinders, so it merges with nothing else and costs ~200 triangles a tree.
-function bareTrunk() {
-  const parts = [new THREE.CylinderGeometry(0.16, 0.32, 1, 6, 1, true).translate(0, 0.5, 0)];
-  const limb = (a, b, r0, r1) => {
-    const d = new THREE.Vector3().subVectors(b, a), L = d.length();
-    const g = new THREE.CylinderGeometry(r1, r0, L, 5, 1, true).translate(0, L / 2, 0);
-    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
-    return g.translate(a.x, a.y, a.z);
-  };
-  for (let k = 0; k < 5; k++) {
-    const az = k * 1.2566 + 0.4 * Math.sin(k * 2.1), y0 = 0.55 + 0.08 * (k % 3), out = 1.5 + 0.35 * ((k * 7) % 3);
-    const a = new THREE.Vector3(0, y0, 0), b = new THREE.Vector3(Math.cos(az) * out, y0 + 0.75 + 0.1 * (k % 2), Math.sin(az) * out);
-    parts.push(limb(a, b, 0.11, 0.05));
-    for (const s of [-1, 1]) {
-      const az2 = az + s * 0.5, c = new THREE.Vector3(b.x + Math.cos(az2) * 0.7, b.y + 0.3, b.z + Math.sin(az2) * 0.7);
-      parts.push(limb(b, c, 0.05, 0.02));
-    }
-  }
-  // the instance stretches all of it to the trunk's height: the limbs rose metres over the
-  // crown, through it in summer (spikes out of the leaves). Above the trunk's top they rise
-  // 0.45 as much, staying in the crown.
-  const g = mergeGeometries(parts), P = g.attributes.position;
-  for (let i = 0; i < P.count; i++) { const y = P.getY(i); if (y > 1) P.setY(i, 1 + (y - 1) * 0.45); }
-  return g;
-}
-
-// A deciduous tree's crown out of leaf (leafU: trees.js leafOff, 0 in leaf .. 1 bare): grey-brown
-// twigs, the sky and what is behind seen through them (cells of ~35 cm left out at random).
-function bareCrown(m, leafU) {
-  m.onBeforeCompile = (sh) => {
-    cloudShadow(sh);      // the clouds' shadows drift over it
-    sh.uniforms.leafOff = leafU;
-    sway(sh);
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBareW;')
-      .replace('#include <project_vertex>', `#include <project_vertex>
-        {
-          mat4 wm = modelMatrix;
-          #ifdef USE_INSTANCING
-            wm = modelMatrix * instanceMatrix;
-          #endif
-          vBareW = (wm * vec4(transformed, 1.0)).xyz;
-        }`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBareW;\nuniform float leafOff;')
-      .replace('#include <color_fragment>', `#include <color_fragment>
-        if (leafOff > 0.0) {
-          vec3 c = floor(mod(vBareW, 4096.0) / 0.35);
-          float h = fract(sin(dot(c, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
-          if (h < leafOff * 0.84) discard;
-          float l = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.3, 0.26, 0.22) * (0.7 + 0.6 * h), leafOff * 0.9);
-        }`);
-  };
-  m.customProgramCacheKey = () => 'bare-crown';
-  return m;
-}
-
 // Rain and snow falling around the camera (weather.js falling): streaks and flakes in a box that
 // moves with the camera, placed and wrapped in the vertex shader (no work per frame on the CPU);
 // density (0..1) shows that share of them.
@@ -1544,79 +1484,6 @@ function detailTexture() {
   t.anisotropy = 8;
   return t;
 }
-
-// Displace by position (not vertex index) so the corners shared by neighbouring
-// triangles move together and the surface stays closed.
-const lump = (x, y, z, amt) => { const h = Math.sin(x * 12.9898 + y * 78.233 + z * 37.719) * 43758.5453; return 1 + (h - Math.floor(h) - 0.5) * amt; };
-
-function mergeParts(parts, amt, detail = 1) {
-  const pos = [];
-  for (const [x, y, z, r, sy = 1] of parts) {
-    const a = new THREE.IcosahedronGeometry(r, detail).attributes.position;   // non-indexed
-    for (let i = 0; i < a.count; i++) {
-      const vx = a.getX(i), vy = a.getY(i), vz = a.getZ(i), j = lump(vx + x, vy + y, vz + z, amt);
-      pos.push(vx * j + x, vy * j * sy + y, vz * j + z);
-    }
-  }
-  return shadeCrown(pos);
-}
-
-// Weld shared corners so normals are smooth (soft, leafy masses instead of facets), and
-// darken the underside and the core with vertex colours: cheap ambient occlusion.
-function shadeCrown(pos) {
-  const idx = [], verts = [], seen = new Map();
-  for (let i = 0; i < pos.length; i += 3) {
-    const k = `${pos[i].toFixed(3)},${pos[i + 1].toFixed(3)},${pos[i + 2].toFixed(3)}`;
-    let v = seen.get(k);
-    if (v === undefined) { v = verts.length / 3; seen.set(k, v); verts.push(pos[i], pos[i + 1], pos[i + 2]); }
-    idx.push(v);
-  }
-  let lo = Infinity, hi = -Infinity;
-  for (let i = 1; i < verts.length; i += 3) { lo = Math.min(lo, verts[i]); hi = Math.max(hi, verts[i]); }
-  const col = new Float32Array(verts.length);
-  for (let i = 0; i < verts.length; i += 3) {
-    const up = (verts[i + 1] - lo) / Math.max(1e-6, hi - lo);
-    const out = Math.min(1, Math.hypot(verts[i], verts[i + 2]) / 0.9);
-    const c = 0.5 + 0.38 * up + 0.2 * out;
-    col[i] = col[i + 1] = col[i + 2] = Math.min(1.08, c);
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-  geo.setIndex(idx);
-  geo.computeVertexNormals();
-  return geo;
-}
-
-// Open, clumpy canopy: Australian eucalypts. Unit size, centred on the crown.
-function eucalyptCrown() {
-  return mergeParts([[0, 0, 0, 1], [0.55, 0.3, 0.2, 0.7], [-0.5, 0.25, -0.3, 0.75], [0.1, 0.7, -0.1, 0.6], [-0.2, -0.25, 0.5, 0.6]], 0.35);
-}
-
-// The same five lumps, coarser, for trees in the middle distance (100 triangles instead of 400:
-// past ~90 m the finer facets don't show).
-function eucalyptCrownMid() {
-  return mergeParts([[0, 0, 0, 1], [0.55, 0.3, 0.2, 0.7], [-0.5, 0.25, -0.3, 0.75], [0.1, 0.7, -0.1, 0.6], [-0.2, -0.25, 0.5, 0.6]], 0.35, 0);
-}
-
-// The same crown for trees in the distance: two coarse lumps (40 triangles instead of 400).
-function eucalyptCrownLo() {
-  return mergeParts([[0, 0, 0, 1.05], [0.3, 0.45, -0.1, 0.75]], 0.25, 0);
-}
-
-// Pines / firs: stacked, slightly ragged cones. Unit height from y = 0 (crown base) to 1 (tip).
-function coniferCrown(tiers = [[0.0, 0.55, 0.5], [0.25, 0.45, 0.42], [0.48, 0.34, 0.34], [0.68, 0.22, 0.32]], sides = 9) {
-  const pos = [];
-  for (const [y0, r, h] of tiers) {
-    const a = new THREE.ConeGeometry(r, h, sides, 1, true).toNonIndexed().attributes.position;
-    for (let i = 0; i < a.count; i++) {
-      const vx = a.getX(i), vy = a.getY(i) + h / 2 + y0, vz = a.getZ(i), j = vy > y0 + h * 0.9 ? 1 : lump(vx, vy, vz, 0.3);
-      pos.push(vx * j, vy, vz * j);
-    }
-  }
-  return shadeCrown(pos);
-}
-const coniferCrownLo = () => coniferCrown([[0.0, 0.55, 0.62], [0.4, 0.36, 0.6]], 5);
 
 // Height of a terrain tile's surface at (X, Z): the same triangles the mesh draws (as
 // clearRoad picks them), so things stood on the ground neither float nor sink.
@@ -4178,21 +4045,13 @@ export class World {
 
   // Geometries and materials every tile's trees share (made once, never disposed with a tile).
   treeKit() {
-    const k = this.treeKind;
-    this.crowns ??= { eucalypt: eucalyptCrown(), conifer: coniferCrown() };
-    this.crownsLo ??= { eucalypt: eucalyptCrownLo(), conifer: coniferCrownLo() };
-    this.crownsMid ??= { eucalypt: eucalyptCrownMid(), conifer: this.crowns.conifer };   // (a cone is light already)
     if (!this.treeMats) {
-      const trunkG = new THREE.CylinderGeometry(0.16, 0.32, 1, 6, 1, true); trunkG.translate(0, 0.5, 0);
       // a leaf crown's: thinner at the top, where its own limbs (thin) carry on, flared at the foot
       const leafTrunkG = new THREE.CylinderGeometry(0.08, 0.3, 1, 7, 1, true).translate(0, 0.5, 0);
       { const P = leafTrunkG.attributes.position; for (let i = 0; i < P.count; i++) if (P.getY(i) < 0.01) { P.setX(i, P.getX(i) * 1.35); P.setZ(i, P.getZ(i) * 1.35); } }
-      this.treeMats = { trunkG, leafTrunkG, bareTrunkG: bareTrunk(), trunk: new THREE.MeshLambertMaterial({ color: 0x8f8373 }),   // grey-brown bark
-        crown: snowyCrown(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }), this.snowU, this.treeSnowU),
-        bare: bareCrown(new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side: THREE.DoubleSide }), this.leafU) };
+      this.treeMats = { leafTrunkG };
     }
-    this.crownG = this.crowns[k];
-    return { hi: this.crowns[k], lo: this.crownsLo[k], ...this.treeMats };
+    return this.treeMats;
   }
 
   // Pines and firs in the hills, but a town's trees are broadleaf: where the region's trees
@@ -4291,13 +4150,13 @@ export class World {
     // (and a group of its own for each kind with a leaf crown: tree-models.js)
     const groups = new Map();
     kinds.forEach((k, i) => {
-      const key = LEAFY.has(k) ? k : `${CONE.has(k)},${DECIDUOUS.has(k)}`;
+      const key = LEAFY.has(k) ? k : CONE.has(k) ? 'conifer' : 'eucalypt';     // (a kind without a model of its own: the nearest)
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(i);
     });
     for (const [key, idx] of groups) {
-      const k0 = kinds[idx[0]], leafy = LEAFY.has(key);
-      const g = this.treeGroup(idx.map((i) => spots[i]), idx.map((i) => kinds[i]), CONE.has(k0), DECIDUOUS.has(k0), leafy ? key : null);
+      const k0 = kinds[idx[0]];
+      const g = this.treeGroup(idx.map((i) => spots[i]), idx.map((i) => kinds[i]), CONE.has(k0), DECIDUOUS.has(k0), key);
       t.treeData.push(g); meshes.push(...g.meshes);
     }
     return [...meshes, ...town];      // updateTreeLod sorts each group's meshes
@@ -4426,7 +4285,7 @@ export class World {
   // A tile's trees of one crown shape: every tree's place, trunk and crown matrices and colour
   // (updateTreeLod copies them into the meshes: near ones get a trunk and the full crown, far
   // ones the low-poly crown).
-  treeGroup(spots, kinds, cone, bare = false, model = null) {
+  treeGroup(spots, kinds, cone, bare, model) {
     const n = spots.length, kit = this.treeMats;
     const d = { n, x: new Float32Array(n), y: new Float32Array(n), z: new Float32Array(n),
       trunk: new Float32Array(16 * n), crown: new Float32Array(16 * n), col: new Float32Array(3 * n) };
@@ -4439,7 +4298,7 @@ export class World {
       if (wk && kinds[i] !== 'pine' && !CONE.has(kinds[i])) { sh.hgt *= wk; sh.rx *= 0.5 + wk * 0.5; sh.ry *= wk; }
       q.setFromAxisAngle(up, Math.random() * 6.28);
       // a leaf crown's trunk: its kind's girth, and a lean the crown follows
-      const tp = model ? trunkPose(kinds[i], sh.hgt) : { girth: 1, lean: 0, dir: 0 };
+      const tp = trunkPose(kinds[i], sh.hgt);
       const lx = Math.cos(tp.dir), lz = Math.sin(tp.dir), th = sh.hgt * sh.trunk;
       qt.setFromAxisAngle(ax.set(lz, 0, -lx), tp.lean).multiply(q);
       m.compose(p.set(X, Y - 0.5, Z), qt, s.set(tp.girth, th, tp.girth)).toArray(d.trunk, 16 * i);
@@ -4485,15 +4344,13 @@ export class World {
   // full crowns near, the coarser crowns (with trunks) further, the low-poly crowns beyond.
   // d: { n, x, y, z, trunk (matrices), crown (matrices), col }.
   // model: a kind with a leaf crown (tree-models.js), or null for the solid crowns.
-  treeLodMeshes(d, cone, bare, model = null) {
-    const kit = this.treeKit(), n = d.n, k = cone ? 'conifer' : 'eucalypt';
-    const lk = model ? this.leafKit(model) : null;
-    // (a leaf crown has its limbs: they are what is left in winter, not the bare tree's twigs)
-    const trunks = new THREE.InstancedMesh(lk ? kit.leafTrunkG : bare ? kit.bareTrunkG : kit.trunkG, lk ? lk.trunk : kit.trunk, n);
-    const cm = lk ? lk.mat : bare ? kit.bare : kit.crown;
-    const hi = new THREE.InstancedMesh(lk ? lk.hi : this.crowns[k], cm, n), lo = new THREE.InstancedMesh(lk ? lk.lo : this.crownsLo[k], cm, n);
-    const mid = new THREE.InstancedMesh(lk ? lk.mid : this.crownsMid[k], cm, n);
-    if (lk) for (const c of [hi, mid]) c.customDepthMaterial = lk.depth;     // shadows with the leaves' gaps
+  treeLodMeshes(d, cone, bare, model) {
+    const kit = this.treeKit(), n = d.n, lk = this.leafKit(model);
+    // (a leaf crown has its limbs: they are what is left in winter)
+    const trunks = new THREE.InstancedMesh(kit.leafTrunkG, lk.trunk, n);
+    const hi = new THREE.InstancedMesh(lk.hi, lk.mat, n), lo = new THREE.InstancedMesh(lk.lo, lk.mat, n);
+    const mid = new THREE.InstancedMesh(lk.mid, lk.mat, n);
+    for (const c of [hi, mid]) c.customDepthMaterial = lk.depth;     // shadows with the leaves' gaps
     for (const c of [hi, mid, lo]) c.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3);
     // one bounding sphere for the group (the counts change, the sphere needn't)
     lo.instanceMatrix.array.set(d.crown); lo.computeBoundingSphere();
