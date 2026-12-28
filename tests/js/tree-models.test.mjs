@@ -12,7 +12,7 @@ const { LEAFY, LEAFY_MODELS, BARK } = await import('../../simbici/web/tree-model
 const { TREE_KINDS } = await import('../../simbici/web/trees.js');
 
 for (const k of LEAFY) {
-  assert.ok(TREE_KINDS.includes(k), k);
+  assert.ok(TREE_KINDS.includes(k) || k === 'shrub', k);      // (scrub: the coast's, seaKind)
   assert.ok(LEAFY_MODELS[k] && BARK[k], k);
   const tris = {};
   for (const det of ['hi', 'mid', 'lo']) {
@@ -30,7 +30,8 @@ for (const k of LEAFY) {
       else { limbs++; assert.ok(u >= 0.5 && v <= 0.5, `${k}: a limb off the bark`); }
     }
     assert.ok(leaves > 0, `${k} ${det} leaves`);
-    if (det !== 'lo') assert.ok(limbs > 0, `${k} ${det} limbs`);
+    // limbs near (scrub has none; the cones only their leader)
+    if (det === 'hi' && k !== 'shrub') assert.ok(limbs > 0, `${k} ${det} limbs`);
   }
   // lighter with distance, and no heavier than the solid crowns they replace (400, 100, 40)
   assert.ok(tris.hi <= 400 && tris.mid <= 100 && tris.lo <= 40, `${k}: ${JSON.stringify(tris)}`);

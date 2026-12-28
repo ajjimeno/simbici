@@ -12,10 +12,11 @@
 // colour tints only the leaves).
 import * as THREE from 'three';
 
-export const LEAFY = new Set(['eucalypt', 'pine', 'oak', 'broadleaf']);
+export const LEAFY = new Set(['eucalypt', 'pine', 'oak', 'broadleaf', 'conifer', 'redwood', 'shrub']);
 // the trunks' bark (linear RGB): eucalypts pale and smooth, pines red-brown, oaks dark and
 // furrowed, beeches and maples smooth grey
-export const BARK = { eucalypt: [0.62, 0.58, 0.5], pine: [0.26, 0.15, 0.1], oak: [0.2, 0.17, 0.14], broadleaf: [0.42, 0.4, 0.37] };
+export const BARK = { eucalypt: [0.62, 0.58, 0.5], pine: [0.26, 0.15, 0.1], oak: [0.2, 0.17, 0.14], broadleaf: [0.42, 0.4, 0.37],
+  conifer: [0.2, 0.14, 0.1], redwood: [0.34, 0.13, 0.07], shrub: [0.2, 0.16, 0.12] };
 
 // The atlas: 2×2 cells of 256 px. 0: eucalyptus (long hanging leaves), 1: pine needles in
 // tufts, 2: broad leaves, 3: bark (opaque, for the limbs). Leaves light grey-green: the
@@ -91,7 +92,9 @@ const rng = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 
 
 // One builder for every crown: clumps (centre, size, how flat: 0 hanging .. 1 lying), the cell of
 // the atlas, limbs from the trunk's top to the masses, and how many cards a clump gets.
-function build(clumps, cell, limbs, bark, cardsPer, sides = 4) {
+// cy: the height of the crown's middle, which the normals point out from (the cones stand on
+// y 0; the others are about y 0)
+function build(clumps, cell, limbs, bark, cardsPer, sides = 4, cy = 0) {
   const pos = [], nor = [], uv = [], col = [], leaf = [], idx = [];
   const u0 = (cell % 2) * 0.5, v0 = cell < 2 ? 0.5 : 0;     // (uv: v up; the canvas's row 0 is the top)
   const quad = (p, a, b, n, k, shadeAt) => {
@@ -104,7 +107,7 @@ function build(clumps, cell, limbs, bark, cardsPer, sides = 4) {
       pos.push(x, y, z);
       const [cs, ct] = corners[(i + rot) % 4];
       uv.push(u0 + (cs + 1) / 4, v0 + (ct + 1) / 4);
-      const o = new THREE.Vector3(x, y * 1.4, z);
+      const o = new THREE.Vector3(x, (y - cy) * 1.4, z);
       const m = o.length() || 1;
       nor.push(...n(o.divideScalar(m)));
       const g = shadeAt(x, y, z);
@@ -125,7 +128,7 @@ function build(clumps, cell, limbs, bark, cardsPer, sides = 4) {
   for (const c of clumps) {
     // cardsPer cards through the clump's centre, turned about; flat clumps' cards lie nearly level
     for (let j = 0; j < cardsPer; j++, k++) {
-      const yaw = r() * Math.PI * 2 + j * Math.PI / cardsPer;
+      const yaw = (c.yaw ?? r() * Math.PI * 2) + j * Math.PI / cardsPer;     // (a branch's sprays lie along it)
       const tilt = c.flat * (Math.PI / 2 - 0.35) + (r() - 0.5) * 0.5;     // 0: upright (hanging leaves), ~1.2: lying
       const a = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw)).multiplyScalar(c.s);
       const b = new THREE.Vector3(-Math.sin(yaw) * Math.sin(tilt), Math.cos(tilt), Math.cos(yaw) * Math.sin(tilt)).multiplyScalar(c.s);
@@ -252,7 +255,49 @@ export function broadleafModel(detail = 'hi') {
   return build(clumps, CELL.broad, limbs, [0.62, 0.6, 0.56], cards, sides);
 }
 
-export const LEAFY_MODELS = { eucalypt: eucalyptModel, pine: pineModel, oak: oakModel, broadleaf: broadleafModel };
+// Fir, spruce and redwood: whorls of branches up a leader, each branch sprays of needles lying
+// along it, drooping, shorter up the cone. Unit cone: base at y 0, top at y 1, radius 0.55 at
+// the base, as world.js places the cones. Redwoods: a narrower, more ragged column, and more
+// whorls of shorter branches.
+function coneModel(detail, redwood) {
+  const whorls = { hi: 8, mid: 6, lo: 3 }[detail], per = { hi: 5, mid: 4, lo: 3 }[detail];
+  const along = detail === 'hi' ? [0.45, 0.88] : detail === 'mid' ? [0.42, 0.85] : [0.7];
+  const cards = detail === 'mid' ? 1 : 2, r = rng(redwood ? 71 : 67), clumps = [], limbs = [];
+  for (let w = 0; w < whorls; w++) {
+    const y = 0.04 + 0.86 * (w + 0.5 * r()) / whorls;
+    const R = redwood ? 0.5 * Math.pow(1 - y, 0.55) * (0.75 + 0.5 * r()) : 0.55 * Math.pow(1 - y / 1.03, 0.95);
+    for (let b = 0; b < per; b++) {
+      const yaw = (w * 2.4 + b * 6.283 / per + 0.3 * r()), cx = Math.cos(yaw), cz = Math.sin(yaw);
+      const len = R * (0.8 + 0.35 * r());
+      for (const f of along) {
+        const d = len * f;
+        clumps.push({ p: V(cx * d, y - 0.1 * f * f * len, cz * d), s: Math.max(0.05, len * (along.length > 1 ? 0.36 : 0.62)), flat: 0.72, yaw });
+      }
+    }
+  }
+  clumps.push({ p: V(0, 0.95, 0), s: 0.07, flat: 0 });                                     // the spire
+  if (detail === 'hi') limbs.push([V(0, 0.4, 0), V(0, 0.97, 0), 0.03, 0.006]);
+  const bark = redwood ? [0.62, 0.36, 0.26] : [0.4, 0.33, 0.27];
+  return build(clumps, CELL.pine, limbs, bark, cards, 3, 0.35);
+}
+export const coniferModel = (detail = 'hi') => coneModel(detail, false);
+export const redwoodModel = (detail = 'hi') => coneModel(detail, true);
+
+// Scrub, heath, maquis: a low, dense, lumpy mound of small leaves, darker inside, no limbs.
+export function shrubModel(detail = 'hi') {
+  const [share, cards] = COUNTS[detail];
+  const r = rng(83), clumps = [];
+  const masses = [[V(0, 0.1, 0), 0.6, 0.55]];
+  for (let k = 0; k < 5; k++) {
+    const a = k * 1.2566 + 0.4 * Math.sin(k * 3.1), d = 0.45 + 0.12 * (k % 2);
+    masses.push([V(Math.cos(a) * d, -0.15 + 0.1 * (k % 3) / 2, Math.sin(a) * d), 0.45, 0.42]);
+  }
+  for (const [c, rx, ry] of masses) mass(r, c, rx, ry, Math.max(1, Math.round(6 * share)), detail === 'hi' ? 0.32 : detail === 'mid' ? 0.45 : 0.52, 0.35, clumps);
+  return build(clumps, CELL.broad, [], [0.4, 0.33, 0.27], cards);
+}
+
+export const LEAFY_MODELS = { eucalypt: eucalyptModel, pine: pineModel, oak: oakModel, broadleaf: broadleafModel,
+  conifer: coniferModel, redwood: redwoodModel, shrub: shrubModel };
 
 // A leaf crown's material changes for a MeshLambertMaterial (map: leafAtlas, alphaTest, double
 // sided, vertex colours): the instance's colour tints the leaves only, brightened (the kinds'
