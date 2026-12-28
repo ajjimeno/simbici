@@ -3608,8 +3608,10 @@ export class World {
         if (needle) col.setHSL(0.3 + r * 0.06, 0.28, 0.13 + r * 0.04); else col.setHSL(0.22 + r * 0.07, 0.38, 0.2 + r * 0.07);
         col.toArray(d.col, 3 * i);
       });
-      // drawn by distance like the forest's (updateTreeLod): a street tree 500 m off is 40 triangles, not 400
-      this.treeLodMeshes(d, !!needle, bare);
+      // drawn by distance like the forest's (updateTreeLod): a street tree 500 m off is 40 triangles, not 400.
+      // Leaf crowns like the forest's: firs; planes and limes where they lose their leaves, the
+      // evergreen oak's dome where they don't
+      this.treeLodMeshes(d, !!needle, bare, needle ? 'conifer' : bare ? 'broadleaf' : 'oak');
       (t.mappedLod ??= []).push(d);
       out.push(...d.meshes);
     }
@@ -4344,7 +4346,8 @@ export class World {
       this.treeKit();
       const n = vn.length, m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
       const col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
-      const mesh = new THREE.InstancedMesh(this.crownsLo.eucalypt, this.treeMats.crown, n);
+      const sk = this.leafKit('shrub');     // (leafy mounds, as the bushes)
+      const mesh = new THREE.InstancedMesh(sk.lo, sk.mat, n);
       mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3);
       vn.forEach(([X, Z], i) => {
         const Y = surfaceY(ground, b, t.segs, X, Z);
@@ -4401,7 +4404,9 @@ export class World {
     this.treeKit();
     const n = spots.length, m = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3();
     const col = new THREE.Color(), up = new THREE.Vector3(0, 1, 0);
-    const mesh = new THREE.InstancedMesh(this.crownsLo.eucalypt, this.treeMats.crown, n);
+    // the scrub's far leaf crown: a leafy mound of 24 triangles (the solid crown's were 40)
+    const sk = this.leafKit('shrub');
+    const mesh = new THREE.InstancedMesh(sk.lo, sk.mat, n);
     mesh.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(3 * n), 3);
     const data = { x: new Float32Array(n), z: new Float32Array(n), mesh };
     spots.forEach(([X, , Z, lum], i) => {
