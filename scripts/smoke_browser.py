@@ -1588,6 +1588,30 @@ async def hud_text_step(b: Browser, shots: Path | None) -> None:
             seen.append(f"{w}×{h}: {r['rows']} row(s), {r['right'] - r['left']:.0f} px wide")
             if shots:
                 await b.shot(shots / f"hud-xlarge-{w}x{h}.png")
+        # a phone in screen mode, at Normal text: the road keeps most of the screen (landscape: the
+        # numbers on one row, the controls on one row that scrolls sideways; portrait: the controls too)
+        await b.js(set_size % "'normal'")
+        await b.until("getComputedStyle(document.documentElement).getPropertyValue('--hud-scale').trim() === '1'", 15, "the HUD scale at 100%")
+        phone = """const bar = document.querySelector('.topbar').getBoundingClientRect();
+          // a row: controls whose middles are within 10 px (buttons and labels differ in height)
+          const mids = [...document.querySelectorAll('.controls > *')].filter(e => e.offsetParent).map(e => { const q = e.getBoundingClientRect(); return (q.top + q.bottom) / 2; }).sort((x, y) => x - y);
+          const rows = mids.filter((m, i) => i === 0 || m - mids[i - 1] > 10).length;
+          const prof = document.querySelector('#profile').getBoundingClientRect();
+          return { w: innerWidth, h: innerHeight, barH: bar.height, barOut: bar.left < 0 || bar.right > innerWidth + 0.5,
+            ctlRows: rows, open: prof.top - bar.bottom };"""
+        for w, h, landscape in ((844, 390, True), (390, 844, False)):
+            await b.cmd("Emulation.setDeviceMetricsOverride", width=w, height=h, deviceScaleFactor=2, mobile=True)
+            await b.until(f"innerWidth === {w} && innerHeight === {h}", 20, f"the {w}×{h} phone")
+            await asyncio.sleep(1.5)       # (the bars' ResizeObservers)
+            r = await b.js(phone)
+            assert not r["barOut"], f"the top bar leaves the {w}×{h} phone: {r}"
+            assert r["ctlRows"] == 1, f"the controls take {r['ctlRows']} rows on the {w}×{h} phone: {r}"
+            if landscape:
+                assert r["barH"] < 0.2 * h, f"the top bar takes {r['barH']:.0f} of {h} px on the {w}×{h} phone: {r}"
+            assert r["open"] > 0.45 * h, f"only {r['open']:.0f} of {h} px of road between the bars on the {w}×{h} phone: {r}"
+            seen.append(f"phone {w}×{h}: road {r['open'] / h:.0%} of the height")
+            if shots:
+                await b.shot(shots / f"hud-phone-{w}x{h}.png")
     finally:
         await b.cmd("Emulation.setDeviceMetricsOverride", width=1600, height=900, deviceScaleFactor=1, mobile=False)
     await b.js("window.simbici.askOptions.yes = true; document.querySelector('#btn-end').click(); document.querySelector('#end-save')?.click();")

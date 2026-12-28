@@ -340,6 +340,48 @@ footer .ghost-pick #ghost-pace { max-width: 120px; }
   #street-name { left: auto; right: 10px; max-width: 50vw; font-size: 12px; bottom: calc(var(--controls-h, 100px) + 52px + var(--profile-h)); }
 }
 
+/* ---------------- phones (screen mode: serve --lan) ---------------- */
+/* Landscape: 360-430 px tall. The road is the point: one short row of the main numbers (no
+   labels; W'bal and TSS off), a thin profile, one row of controls that scrolls sideways, small
+   credits (still all there). */
+@media (max-height: 500px) and (orientation: landscape) {
+  :root { --profile-h: calc(40px + 8px * var(--hud-scale)); }
+  .topbar, .topbar.rows2 { display: flex; flex-wrap: nowrap; top: 4px; padding: 2px; gap: 0; }
+  .metric { min-width: 0; padding: 1px 7px; }
+  .metric span { font-size: calc(1.15rem * var(--hud-scale)); }
+  .metric.big span { font-size: calc(1.45rem * var(--hud-scale)); }
+  .metric.grade span { font-size: calc(1.3rem * var(--hud-scale)); }
+  .metric small, .metric.grade small { font-size: calc(.7rem * var(--hud-scale)); }
+  #hud .metric > em, #hud .metric[data-icon] > em { display: none; }
+  #hud .metric.wbal, #hud .metric.load { display: none; }
+  .metric.big { padding-bottom: 5px; }
+  .zgauge { left: 7px; right: 7px; height: 4px; }
+  #minimap { display: none; }
+  #left-col { top: calc(var(--topbar-h, 40px) + 6px); width: min(calc(240px * var(--hud-scale)), 34vw); }
+  .controls { left: 6px; right: 6px; bottom: 4px; gap: 4px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .controls::-webkit-scrollbar { display: none; }
+  .controls > * { flex: none; }
+  .controls button, .controls .pill { min-height: 34px; padding: 4px 10px; font-size: calc(.85rem * var(--hud-scale)); }
+  .controls .pill { display: inline-flex; align-items: center; }
+  .bottom { left: 6px; right: 6px; bottom: calc(var(--controls-h, 40px) + 8px); }
+  #hud:not(.hidden) ~ #attrib { left: 6px; right: 6px; font-size: 7px; line-height: 1.15; bottom: calc(var(--controls-h, 40px) + 10px + var(--profile-h)); }
+  #street-name { left: auto; right: 6px; font-size: 11px; bottom: calc(var(--controls-h, 40px) + 30px + var(--profile-h)); }
+  #street { display: none; }
+}
+/* Portrait: 360-430 px wide. The controls on one row that scrolls sideways (not four rows over
+   the road), a smaller profile and credits. */
+@media (max-width: 500px) and (orientation: portrait) {
+  :root { --profile-h: calc(56px + 12px * var(--hud-scale)); }
+  .controls { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; gap: 4px; left: 6px; right: 6px; }
+  .controls::-webkit-scrollbar { display: none; }
+  .controls > * { flex: none; }
+  .controls button, .controls .pill { min-height: 40px; padding: 6px 12px; }
+  .controls .pill { display: inline-flex; align-items: center; }
+  .bottom { left: 6px; right: 6px; bottom: calc(var(--controls-h, 48px) + 14px); }
+  #hud:not(.hidden) ~ #attrib { left: 6px; right: 6px; font-size: 7px; line-height: 1.15; bottom: calc(var(--controls-h, 48px) + 16px + var(--profile-h)); }
+  #street-name { right: 6px; font-size: 11px; bottom: calc(var(--controls-h, 48px) + 40px + var(--profile-h)); }
+}
+
 /* ---------------- competitions (race.js) ---------------- */
 #race-count:not(:empty) { font-style: normal; background: #e63946; color: #fff; border-radius: 999px; padding: 0 7px; font-size: .75rem; margin-left: 4px; }
 #race-server .bad, #race-panel .bad { color: var(--bad); }
