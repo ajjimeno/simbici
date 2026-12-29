@@ -2118,7 +2118,9 @@
       "decoupling": "Pw:HR decoupling",
       "decoupling_title": "How much your power per heartbeat fell from the first half of the ride to the second. Under 5% on a steady ride: your aerobic base held up",
       "decoupling_ok": "steady",
-      "decoupling_drift": "drifting"
+      "decoupling_drift": "drifting",
+      "durability": "Best 20 min after {kj} kJ",
+      "durability_title": "Your best 20 minutes once the ride's work passed this much: the power you still had when tired, against your FTP"
     },
     "chart": {
       "target": "target",
@@ -2176,7 +2178,12 @@
         "what": "How much your power per heartbeat fell from the first half of the ride to the second: heart rate drifting up for the same watts.",
         "read": "On a steady endurance ride, under 5 % means your aerobic base held up for that long; over 5 %, build more Zone 2 before adding hard work. Heat, dehydration and not eating also raise it."
       },
-      "more": "Critical power and W′ are set in the Rider tab; the Progress tab can estimate them from your rides."
+      "more": "Critical power and W′ are set in the Rider tab; the Progress tab can estimate them from your rides.",
+      "durability": {
+        "name": "Durability",
+        "what": "Your best 20-minute power after 1000, 2000 and 3000 kJ of work in the ride, as a share of your FTP. 1000 kJ of work burns about 1000 kcal.",
+        "read": "Long events are ridden on the power left after hours: over 90 % of FTP after 2000 kJ is very durable; if it falls a lot, add long rides and eat more on them. Only an all-out effort shows your real limit."
+      }
     }
   },
   "hud": {
