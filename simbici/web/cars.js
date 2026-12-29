@@ -92,15 +92,98 @@ export function parkedOnRoute(geo, side, town, rand = Math.random, max = 20000, 
   return out;
 }
 
-// A car: body, cabin with its windows, four tyres, as boxes for one merged mesh. Returns
-// [{ size: [w, h, l], at: [x, y, z], shade }]: shade 1 takes the car's colour, below dark.
-export function carParts() {
-  const W = CAR_WIDTH, L = CAR_LEN;
-  const parts = [
-    { size: [W, 0.62, L], at: [0, 0.62, 0], shade: 1 },                    // body, 0.31..0.93 m
-    { size: [W * 0.86, 0.5, L * 0.5], at: [0, 1.17, -0.15], shade: 0.16 },  // cabin: glass
-    { size: [W * 0.84, 0.05, L * 0.46], at: [0, 1.44, -0.15], shade: 1 },   // its roof
-  ];
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push({ size: [0.24, 0.62, 0.62], at: [sx * (W / 2 - 0.14), 0.31, sz * (L / 2 - 0.85)], shade: 0.08 });
-  return parts;
+// A car as triangles for one merged mesh, front at -z, wheels on y = 0:
+// - the body lofted through cross-sections: a short nose, the bonnet rising to the windscreen,
+//   the boot, the lower edges and the shoulders rounded off;
+// - the glasshouse on it: raked windscreen and rear window, side windows, the roof in the paint;
+// - four round wheels (a dark tyre, the rim lighter toward the hub);
+// - headlights and grille at the front, red lights at the back.
+// hi: all of it (~224 triangles); lo: a plainer body and the glasshouse (~34), for the far cars.
+// Each { pos, col, paint } per vertex: paint 1 takes the car's colour (times col), 0 keeps col.
+const GLASS = [0.05, 0.065, 0.08], TYRE = [0.035, 0.035, 0.04], RIM = [0.42, 0.44, 0.47], RIM_HUB = [0.22, 0.23, 0.25];
+const HEAD = [0.95, 0.93, 0.82], TAIL = [0.62, 0.03, 0.03], GRILLE = [0.05, 0.05, 0.055];
+
+function meshBuilder() {
+  const pos = [], col = [], paint = [];
+  // a triangle facing away from ref (a point inside the part it belongs to)
+  const tri = (a, b, c, rgb, p, ref, rgbB = rgb, rgbC = rgb) => {
+    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
+    const o = [(a[0] + b[0] + c[0]) / 3 - ref[0], (a[1] + b[1] + c[1]) / 3 - ref[1], (a[2] + b[2] + c[2]) / 3 - ref[2]];
+    if (n[0] * o[0] + n[1] * o[1] + n[2] * o[2] < 0) { [b, c] = [c, b]; [rgbB, rgbC] = [rgbC, rgbB]; }
+    pos.push(...a, ...b, ...c); col.push(...rgb, ...rgbB, ...rgbC); paint.push(p, p, p);
+  };
+  // sections: rings of [x, y, z] with the same count; edges i..i+1 (closed: the last to the first
+  // too); look(seg, edge) -> [rgb, paint]; refY: the height of the part's axis
+  const loft = (rings, look, refY, closed = false) => {
+    for (let s = 0; s + 1 < rings.length; s++) {
+      const A = rings[s], B = rings[s + 1], m = A.length;
+      for (let e = 0; e < (closed ? m : m - 1); e++) {
+        const [rgb, p] = look(s, e), a = A[e], b = A[(e + 1) % m], c = B[(e + 1) % m], d = B[e];
+        const ref = [0, refY, (a[2] + b[2] + c[2] + d[2]) / 4];
+        tri(a, b, c, rgb, p, ref); tri(a, c, d, rgb, p, ref);
+      }
+    }
+  };
+  // a flat convex polygon as a fan, facing away from ref
+  const cap = (ring, rgb, p, ref) => { for (let i = 1; i + 1 < ring.length; i++) tri(ring[0], ring[i], ring[i + 1], rgb, p, ref); };
+  const quad = (x0, x1, y0, y1, z, rgb, side) => {     // a light on the end face (side -1 front)
+    const a = [x0, y0, z], b = [x1, y0, z], c = [x1, y1, z], d = [x0, y1, z], ref = [0, 0.6, 0];
+    tri(a, b, c, rgb, 0, ref); tri(a, c, d, rgb, 0, ref);
+  };
+  return { tri, loft, cap, quad, out: () => ({ pos: new Float32Array(pos), col: new Float32Array(col), paint: new Float32Array(paint) }) };
+}
+
+// the body: [z, half width, bottom, belt line] from the nose to the tail
+const BODY = [[-2.2, 0.78, 0.33, 0.74], [-2.06, 0.88, 0.31, 0.84], [-0.95, 0.9, 0.31, 0.95], [1.95, 0.9, 0.31, 0.98], [2.2, 0.82, 0.35, 0.9]];
+// the glasshouse: [z, half width at the belt, at the top, top]
+const GLASSHOUSE = [[-0.95, 0.84, 0.82, 0.965], [-0.12, 0.83, 0.7, 1.45], [0.95, 0.83, 0.7, 1.45], [1.75, 0.84, 0.8, 0.99]];
+const RIM_R = 0.2, WHEEL_R = 0.32, WHEEL_X = 0.8, WHEEL_Z = 1.35;
+
+function bodyRing([z, w, y0, yb], round) {
+  const pts = round
+    ? [[-w * 0.9, y0], [-w, y0 + 0.1], [-w, yb - 0.07], [-w * 0.94, yb], [w * 0.94, yb], [w, yb - 0.07], [w, y0 + 0.1], [w * 0.9, y0]]
+    : [[-w, y0], [-w, yb], [w, yb], [w, y0]];
+  return pts.map(([x, y]) => [x, y, z]);
+}
+
+function addBody(b, round) {
+  const secs = round ? BODY : [BODY[0], BODY[2], BODY[4]];
+  const rings = secs.map((s) => bodyRing(s, round));
+  b.loft(rings, () => [[1, 1, 1], 1], 0.6);
+  b.cap(rings[0], [1, 1, 1], 1, [0, 0.6, -1]);
+  b.cap(rings[rings.length - 1], [1, 1, 1], 1, [0, 0.6, 1]);
+  const rings2 = GLASSHOUSE.map(([z, wb, wt, yt]) => {
+    const yb = BODY[2][3] + (BODY[3][3] - BODY[2][3]) * (z - BODY[2][0]) / (BODY[3][0] - BODY[2][0]);
+    return [[-wb, yb, z], [-wt, yt, z], [wt, yt, z], [wb, yb, z]];
+  });
+  b.loft(rings2, (s, e) => (s === 1 && e === 1 ? [[1, 1, 1], 1] : [GLASS, 0]), 1.0);
+}
+
+export function carMesh() {
+  const hi = meshBuilder(), lo = meshBuilder();
+  addBody(hi, true); addBody(lo, false);
+  // wheels: octagons across the car: the tread where it shows below the body (the upper half is
+  // inside it) and the outer face, a dark tyre ring round a lighter rim
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const cz = sz * WHEEL_Z, xi = sx * (WHEEL_X - 0.1), xo = sx * (WHEEL_X + 0.11);
+    const pt = (k, x, r = WHEEL_R) => [x, WHEEL_R - r * Math.cos(k * Math.PI / 4), cz + r * Math.sin(k * Math.PI / 4)];
+    const out = [sx * 0.4, WHEEL_R, cz];
+    for (let k = 0; k < 8; k++) {
+      if (k <= 1 || k >= 6) {
+        const a = pt(k, xi), b2 = pt(k + 1, xi), c = pt(k + 1, xo), d = pt(k, xo), ref = [a[0], WHEEL_R, cz];
+        hi.tri(a, b2, c, TYRE, 0, ref); hi.tri(a, c, d, TYRE, 0, ref);
+      }
+      const o0 = pt(k, xo), o1 = pt(k + 1, xo), i0 = pt(k, xo + sx * 0.005, RIM_R), i1 = pt(k + 1, xo + sx * 0.005, RIM_R);
+      hi.tri(o0, o1, i1, TYRE, 0, out); hi.tri(o0, i1, i0, TYRE, 0, out);
+      hi.tri([xo + sx * 0.005, WHEEL_R, cz], i0, i1, RIM_HUB, 0, out, RIM, RIM);
+    }
+  }
+  // lights and grille on the end faces, a few mm proud of them
+  for (const sx of [-1, 1]) {
+    hi.quad(sx * 0.42, sx * 0.7, 0.57, 0.67, -2.205, HEAD);
+    hi.quad(sx * 0.5, sx * 0.76, 0.7, 0.8, 2.205, TAIL);
+  }
+  hi.quad(-0.36, 0.36, 0.44, 0.58, -2.205, GRILLE);
+  return { hi: hi.out(), lo: lo.out() };
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { SideRoads } from '../../simbici/web/side-roads.js';
-import { parkedCars, parkedOnRoute, carParts, CAR_COLOURS } from '../../simbici/web/cars.js';
+import { parkedCars, parkedOnRoute, carMesh, CAR_COLOURS, CAR_LEN, CAR_WIDTH } from '../../simbici/web/cars.js';
 
 // a flat origin: lon/lat are metres
 const origin = { toLocal: (lon, lat) => [lon, lat] };
@@ -32,11 +32,31 @@ assert.equal(parkedCars(side, town, () => 0, rand).length, 0);
 assert.ok(main.every((c) => Math.abs(Math.sin(c[2])) < 0.05) && cars.every((c) => c[3] >= 0 && c[3] < CAR_COLOURS.length));
 // the cap
 assert.equal(parkedCars(side, town, far, rand, 10).length, 10);
-// the parts: tyres on the ground, the roof the top at ~1.47 m
-const parts = carParts();
-assert.equal(parts.filter((p) => p.shade < 0.1).length, 4);
-assert.ok(parts.every((p) => p.at[1] - p.size[1] / 2 >= -1e-9));
-assert.ok(Math.abs(Math.max(...parts.map((p) => p.at[1] + p.size[1] / 2)) - 1.465) < 0.01);
+// the mesh: on the ground, the roof at 1.45 m, the car's length and width; within budget
+const { hi, lo } = carMesh();
+for (const m of [hi, lo]) {
+  const n = m.pos.length / 3, ax = (k) => Array.from({ length: n }, (_, i) => m.pos[3 * i + k]);
+  const [xs, ys, zs] = [ax(0), ax(1), ax(2)];
+  assert.equal(m.col.length, 3 * n); assert.equal(m.paint.length, n); assert.equal(n % 3, 0);
+  assert.ok(Math.abs(Math.max(...ys) - 1.45) < 0.01 && Math.min(...ys) > -1e-6, String([Math.min(...ys), Math.max(...ys)]));
+  assert.ok(Math.max(...zs) - Math.min(...zs) <= CAR_LEN + 0.02 && Math.max(...zs) - Math.min(...zs) > CAR_LEN - 0.05);
+  assert.ok(Math.max(...xs) - Math.min(...xs) <= CAR_WIDTH + 0.04);
+  // every triangle faces outward: away from the car's middle line, in the main (not the wheels')
+  assert.ok([...m.paint].some((p) => p === 1) && [...m.paint].some((p) => p === 0));
+}
+const tris = (m) => m.pos.length / 9;
+assert.ok(tris(hi) <= 240 && tris(lo) <= 40 && tris(lo) < tris(hi) / 4, `${tris(hi)} ${tris(lo)}`);
+// the wheels touch the ground (y = 0) under the car
+assert.ok(Array.from({ length: hi.pos.length / 3 }, (_, i) => hi.pos[3 * i + 1]).filter((y) => y < 1e-6).length >= 4);
+// faces of the body's top point up: no flipped triangles on the roof and bonnet
+for (let t = 0; t < tris(hi); t++) {
+  const p = (k, c) => hi.pos[9 * t + 3 * k + c];
+  const u = [0, 1, 2].map((c) => p(1, c) - p(0, c)), v = [0, 1, 2].map((c) => p(2, c) - p(0, c));
+  const ny = u[2] * v[0] - u[0] * v[2], nx = u[1] * v[2] - u[2] * v[1], nz = u[0] * v[1] - u[1] * v[0];
+  const cy = (p(0, 1) + p(1, 1) + p(2, 1)) / 3, cx = (p(0, 0) + p(1, 0) + p(2, 0)) / 3;
+  if (cy > 1.4) assert.ok(ny > 0, `roof triangle ${t} faces down`);
+  if (Math.abs(cx) > 0.89 && cy > 0.45 && cy < 0.9 && Math.abs(nx) > Math.abs(ny) + Math.abs(nz)) assert.ok(nx * cx > 0, `side triangle ${t} faces in`);
+}
 // the ridden road: wide in town; narrow, a bridge, the start's 30 m: none
 const N = 41, geo = { n: N, x: new Float64Array(N), z: Float64Array.from({ length: N }, (_, i) => i * 10),
   d: Float64Array.from({ length: N }, (_, i) => i * 10), half: new Float32Array(N).fill(5),

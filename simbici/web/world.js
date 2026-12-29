@@ -46,7 +46,7 @@ import { levelRevisits } from './revisits.js';
 import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } from './uturn.js';
 import { Traffic, trafficAt, oncoming, CYCLIST_GAP, CYCLISTS_SHOWN, CYCLISTS_NEAR } from './traffic.js';
 import { pavementPeople, personAt, PERSON, SHIRTS, TROUSERS, SKIN } from './people.js';
-import { parkedCars, parkedOnRoute, carParts, CAR_COLOURS, CAR_LEN } from './cars.js';
+import { parkedCars, parkedOnRoute, carMesh, CAR_COLOURS, CAR_LEN } from './cars.js';
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
 import { treeRegion, treeMix, pickKind, seaKind, seaCover, treeShape, CONE, groundDryness, bushShape, BUSH_BAND, leafOff, DECIDUOUS } from './trees.js';
 import { mergeGeometries } from './vendor/jsm/utils/BufferGeometryUtils.js';
@@ -3698,23 +3698,25 @@ export class World {
     }
   }
 
-  // The cars' one merged geometry (cars.js carParts) and material, made once; lo: the body and
-  // the cabin only (24 triangles instead of 84), for cars further than CAR_FULL_M.
+  // The cars' one geometry (cars.js carMesh) and material, made once; lo: a plainer body and the
+  // glasshouse (34 triangles instead of ~224), for cars further than CAR_FULL_M. The paint
+  // takes each car's colour; glass, tyres and lights keep their own (the paint attribute).
   carKitGet() {
     if (!this.carKit) {
-      const merge = (parts) => {
-        const gs = parts.map(({ size, at, shade }) => {
-          const g = new THREE.BoxGeometry(...size).translate(...at);
-          const n = g.attributes.position.count;
-          g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(shade), 3));
-          return g;
-        });
-        const geo = mergeGeometries(gs);
-        gs.forEach((g) => g.dispose());
-        return geo;
+      const geo = ({ pos, col, paint }) => {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+        g.setAttribute('paint', new THREE.BufferAttribute(paint, 1));
+        g.computeVertexNormals();
+        return g;
       };
-      const parts = carParts();
-      this.carKit = { geo: merge(parts), lo: merge(parts.slice(0, 2)), mat: new THREE.MeshLambertMaterial({ vertexColors: true }) };
+      const m = carMesh(), mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+      mat.onBeforeCompile = (sh) => {
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float paint;')
+          .replace('#include <color_vertex>', '#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\n  vColor.xyz = color.xyz * mix(vec3(1.0), instanceColor.xyz, paint);\n#endif');
+      };
+      this.carKit = { geo: geo(m.hi), lo: geo(m.lo), mat };
     }
     return this.carKit;
   }
