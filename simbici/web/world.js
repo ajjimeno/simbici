@@ -3491,9 +3491,12 @@ export class World {
         const y = this.groundAt(x, z, t);
         q.setFromAxisAngle(up, r * 6.28);
         d.x[i] = x; d.y[i] = y; d.z[i] = z;
-        m.compose(p.set(x, y - 0.5, z), q, s.set(0.8, h * 0.62, 0.8)).toArray(d.trunk, 16 * i);
-        if (needle) { const rad = h * 0.18; m.compose(p.set(x, y + h * 0.18, z), q, s.set(rad * 2, h * 0.85, rad * 2)); }
-        else { const rad = Math.max(1.8, h * 0.3); m.compose(p.set(x, y + h * 0.7, z), q, s.set(rad, rad * (0.8 + 0.3 * r), rad)); }
+        // a street tree's crown starts 2.5-3.5 m up and spreads about 0.7 times its height (planes,
+        // limes, nettle trees): not a small ball on a tall pole
+        const rad = needle ? h * 0.18 : Math.max(2.2, h * 0.36), ry = rad * (0.85 + 0.3 * r);
+        m.compose(p.set(x, y - 0.5, z), q, s.set(0.8, needle ? h * 0.62 : (h - ry) * 0.75 + 0.5, 0.8)).toArray(d.trunk, 16 * i);
+        if (needle) m.compose(p.set(x, y + h * 0.18, z), q, s.set(rad * 2, h * 0.85, rad * 2));
+        else m.compose(p.set(x, y + h - ry, z), q, s.set(rad, ry, rad));
         m.toArray(d.crown, 16 * i);
         if (needle) col.setHSL(0.3 + r * 0.06, 0.28, 0.13 + r * 0.04); else col.setHSL(0.22 + r * 0.07, 0.38, 0.2 + r * 0.07);
         col.toArray(d.col, 3 * i);
