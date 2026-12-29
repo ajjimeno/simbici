@@ -143,7 +143,7 @@ a { color: var(--accent); }
 .bottom { position: absolute; left: 18px; right: 18px; bottom: calc(var(--controls-h, 40px) + 24px); }
 #profile { width: 100%; height: var(--profile-h); background: var(--bg); border-radius: 12px; display: block; }
 .controls {
-  position: absolute; left: 18px; right: 18px; bottom: 12px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+  position: absolute; left: 18px; right: 18px; bottom: calc(12px + var(--foot, 0px)); display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
 }
 .controls .sep { flex: 1; }
 .controls button { background: var(--bg); backdrop-filter: blur(8px); }
@@ -206,6 +206,9 @@ table.iv td.pr { color: #ffd166; font-weight: 700; }
 
 #loading { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: var(--bg); padding: 14px 22px; border-radius: 12px; }
 #menu:not(.hidden) ~ #loading { display: none; }   /* the route preview loads behind the menu: no box over its tabs */
+/* riding: a small pill under the top bar, not a box on the road */
+#hud:not(.hidden) ~ #loading { top: calc(var(--topbar-h, 120px) + 10px); transform: translateX(-50%); padding: 3px 12px; border-radius: 999px;
+  font-size: .8rem; color: var(--dim); pointer-events: none; }
 #drop { position: fixed; inset: 0; background: rgba(255,106,19,.25); border: 4px dashed var(--accent); display: flex; align-items: center; justify-content: center; font-size: 2rem; z-index: 50; }
 #toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); background: #222a35; padding: 10px 18px; border-radius: 10px; opacity: 0; transition: opacity .3s; pointer-events: none; z-index: 60; max-width: 80vw; }
 #toast.show { opacity: 1; }
@@ -223,11 +226,13 @@ table.iv td.pr { color: #ffd166; font-weight: 700; }
 #no3d { position: fixed; right: 4vw; top: 40vh; max-width: 30vw; padding: 14px 18px; border-radius: 12px; background: var(--bg); color: var(--dim); }
 #hud:not(.hidden) ~ #no3d { top: 30vh; left: 50%; right: auto; transform: translateX(-50%); max-width: 60vw; }
 #attrib { position: fixed; right: 8px; bottom: 2px; font-size: 10px; color: rgba(255,255,255,.55); pointer-events: none; text-align: right; }
-#hud:not(.hidden) ~ #attrib { bottom: calc(var(--controls-h, 40px) + 36px + var(--profile-h)); }
+/* riding: the credits along the bottom edge, under the control bar (app.js lifts the bar by
+   their height, --foot), not across the road; on tablets and phones, above the profile (below) */
+#hud:not(.hidden) ~ #attrib { left: 8px; right: 8px; bottom: 2px; font-size: 9px; line-height: 1.2; }
 /* the street you're on, from OpenStreetMap: a street sign above the profile, on the left */
 #street-name { position: fixed; left: 18px; bottom: calc(var(--controls-h, 40px) + 44px + var(--profile-h)); max-width: 46vw;
   padding: 3px 10px; border-radius: 5px; border: 2px solid rgba(255,255,255,.85); background: #1d5e3a; color: #fff;
-  font: 600 14px/1.25 system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font: 600 calc(18px * var(--hud-scale))/1.25 system-ui, sans-serif; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   pointer-events: none; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
 #street-name.hidden, #hud.hidden ~ #street-name, body.on-track #street-name { display: none; }
 
@@ -319,7 +324,7 @@ footer .ghost-pick #ghost-pace { max-width: 120px; }
   .wk-now b { font-size: calc(1.7rem * var(--hud-scale)); }
   #street { right: 10px; width: 320px; height: 200px; bottom: calc(var(--controls-h, 44px) + 40px + var(--profile-h)); }
   .bottom { left: 10px; right: 10px; bottom: calc(var(--controls-h, 44px) + 22px); }
-  .controls { left: 10px; right: 10px; bottom: 8px; gap: 6px; }
+  .controls { left: 10px; right: 10px; bottom: calc(8px + var(--foot, 0px)); gap: 6px; }
   #devstat { display: none; }
   #menu { top: 2vh; bottom: 2vh; left: 2vw; width: min(760px, 96vw); }
 }
@@ -337,7 +342,7 @@ footer .ghost-pick #ghost-pace { max-width: 120px; }
   #street { width: 260px; height: 160px; bottom: calc(var(--controls-h, 100px) + 46px + var(--profile-h)); }
   #hud:not(.hidden) ~ #attrib { left: 10px; right: 10px; bottom: calc(var(--controls-h, 100px) + 24px + var(--profile-h)); font-size: 9px; }
   /* the climb panel has the left: the street sign goes right, above the (wrapping) credits */
-  #street-name { left: auto; right: 10px; max-width: 50vw; font-size: 12px; bottom: calc(var(--controls-h, 100px) + 52px + var(--profile-h)); }
+  #street-name { left: auto; right: 10px; max-width: 50vw; font-size: calc(15px * var(--hud-scale)); bottom: calc(var(--controls-h, 100px) + 52px + var(--profile-h)); }
 }
 
 /* ---------------- phones (screen mode: serve --lan) ---------------- */
@@ -365,7 +370,7 @@ footer .ghost-pick #ghost-pace { max-width: 120px; }
   .controls .pill { display: inline-flex; align-items: center; }
   .bottom { left: 6px; right: 6px; bottom: calc(var(--controls-h, 40px) + 8px); }
   #hud:not(.hidden) ~ #attrib { left: 6px; right: 6px; font-size: 7px; line-height: 1.15; bottom: calc(var(--controls-h, 40px) + 10px + var(--profile-h)); }
-  #street-name { left: auto; right: 6px; font-size: 11px; bottom: calc(var(--controls-h, 40px) + 30px + var(--profile-h)); }
+  #street-name { left: auto; right: 6px; font-size: calc(13px * var(--hud-scale)); bottom: calc(var(--controls-h, 40px) + 30px + var(--profile-h)); }
   #street { display: none; }
 }
 /* Portrait: 360-430 px wide. The controls on one row that scrolls sideways (not four rows over
@@ -379,7 +384,7 @@ footer .ghost-pick #ghost-pace { max-width: 120px; }
   .controls .pill { display: inline-flex; align-items: center; }
   .bottom { left: 6px; right: 6px; bottom: calc(var(--controls-h, 48px) + 14px); }
   #hud:not(.hidden) ~ #attrib { left: 6px; right: 6px; font-size: 7px; line-height: 1.15; bottom: calc(var(--controls-h, 48px) + 16px + var(--profile-h)); }
-  #street-name { right: 6px; font-size: 11px; bottom: calc(var(--controls-h, 48px) + 40px + var(--profile-h)); }
+  #street-name { right: 6px; font-size: calc(14px * var(--hud-scale)); bottom: calc(var(--controls-h, 48px) + 40px + var(--profile-h)); }
 }
 
 /* ---------------- competitions (race.js) ---------------- */
