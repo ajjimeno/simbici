@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { Traffic, trafficAt, AHEAD, BEHIND } from '../../simbici/web/traffic.js';
+import { Traffic, Passing, passOffset, PASS_FROM, trafficAt, AHEAD, BEHIND } from '../../simbici/web/traffic.js';
 
 let seed = 7; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const road = (gap, speed, length = 20000, loop = false) => ({ gapAt: () => gap, speedAt: () => speed, length, loop });
@@ -30,4 +30,32 @@ assert.ok(j.update(0, 1000, road(160, 11)).every((c) => c.d < 1000 + AHEAD + 300
 // out of town sparser and faster; narrow roads sparsest
 assert.ok(trafficAt(true, 4).gap < trafficAt(false, 4).gap && trafficAt(false, 4).gap < trafficAt(false, 2).gap);
 assert.ok(trafficAt(false, 4).speed > trafficAt(true, 4).speed);
+
+// passing cars: from behind, out of view, only when faster than the rider; over an hour on an
+// open road about speed/gap a second of them, each going by and dropped ahead
+{
+  const p = new Passing(rand);
+  let at = 5000, passed = 0;
+  const seen = new Set();
+  for (let i = 0; i < 3600 * 4; i++) {
+    at += 6 * 0.25;
+    for (const c of p.update(0.25, at, road(600, 19.5), 6)) {
+      if (!seen.has(c)) { seen.add(c); assert.ok(Math.abs(c.d - (at - PASS_FROM)) < 20, 'appears behind'); }
+      if (c.d > at && !c.by) { c.by = true; passed++; }
+    }
+  }
+  const rate = passed / 3600, expect = 19.5 / 600;
+  assert.ok(rate > expect * 0.6 && rate < expect * 1.3, String(rate));
+  // a rider as fast as the cars is not caught: none appear
+  const q = new Passing(rand);
+  for (let i = 0; i < 400; i++) assert.equal(q.update(0.25, 5000 + i * 4, road(160, 11), 16).length, 0);
+  // not behind a route's start
+  assert.equal(new Passing(rand).update(60, 100, road(160, 11), 0).length, 0);
+}
+// the swing out: in lane far off, ≥1.5 m from the rider alongside, back in after
+assert.equal(passOffset(-80, 1.3, 1.8), 1.8);
+assert.equal(passOffset(60, 1.3, 1.8), 1.8);
+assert.ok(1.3 - passOffset(0, 1.3, 1.8) >= 0.9 + 1.5 - 1e-9);
+assert.ok(passOffset(-20, 1.3, 1.8) < 1.8 && passOffset(-20, 1.3, 1.8) > passOffset(0, 1.3, 1.8));
+assert.equal(passOffset(0, 5, 1.8), 1.8);      // a rider far over: no need to swing out
 console.log('traffic ok');
