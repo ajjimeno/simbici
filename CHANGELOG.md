@@ -74,6 +74,9 @@ release it becomes that version's section. Don't edit this file by hand.
 - Guides with screenshots, in English and Spanish: [your first ride](docs/guides/first-ride.md) (install to the end of the ride) and [training for a mountain event](docs/guides/mountain-event.md) (riding part of the course, Time & food, altitude, the event plan), linked from the README. `scripts/readme_shots.py` takes their pictures.
 - Time & food names the climbs in the app's language ("Subida 1", not "Climb 1").
 - Race server: when closing a rider's old, refused or banned connection fails, the reason is in the log (it was dropped silently).
+- Riding: "Loading terrain…" is a small pill under the top bar instead of a box in the middle of the road, and on wide screens the map credits run along the bottom edge under the control bar instead of across the road; on tablets and phones they stay above the profile.
+- The street sign while riding is larger (18 px instead of 14 at Normal) and grows with the ride screen text size.
+- The elevation profile shows at least 100 m of height, so a flat route looks flat instead of like rolling hills.
 - Ride screen and phone companion: each number (power, heart rate, cadence, speed, distance, time, incline, W′bal, TSS, ghost) has an icon in its own colour; on narrow screens the icons stay when the labels go.
 - The incline number and its % are larger.
 - The power zone is clearer: a badge in the zone's colour with its name ("Z3 Tempo") and, under the watts, every zone's colour with the current one lit. A workout's target shows its zone badge and colours the workout panel's edge.

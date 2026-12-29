@@ -1584,6 +1584,12 @@ async def hud_text_step(b: Browser, shots: Path | None) -> None:
             assert r["left"] >= 0 and r["right"] <= w + 0.5, f"the top bar leaves the {w}×{h} window at Extra large: {r}"
             assert r["lcTop"] >= r["bottom"], f"the panels start under the top bar at {w}×{h}: {r}"
             assert not r["ctlOut"], f"a control is outside the {w}×{h} window: {r}"
+            # the map credits: on a wide screen, along the bottom edge under the control bar
+            cr = await b.js("""const a = document.querySelector('#attrib').getBoundingClientRect(),
+              c = [...document.querySelectorAll('.controls > *')].filter(e => e.offsetParent).map(e => e.getBoundingClientRect().bottom);
+              return { top: a.top, bottom: a.bottom, h: a.height, ctl: Math.max(...c), txt: document.querySelector('#attrib').textContent.length };""")
+            if cr["txt"]:
+                assert cr["top"] >= cr["ctl"] - 0.5 and cr["bottom"] <= h + 0.5, f"the credits overlap the controls at {w}×{h}: {cr}"
             assert r["label"] >= 19, f"the top bar labels are not at 150%: {r}"
             seen.append(f"{w}×{h}: {r['rows']} row(s), {r['right'] - r['left']:.0f} px wide")
             if shots:

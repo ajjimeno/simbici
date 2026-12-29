@@ -41,10 +41,20 @@ const quality = localStorage.getItem('simbici.quality') || (touchOnly || /Silk\/
 // localStorage['simbici.maxfps'] caps the frame rate (e.g. 30 on a laptop on battery)
 const world = new World($('#view'), quality, Number(localStorage.getItem('simbici.maxfps')) || 0);
 // the control bar wraps onto more rows on tablets: the HUD's profile sits above whatever it takes
-new ResizeObserver(() => {
-  const h = $('.controls').offsetHeight;
-  if (h) document.documentElement.style.setProperty('--controls-h', `${h}px`);
-}).observe($('.controls'));
+// Riding on a wide screen, the credits run along the bottom edge (style.css): the bar is lifted
+// by their height (--foot), and --controls-h counts it, so all above the bar moves up with it.
+function fitControls() {
+  const h = $('.controls').offsetHeight, a = $('#attrib'), root = document.documentElement.style;
+  const riding = !$('#hud').classList.contains('hidden') && a.textContent;
+  const r = a.getBoundingClientRect(), foot = riding && r.height && r.bottom > innerHeight - 6 ? Math.ceil(r.height) + 2 : 0;
+  root.setProperty('--foot', `${foot}px`);
+  if (h) root.setProperty('--controls-h', `${h + foot}px`);
+}
+new ResizeObserver(fitControls).observe($('.controls'));
+new ResizeObserver(fitControls).observe($('#attrib'));
+new MutationObserver(fitControls).observe($('#hud'), { attributes: true, attributeFilter: ['class'] });
+new MutationObserver(fitControls).observe($('#attrib'), { childList: true, characterData: true, subtree: true });
+addEventListener('resize', fitControls);
 // ... and the top bar wraps onto two rows at the larger text sizes: the panels under it follow it
 new ResizeObserver(() => {
   const bar = $('.topbar');
@@ -188,7 +198,8 @@ function drawProfile(canvas, pts, opts = {}) {
   const g = canvas.getContext('2d'); g.scale(dpr, dpr);
   if (!pts || pts.length < 2) return;
   const eles = pts.map(p => p[2]);
-  const lo = Math.min(...eles), hi = Math.max(...eles), span = Math.max(30, hi - lo);
+  // at least 100 m of height: a flat route (Castellón's 2-21 m) draws flat, not as hills
+  const lo = Math.min(...eles), hi = Math.max(...eles), span = Math.max(100, hi - lo);
   const pad = opts.pad ?? 2, top = opts.top ?? 4;
   const x = (i) => pad + (W - 2 * pad) * i / (pts.length - 1);
   const y = (e) => H - pad - (H - top - pad) * (e - lo) / span;
