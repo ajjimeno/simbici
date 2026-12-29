@@ -56,6 +56,8 @@ release it becomes that version's section. Don't edit this file by hand.
 - Parked cars further than 150 m are drawn without their wheels and roof (24 triangles instead of 84): on Beach Road the cars take 70% fewer triangles.
 - Cars come in four shapes: saloons, hatchbacks, SUVs (taller, higher off the ground, bigger wheels) and a few vans and people carriers, parked and on the road. They are still drawn together, so they cost no more.
 - Climbs are called by the pass or peak at their top (from OpenStreetMap: "Monitor Pass", "Col de la Faucille") instead of "Climb 3", on the climb panel, the summit signs, Time & food and the climbs table.
+- Climb pacing from your Time & food plan: as you come to a climb, its panel shows the plan's power and time at the effort chosen in Time & food ("Plan at 65%: 172 W · 41:20"); on the climb, the power to hold and how far ahead (−) or behind (+) the plan you are. Works on any route with climbs.
+- Time & food gives each climb its own average power (lower on high climbs when you are not acclimatised), not the ride's.
 - The ride summary's climbs table has a Plan column: each climb's Time & food estimate at your chosen effort, and how far ahead or behind you rode it.
 - The ground within 50 m of the rider is sharper: grass gets tufts (dark clumps, lighter yellow-green tips) and bare ground a fine grit, where the aerial photo was a smooth smear.
 - The clouds cast shadows: patches of shade drift over the hills, roads, trees and buildings with the wind, sharp in sunshine and gone under a closed grey sky.

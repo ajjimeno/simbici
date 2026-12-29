@@ -161,4 +161,11 @@ assert.equal(climbLine(mark), '30 por ciento. Quedan 2,1 kilómetros.');
 assert.equal(climbLine({ kind: 'top', time_s: 754, vs_pb_s: 0.4 }), '¡Cima! 12 minutos 34 segundos. Igual que tu mejor marca.');
 _install({}, 'en');
 
+// the plan's gap: pro rata by distance; none near the foot or without a plan
+assert.equal(M.planGap(10, 600, 0.01), null);
+assert.equal(M.planGap(320, 600, 0.5), 20);           // 5 min planned for half: 20 s behind
+assert.equal(M.planGap(280, 600, 0.5), -20);
+assert.equal(M.planGap(700, 600, 1.2), 100);          // past the top: the whole plan
+assert.equal(M.planGap(100, 0, 0.5), null);
+
 console.log('climb milestones: ok');

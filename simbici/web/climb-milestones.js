@@ -121,3 +121,11 @@ export function badge(ev, { t, fmt, dur, gap }) {
            gap: ev.vs_pb_s != null ? t('hud.climb.vs_best', { gap: gap(ev.vs_pb_s) }) : null,
            ahead: ev.vs_pb_s != null && ev.vs_pb_s <= 0.5 };
 }
+
+// How far behind (+ s) or ahead (−) of a climb's plan a rider is: the plan's time (planS) taken
+// pro rata by the share of the climb done; null near its foot (under 3 %), where a few seconds
+// either way would read as a big gap, or without a time.
+export function planGap(timeS, planS, done) {
+  if (!(done > 0.03) || !(timeS >= 0) || !(planS > 0)) return null;
+  return timeS - planS * Math.min(1, done);
+}

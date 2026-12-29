@@ -58,7 +58,7 @@ def estimate(points: Sequence[Sequence[float]], bike: BikeModel, ftp: float, pct
     p_climb = max(1.0, ftp * pct)
     t = kj = 0.0
     cache: dict = {}
-    at = []                                  # (distance, time) at each step: the climbs' times
+    at = []                                  # (distance, time, kJ) at each step: the climbs' times and power
     i = 0
     d_end = points[-1][3] if points else 0.0
     d = 0.0
@@ -84,13 +84,13 @@ def estimate(points: Sequence[Sequence[float]], bike: BikeModel, ftp: float, pct
         if grade <= DESCENT_GRADE:
             v = min(v, DESCENT_CAP)
         dt = (d1 - d) / max(0.5, horizontal_speed(v, grade))
-        at.append((d, t))
+        at.append((d, t, kj))
         t += dt
         kj += power * dt / 1000.0
         d = d1
-    at.append((d_end, t))
+    at.append((d_end, t, kj))
 
-    def time_at(x: float) -> float:
+    def time_at(x: float, k: int = 1) -> float:
         lo, hi = 0, len(at) - 1
         while lo < hi:                        # the first step at or past x
             mid = (lo + hi) // 2
@@ -99,15 +99,18 @@ def estimate(points: Sequence[Sequence[float]], bike: BikeModel, ftp: float, pct
             else:
                 hi = mid
         if lo == 0:
-            return at[0][1]
-        (d0, t0), (d1_, t1) = at[lo - 1], at[lo]
-        return t0 + (t1 - t0) * ((x - d0) / (d1_ - d0) if d1_ > d0 else 0.0)
+            return at[0][k]
+        a0, a1 = at[lo - 1], at[lo]
+        d0, d1_ = a0[0], a1[0]
+        return a0[k] + (a1[k] - a0[k]) * ((x - d0) / (d1_ - d0) if d1_ > d0 else 0.0)
 
     out_climbs = []
     for c in climbs or []:
         ct = time_at(c["end_m"]) - time_at(c["start_m"])
+        ckj = time_at(c["end_m"], 2) - time_at(c["start_m"], 2)
         out_climbs.append({"id": c["id"], "name": c.get("name"), "start_m": c["start_m"], "end_m": c["end_m"],
-                           "gain_m": c.get("gain_m"), "time_s": round(ct)})
+                           "gain_m": c.get("gain_m"), "time_s": round(ct),
+                           "power_w": round(ckj * 1000.0 / ct) if ct > 0 else None})
     h = t / 3600.0
     top = max((p[2] for p in points), default=0.0)
     return {"altitude_loss": round(1.0 - altitude_share(top, altitude), 3), "top_m": round(top),"pct": round(pct, 2), "power_w": round(p_climb), "time_s": round(t), "kj": round(kj),
