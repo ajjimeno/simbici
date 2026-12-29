@@ -45,8 +45,8 @@ import { farBridgeArrays, rgb } from './farbridges.js';
 import { levelRevisits } from './revisits.js';
 import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } from './uturn.js';
 import { Traffic, trafficAt, oncoming, CYCLIST_GAP, CYCLISTS_SHOWN, CYCLISTS_NEAR } from './traffic.js';
-import { pavementPeople, personAt, PERSON, SHIRTS, TROUSERS, SKIN } from './people.js';
-import { parkedCars, parkedOnRoute, carParts, CAR_COLOURS, CAR_LEN } from './cars.js';
+import { pavementPeople, personAt, personMesh, hairOf, buildOf, PERSON, SHIRTS, TROUSERS, SKIN, HAIRS } from './people.js';
+import { parkedCars, parkedOnRoute, carMesh, CAR_COLOURS, CAR_LEN } from './cars.js';
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
 import { treeRegion, treeMix, pickKind, seaKind, seaCover, treeShape, CONE, groundDryness, bushShape, BUSH_BAND, leafOff, DECIDUOUS } from './trees.js';
 import { mergeGeometries } from './vendor/jsm/utils/BufferGeometryUtils.js';
@@ -1815,7 +1815,30 @@ export function placeLabels(camera, renderer, entries) {
 }
 
 const _trafP = new THREE.Vector3(), _trafQ = new THREE.Vector3(), _trafV = new THREE.Vector3(), _trafOne = new THREE.Vector3(1, 1, 1);
-const _pplL = new THREE.Matrix4(), _pplM = new THREE.Matrix4();
+const _pplL = new THREE.Matrix4(), _pplM = new THREE.Matrix4(), _trafE2 = new THREE.Euler(), _pplS = new THREE.Vector3();
+
+// A mesh-build.js shape (cars.js, people.js) as a geometry: position, colour, paint.
+function paintGeometry({ pos, col, paint }) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setAttribute('paint', new THREE.BufferAttribute(paint, 1));
+  g.computeVertexNormals();
+  return g;
+}
+
+// Its material: the vertex colour times the instance's colour where paint is 1 (a car's paint, a
+// shirt), times the instance's tone where it is -1 (tone: an instanced attribute, a person's
+// skin or hair), alone where it is 0 (glass, tyres, shoes).
+function paintMaterial(tone = false) {
+  const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\nattribute float paint;${tone ? '\nattribute vec3 tone;' : ''}`)
+      .replace('#include <color_vertex>', `#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\n  vColor.xyz = color.xyz * (paint > 0.5 ? instanceColor.xyz : paint < -0.5 ? ${tone ? 'tone' : 'vec3(1.0)'} : vec3(1.0));\n#endif`);
+  };
+  mat.customProgramCacheKey = () => (tone ? 'paint-tone' : 'paint');     // (the same source text: keep them apart)
+  return mat;
+}
 const _trafM = new THREE.Matrix4(), _trafQt = new THREE.Quaternion(), _trafE = new THREE.Euler(0, 0, 0, 'YXZ'), _trafC = new THREE.Color();
 
 export class World {
@@ -3653,20 +3676,27 @@ export class World {
     const g = this.geo, list = this.people;
     if (!list?.length || this.peopleOn === false || this.preview) { if (this.peopleMesh) for (const m of Object.values(this.peopleMesh)) m.visible = false; return; }
     this.peopleT = ((this.peopleT || 0) + dt) % 86400;
+    // (people.js personMesh: the head and the arms take a tone too, the hair and the hands)
     const MAX = 400, KIT = this.peopleKit ??= (() => {
-      const merge = (parts) => mergeGeometries(parts.map(({ size, at }) => new THREE.BoxGeometry(...size).translate(...at)));
-      return { body: merge(PERSON.body), head: merge(PERSON.head), leg: merge(PERSON.leg), mat: new THREE.MeshLambertMaterial() };
+      const m = personMesh(), plain = paintMaterial(), toned = paintMaterial(true);
+      const kit = {};
+      for (const [k, n] of [['body', 0], ['head', MAX], ['leg', 0], ['arm', 2 * MAX]]) {
+        const g = paintGeometry(m[k]);
+        if (n) g.setAttribute('tone', new THREE.InstancedBufferAttribute(new Float32Array(3 * n).fill(1), 3));
+        kit[k] = { g, mat: n ? toned : plain };
+      }
+      return kit;
     })();
     if (!this.peopleMesh) {
       this.peopleMesh = {};
-      for (const [k, n] of [['body', MAX], ['head', MAX], ['leg', 2 * MAX]]) {
-        const im = new THREE.InstancedMesh(KIT[k], KIT.mat, n);
+      for (const [k, n] of [['body', MAX], ['head', MAX], ['leg', 2 * MAX], ['arm', 2 * MAX]]) {
+        const im = new THREE.InstancedMesh(KIT[k].g, KIT[k].mat, n);
         for (let i = 0; i < n; i++) im.setColorAt(i, _trafC.set(0xffffff));
         im.castShadow = true; im.frustumCulled = false;
         this.scene.add(im); this.peopleMesh[k] = im;
       }
     }
-    const { body, head, leg } = this.peopleMesh, t = this.peopleT, lo = this.dist - 120, hi = this.dist + 450;
+    const { body, head, leg, arm } = this.peopleMesh, t = this.peopleT, hairT = head.geometry.attributes.tone, handT = arm.geometry.attributes.tone, lo = this.dist - 120, hi = this.dist + 450;
     let n = 0;
     for (const p of list) {
       if (n >= MAX) break;
@@ -3681,40 +3711,39 @@ export class World {
       // heading: along the pavement as they walk; standing, toward the road (and a little aside)
       const yaw = dir ? Math.atan2(dx * dir, dz * dir) : Math.atan2(-nx, -nz) + p.turn;
       _trafE.set(0, yaw, 0);
-      _trafM.compose(_trafV.set(a.x + nx * off, a.y + 0.12 + KERB, a.z + nz * off), _trafQt.setFromEuler(_trafE), _trafOne);
+      const [wide, tall] = buildOf(p);
+      _trafM.compose(_trafV.set(a.x + nx * off, a.y + 0.12 + KERB, a.z + nz * off), _trafQt.setFromEuler(_trafE), _pplS.set(wide, tall, wide));
       body.setMatrixAt(n, _trafM); head.setMatrixAt(n, _trafM);
       body.setColorAt(n, _trafC.setHex(SHIRTS[p.shirt])); head.setColorAt(n, _trafC.setHex(SKIN[p.skin]));
+      _trafC.setHex(HAIRS[hairOf(p)]); hairT.setXYZ(n, _trafC.r, _trafC.g, _trafC.b);
       const swing = dir ? Math.sin(t * p.speed * 2.6 + p.phase) * 0.42 : 0;
       for (const s of [-1, 1]) {
+        const k = 2 * n + (s > 0 ? 1 : 0);
         _pplL.makeRotationX(swing * s).setPosition(s * PERSON.legApart, PERSON.hip, 0);
-        leg.setMatrixAt(2 * n + (s > 0 ? 1 : 0), _pplM.multiplyMatrices(_trafM, _pplL));
-        leg.setColorAt(2 * n + (s > 0 ? 1 : 0), _trafC.setHex(TROUSERS[p.trousers]));
+        leg.setMatrixAt(k, _pplM.multiplyMatrices(_trafM, _pplL));
+        leg.setColorAt(k, _trafC.setHex(TROUSERS[p.trousers]));
+        // the arms swing against the legs, a little out from the sides
+        _pplL.makeRotationFromEuler(_trafE2.set(-swing * s * 0.75, 0, s * 0.06)).setPosition(s * PERSON.armApart, PERSON.shoulder, 0);
+        arm.setMatrixAt(k, _pplM.multiplyMatrices(_trafM, _pplL));
+        arm.setColorAt(k, _trafC.setHex(SHIRTS[p.shirt]));
+        _trafC.setHex(SKIN[p.skin]); handT.setXYZ(k, _trafC.r, _trafC.g, _trafC.b);
       }
       n++;
     }
-    for (const [im, k] of [[body, 1], [head, 1], [leg, 2]]) {
+    for (const [im, k] of [[body, 1], [head, 1], [leg, 2], [arm, 2]]) {
       im.count = n * k; im.visible = n > 0;
       im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
     }
+    hairT.needsUpdate = handT.needsUpdate = true;
   }
 
-  // The cars' one merged geometry (cars.js carParts) and material, made once; lo: the body and
-  // the cabin only (24 triangles instead of 84), for cars further than CAR_FULL_M.
+  // The cars' one geometry (cars.js carMesh) and material, made once; lo: a plainer body and the
+  // glasshouse (34 triangles instead of ~224), for cars further than CAR_FULL_M. The paint
+  // takes each car's colour; glass, tyres and lights keep their own (paintMaterial).
   carKitGet() {
     if (!this.carKit) {
-      const merge = (parts) => {
-        const gs = parts.map(({ size, at, shade }) => {
-          const g = new THREE.BoxGeometry(...size).translate(...at);
-          const n = g.attributes.position.count;
-          g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(shade), 3));
-          return g;
-        });
-        const geo = mergeGeometries(gs);
-        gs.forEach((g) => g.dispose());
-        return geo;
-      };
-      const parts = carParts();
-      this.carKit = { geo: merge(parts), lo: merge(parts.slice(0, 2)), mat: new THREE.MeshLambertMaterial({ vertexColors: true }) };
+      const m = carMesh();
+      this.carKit = { geo: paintGeometry(m.hi), lo: paintGeometry(m.lo), mat: paintMaterial() };
     }
     return this.carKit;
   }
