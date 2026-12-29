@@ -2096,9 +2096,12 @@ function updateHud(s) {
 
 // Riding, but the server has had no ride for a while (it restarted, or the ride ended there):
 // leave the HUD instead of showing frozen numbers. (A race's rider has a session from joining.)
+// Until the ride's first state the server may still be opening it (a long route, a slow
+// computer: well over 6 s), so it gets a minute then.
 function noSession() {
   const since = Math.max(app.stateAt || 0, app.rideOpenedAt || 0);
-  if (app.racing || performance.now() - since < 6000) return;
+  const opening = !(app.stateAt > app.rideOpenedAt);
+  if (app.racing || performance.now() - since < (opening ? 60000 : 6000)) return;
   toast(t('ride.gone'), 8000);
   leaveHud();
 }
