@@ -68,6 +68,14 @@ export const HAIRS = [0x16120f, 0x2e1f16, 0x4a3221, 0x7a5a3a, 0xc8a66a, 0x9a9894
 // the same people stand in the same places); darker skins, dark hair
 export const hairOf = (p) => (p.skin >= 3 ? (p.shirt + p.trousers) % 2 : (p.shirt * 7 + p.trousers * 3 + p.skin) % HAIRS.length);
 
+// A person's size: [across, tall] scales of the figure (1.75 m), 0.9..1.08 tall (1.58-1.89 m),
+// some broader, some slimmer; from what they already have, like their hair.
+export function buildOf(p) {
+  const h = (k) => { const v = Math.sin((p.a + 1) * 12.9898 + k * 78.233 + p.shirt * 3.7 + p.skin * 1.3) * 43758.5453; return v - Math.floor(v); };
+  const tall = 0.9 + 0.18 * (h(1) + h(2)) / 2;
+  return [tall * (0.9 + 0.2 * h(3)), tall];
+}
+
 export function personMesh() {
   const body = meshBuilder(), head = meshBuilder(), leg = meshBuilder(), arm = meshBuilder();
   const axis = (cx = 0, cz = 0) => (q) => [cx, q[1], cz];

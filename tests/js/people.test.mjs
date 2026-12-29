@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { pavementPeople, personAt, personMesh, hairOf, PERSON, HAIRS, SHIRTS, SKIN, TROUSERS } from '../../simbici/web/people.js';
+import { pavementPeople, personAt, personMesh, hairOf, buildOf, PERSON, HAIRS, SHIRTS, SKIN, TROUSERS } from '../../simbici/web/people.js';
 
 let seed = 3; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 // a 1 km road, a point every 10 m; pavement on the left from 100 to 600 m, on the right 300-310 m
@@ -38,6 +38,11 @@ assert.ok(![...fig.body.paint].includes(-1) && [...fig.leg.paint].includes(0));
 // the budget: a person drawn (two legs, two arms) in under 300 triangles
 const ntri = (m) => m.pos.length / 9;
 assert.ok(ntri(fig.body) + ntri(fig.head) + 2 * ntri(fig.leg) + 2 * ntri(fig.arm) < 300);
+// sizes: 1.58-1.89 m, varied, the same each time
+const sizes = ppl.map((p) => buildOf(p));
+assert.ok(sizes.every(([w, t]) => t >= 0.9 && t <= 1.08 && w >= 0.8 && w <= 1.3));
+assert.ok(Math.max(...sizes.map((x) => x[1])) - Math.min(...sizes.map((x) => x[1])) > 0.08);
+assert.deepEqual(buildOf(ppl[0]), buildOf(ppl[0]));
 // hair: a colour each, dark for darker skins
 assert.ok(ppl.every((p) => hairOf(p) >= 0 && hairOf(p) < HAIRS.length));
 assert.ok(ppl.filter((p) => p.skin >= 3).every((p) => hairOf(p) <= 1));

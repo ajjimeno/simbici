@@ -45,7 +45,7 @@ import { farBridgeArrays, rgb } from './farbridges.js';
 import { levelRevisits } from './revisits.js';
 import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } from './uturn.js';
 import { Traffic, trafficAt, oncoming, CYCLIST_GAP, CYCLISTS_SHOWN, CYCLISTS_NEAR } from './traffic.js';
-import { pavementPeople, personAt, personMesh, hairOf, PERSON, SHIRTS, TROUSERS, SKIN, HAIRS } from './people.js';
+import { pavementPeople, personAt, personMesh, hairOf, buildOf, PERSON, SHIRTS, TROUSERS, SKIN, HAIRS } from './people.js';
 import { parkedCars, parkedOnRoute, carMesh, CAR_COLOURS, CAR_LEN } from './cars.js';
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
 import { treeRegion, treeMix, pickKind, seaKind, seaCover, treeShape, CONE, groundDryness, bushShape, BUSH_BAND, leafOff, DECIDUOUS } from './trees.js';
@@ -1815,7 +1815,7 @@ export function placeLabels(camera, renderer, entries) {
 }
 
 const _trafP = new THREE.Vector3(), _trafQ = new THREE.Vector3(), _trafV = new THREE.Vector3(), _trafOne = new THREE.Vector3(1, 1, 1);
-const _pplL = new THREE.Matrix4(), _pplM = new THREE.Matrix4(), _trafE2 = new THREE.Euler();
+const _pplL = new THREE.Matrix4(), _pplM = new THREE.Matrix4(), _trafE2 = new THREE.Euler(), _pplS = new THREE.Vector3();
 
 // A mesh-build.js shape (cars.js, people.js) as a geometry: position, colour, paint.
 function paintGeometry({ pos, col, paint }) {
@@ -3711,7 +3711,8 @@ export class World {
       // heading: along the pavement as they walk; standing, toward the road (and a little aside)
       const yaw = dir ? Math.atan2(dx * dir, dz * dir) : Math.atan2(-nx, -nz) + p.turn;
       _trafE.set(0, yaw, 0);
-      _trafM.compose(_trafV.set(a.x + nx * off, a.y + 0.12 + KERB, a.z + nz * off), _trafQt.setFromEuler(_trafE), _trafOne);
+      const [wide, tall] = buildOf(p);
+      _trafM.compose(_trafV.set(a.x + nx * off, a.y + 0.12 + KERB, a.z + nz * off), _trafQt.setFromEuler(_trafE), _pplS.set(wide, tall, wide));
       body.setMatrixAt(n, _trafM); head.setMatrixAt(n, _trafM);
       body.setColorAt(n, _trafC.setHex(SHIRTS[p.shirt])); head.setColorAt(n, _trafC.setHex(SKIN[p.skin]));
       _trafC.setHex(HAIRS[hairOf(p)]); hairT.setXYZ(n, _trafC.r, _trafC.g, _trafC.b);
