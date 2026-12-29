@@ -26,6 +26,7 @@ import { ClimbMilestones, categorised, marks, badge } from './climb-milestones.j
 import { signPlan, baseName } from './climb-signs.js';
 import { partOf, partStops, fitPart } from './ride-part.js';
 import { FuelReminders } from './fuel.js';
+import { drawLocalMap } from './minimap.js';
 import { ZONE_COLORS, zoneOf, zoneColor, configureZones, powerZone, powerZoneColor, powerZoneCount, zoneColorAt, targetZone, zonesBlock, zoneStrip, zonesEditorHtml, bindZonesEditor, readZonesEditor } from './zones.js';
 
 const $ = (s) => document.querySelector(s);
@@ -1856,12 +1857,39 @@ function mapPoint(r, C, d) {
   return [C.pts[lo][0] + (C.pts[hi][0] - C.pts[lo][0]) * f, C.pts[lo][1] + (C.pts[hi][1] - C.pts[lo][1]) * f];
 }
 
+// The minimap: close up by default, the streets around and the route heading up (minimap.js);
+// a tap switches to the whole route and back (kept). The velodrome and a route the 3D world
+// doesn't have (the menu's preview) show the whole route.
+let miniWhole = localStorage.getItem('simbici.minimap') === 'whole';
+$('#minimap').addEventListener('click', () => {
+  miniWhole = !miniWhole;
+  localStorage.setItem('simbici.minimap', miniWhole ? 'whole' : 'local');
+  if (drawMinimap.last) drawMinimap(...drawMinimap.last);
+});
+function localMapView(s, dots) {
+  const g = world.geo, r = app.rideRoute || app.route;
+  if (!g || !r || $('#hud').classList.contains('track') || g.length < 50) return null;
+  const d = Math.max(0, Math.min(g.length, s.distance));
+  const p = g.at(d), q = g.at(Math.min(g.length, d + 12)), o = g.at(Math.max(0, d - 12));
+  let fx = q.x - o.x, fz = q.z - o.z; const L = Math.hypot(fx, fz);
+  if (!(L > 0.5)) return null;
+  fx /= L; fz /= L;
+  let lo = 0, hi = g.n - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (g.d[m] <= d) lo = m; else hi = m; }
+  return { cx: p.x, cz: p.z, fx, fz, roads: world.sideRoads, route: g, at: lo,
+    dots: (dots || []).map((t) => { const a = g.at(Math.max(0, Math.min(g.length, t.d))); return { x: a.x, z: a.z, color: t.color, big: t.big }; }) };
+}
+
 // s: {distance, lat?, lon?}; dots (a race): [{d, color, big}]
 function drawMinimap(s, dots = null) {
   const r = app.rideRoute || app.route; if (!r) return;
+  drawMinimap.last = [s, dots];
   const c = $('#minimap'), dpr = window.devicePixelRatio || 1;
   c.width = 220 * dpr; c.height = 220 * dpr;
   const g = c.getContext('2d'); g.scale(dpr, dpr);
+  const view = !miniWhole && localMapView(s, dots);
+  c.title = t(view ? 'hud.minimap.local' : 'hud.minimap.whole');
+  if (view) { drawLocalMap(g, 220, view); return; }
   if (!drawMinimap.cache || drawMinimap.cache.id !== r.id) {
     const lat0 = r.points[0][0], k = Math.cos(lat0 * Math.PI / 180);
     const xy = r.points.map(p => [p[1] * k, -p[0]]);
@@ -1934,7 +1962,7 @@ function zoneBadge(z, named) {
   return `<b class="zpill" style="background:${zoneColorAt(z)}">Z${z + 1}${name}</b>`;
 }
 
-let lastProfileDraw = 0;
+let lastProfileDraw = 0, lastMapDraw = 0;
 function updateHud(s) {
   $('#m-power').textContent = s.power;
   // the power zone: a badge in its colour ("Z3 Tempo") beside the W/kg, and under the number
@@ -2007,13 +2035,18 @@ function updateHud(s) {
   const now = performance.now();
   showStreet(s);
   if (app.racing) race.afterHud(s);    // the race draws the profile and map, with every rider
-  else if (now - lastProfileDraw > 1000) {
-    lastProfileDraw = now;
+  else {
     const r = app.rideRoute || app.route;
     // a loop is ridden lap after lap: the profile and map show where you are on this lap
     const lapD = r && r.loop && r.distance_m > 0 ? s.distance % r.distance_m : s.distance;
-    pacers.drawOnProfile($('#profile'), drawHudProfile(lapD), r && r.loop ? r.distance_m : 0);
-    drawMinimap({ ...s, distance: lapD }, pacers.dots());
+    if (now - lastProfileDraw > 1000) {
+      lastProfileDraw = lastMapDraw = now;
+      pacers.drawOnProfile($('#profile'), drawHudProfile(lapD), r && r.loop ? r.distance_m : 0);
+      drawMinimap({ ...s, distance: lapD }, pacers.dots());
+    } else if (!miniWhole && now - lastMapDraw > 250) {     // the close-up turns with the road: more often
+      lastMapDraw = now;
+      drawMinimap({ ...s, distance: lapD }, pacers.dots());
+    }
   }
   const w = s.workout;
   if (w && app.wk) {

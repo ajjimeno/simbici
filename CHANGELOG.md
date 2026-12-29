@@ -84,6 +84,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - Workouts → From intervals.icu: the rides planned on your intervals.icu calendar for the next two weeks (by you or your coach), imported into your workouts with one click, and replaced when they change there. Uses your intervals.icu API key.
 - Country lanes and residential streets have no painted edge lines or centre dashes, as on the real roads; a road whose OpenStreetMap `lane_markings` says otherwise keeps or loses them accordingly.
 - Real wind (a setting, off by default): the place's wind now slows you into a headwind and pushes you with a tailwind, depending on which way the road points; the trainer feels it, and the label under your speed shows it. Never in races or group rides.
+- The minimap shows the streets around you, heading up, with the route ahead in white and what you have ridden in orange, so a junction, roundabout or turn ahead reads at a glance. Tap it for the whole route (and back); the choice is kept.
 - The sea, lakes and rivers near the rider move: two ripple layers drift across each other with the wind, and the light glints here and there off their crests.
 - Cars now come the other way on the road you ride, in the other lane: about one every 160 m at 40 km/h in towns, one every 600 m at 70 km/h on open roads, and rarely on narrow lanes. Only when riding alone (a group or race spreads across the road).
 - A setting turns the cars off (Settings: "Cars: parked in towns and coming the other way"); on by default.
