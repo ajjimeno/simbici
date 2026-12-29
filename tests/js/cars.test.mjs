@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { SideRoads } from '../../simbici/web/side-roads.js';
-import { parkedCars, parkedOnRoute, carMesh, CAR_COLOURS, CAR_LEN, CAR_WIDTH } from '../../simbici/web/cars.js';
+import { parkedCars, parkedOnRoute, carMesh, carTypeOf, CAR_TYPES, CAR_TYPE_NAMES, CAR_COLOURS, CAR_LEN, CAR_WIDTH } from '../../simbici/web/cars.js';
 
 // a flat origin: lon/lat are metres
 const origin = { toLocal: (lon, lat) => [lon, lat] };
@@ -85,3 +85,27 @@ assert.ok(rc.every((c) => Math.abs(c[4] - c[1] * 0.05) < 1e-6 && Math.abs(Math.a
 // none by a marked crossing
 assert.ok(!parkedOnRoute(geo, side, town, rand, 20000, [200]).some((c) => Math.abs(c[1] - 200) < 8));
 console.log('cars ok');
+
+// the body types: one shape (the same vertices), each its own size; every type's roof faces up
+// and its sides out with the saloon's vertex order
+assert.equal(hi.posTypes.length, CAR_TYPE_NAMES.length - 1);
+const tops = [hi.pos, ...hi.posTypes].map((pos) => {
+  assert.equal(pos.length, hi.pos.length);
+  const ys = Array.from({ length: pos.length / 3 }, (_, i) => pos[3 * i + 1]), top = Math.max(...ys);
+  assert.ok(Math.min(...ys) > -1e-6);
+  for (let t = 0; t < pos.length / 9; t++) {
+    const p = (k, c) => pos[9 * t + 3 * k + c];
+    const u = [0, 1, 2].map((c) => p(1, c) - p(0, c)), v = [0, 1, 2].map((c) => p(2, c) - p(0, c));
+    const ny = u[2] * v[0] - u[0] * v[2], cy = (p(0, 1) + p(1, 1) + p(2, 1)) / 3;
+    if (cy > top - 0.02) assert.ok(ny > 0, `roof triangle ${t} faces down (top ${top})`);
+  }
+  const zs = Array.from({ length: pos.length / 3 }, (_, i) => pos[3 * i + 2]);
+  assert.ok(Math.max(...zs) - Math.min(...zs) < 4.6);
+  return top;
+});
+assert.ok(tops[CAR_TYPE_NAMES.indexOf('van')] > 1.85 && tops[CAR_TYPE_NAMES.indexOf('suv')] > 1.65 && tops[0] < 1.5, String(tops));
+// the mix: saloons and hatchbacks most, some SUVs, a few vans
+const mix = [0, 0, 0, 0];
+for (let i = 0; i < 2000; i++) mix[carTypeOf(i * 3.17 + 0.5)]++;
+assert.ok(mix[0] > 500 && mix[1] > 500 && mix[2] > 200 && mix[3] > 100 && mix[3] < mix[2], String(mix));
+console.log('car types ok');

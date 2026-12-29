@@ -54,6 +54,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - `scripts/bench.py --breakdown` lists the parts of the scene with the most triangles.
 - Birds: small flocks wheel over the land ahead, beating their wings and gliding (none in rain or snow).
 - Parked cars further than 150 m are drawn without their wheels and roof (24 triangles instead of 84): on Beach Road the cars take 70% fewer triangles.
+- Cars come in four shapes: saloons, hatchbacks, SUVs (taller, higher off the ground, bigger wheels) and a few vans and people carriers, parked and on the road. They are still drawn together, so they cost no more.
 - Climbs are called by the pass or peak at their top (from OpenStreetMap: "Monitor Pass", "Col de la Faucille") instead of "Climb 3", on the climb panel, the summit signs, Time & food and the climbs table.
 - The ride summary's climbs table has a Plan column: each climb's Time & food estimate at your chosen effort, and how far ahead or behind you rode it.
 - The ground within 50 m of the rider is sharper: grass gets tufts (dark clumps, lighter yellow-green tips) and bare ground a fine grit, where the aerial photo was a smooth smear.
