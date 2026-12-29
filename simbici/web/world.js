@@ -44,7 +44,7 @@ import { railwayArrays } from './railways.js';
 import { farBridgeArrays, rgb } from './farbridges.js';
 import { levelRevisits } from './revisits.js';
 import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } from './uturn.js';
-import { Traffic, trafficAt, oncoming, CYCLIST_GAP, CYCLISTS_SHOWN, CYCLISTS_NEAR } from './traffic.js';
+import { Traffic, Passing, passOffset, trafficAt, oncoming, CYCLIST_GAP, CYCLISTS_SHOWN, CYCLISTS_NEAR } from './traffic.js';
 import { pavementPeople, personAt, personMesh, hairOf, buildOf, PERSON, SHIRTS, TROUSERS, SKIN, HAIRS } from './people.js';
 import { parkedCars, parkedOnRoute, carMesh, carTypeOf, CAR_COLOURS, CAR_LEN } from './cars.js';
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
@@ -2114,6 +2114,7 @@ export class World {
       return r ? r.dist - r.half : Infinity;
     }).concat(parkedOnRoute(this.geo, this.sideRoads, this.town, Math.random, 20000, this.roadsideCrossings || [])) : [];
     this.traffic = this.q.maxTrees ? new Traffic(Math.random, CAR_COLOURS.length) : null;
+    this.passing = this.traffic ? new Passing(Math.random, CAR_COLOURS.length) : null;
     this.trafficLook = null;
     this.makeTunnels(sc.tunnels);
     this.buildingRings = (sc.buildings || []).filter((b) => Array.isArray(b?.p) && b.p.length >= 3 && !b.pt)
@@ -2764,7 +2765,7 @@ export class World {
     this.origin = new Origin(lon0, lat0);
     this.originLat = lat0; this.originLon = lon0;
     this.placeSun();
-    this.scenery = null; this.sideRoads = null; this.cars = null; this.traffic = null; this.trafficLook = null; this.people = null;
+    this.scenery = null; this.sideRoads = null; this.cars = null; this.traffic = null; this.passing = null; this.trafficLook = null; this.people = null;
     this.cyclistFlow = this.q.maxTrees ? new Traffic(Math.random, GROUP_KITS.length) : null;
     this.hideCyclists();
     if (this.trafficMesh) this.trafficMesh.visible = false;
@@ -3805,7 +3806,9 @@ export class World {
       }
       return v;
     };
-    const cars = this.traffic.update(dt, this.dist, { gapAt: (d) => look(d).gap, speedAt: (d) => look(d).speed, length: g.length, loop: g.loop });
+    const road = { gapAt: (d) => look(d).gap, speedAt: (d) => look(d).speed, length: g.length, loop: g.loop };
+    const cars = this.traffic.update(dt, this.dist, road);
+    const passing = this.passing ? this.passing.update(dt, this.dist, road, this.speed) : [];
     if (!this.trafficMesh) {
       const kit = this.carKitGet();
       this.trafficMesh = new THREE.InstancedMesh(kit.geo, kit.mat, 24);
@@ -3813,14 +3816,16 @@ export class World {
       for (let i = 0; i < 24; i++) this.trafficMesh.setColorAt(i, _trafC.set(0xffffff));   // (the shader needs them from the start)
       this.scene.add(this.trafficMesh);
     }
-    const im = this.trafficMesh, side = -Math.sign(this.lane || 1);
+    const im = this.trafficMesh, side = -Math.sign(this.lane || 1), mine = Math.abs(this.lane - Math.sign(this.lane) * (this.steerNow || 0));
     let n = 0;
-    for (const c of cars) {
-      if (n >= im.count) break;
+    for (const c of [...cars, ...passing.map((x) => (x.ours = true, x))]) {
+      if (n >= 24) break;
       const p = g.at(c.d, _trafP), q = g.at(c.d + 2, _trafQ);
       const dx = q.x - p.x, dz = q.z - p.z, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L;
-      const half = g.half[g.index(Math.max(0, Math.min(g.length, c.d)))], off = Math.max(1.3, Math.min(2.6, half / 2)) * side;
-      _trafE.set(Math.atan((q.y - p.y) / L), Math.atan2(-ux, -uz), 0);
+      const half = g.half[g.index(Math.max(0, Math.min(g.length, c.d)))], normal = Math.max(1.3, Math.min(2.6, half / 2));
+      // oncoming in the other lane; passing in yours, swung out round the rider (traffic.js)
+      const off = c.ours ? -side * passOffset(c.d - this.dist, mine, normal) : normal * side;
+      _trafE.set(Math.atan((q.y - p.y) / L) * (c.ours ? -1 : 1), c.ours ? Math.atan2(ux, uz) : Math.atan2(-ux, -uz), 0);
       c.type ??= carTypeOf(Math.random());
       _trafM.compose(_trafV.set(p.x + uz * off, p.y + 0.12, p.z - ux * off), _trafQt.setFromEuler(_trafE), carScale(c.type, _carS));
       im.setMatrixAt(n, _trafM);
