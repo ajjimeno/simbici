@@ -137,7 +137,7 @@ a { color: var(--accent); }
 .wk-now b .zpill { font-size: .55em; vertical-align: .25em; color: #0b0d10; }
 .metric.grade span.up { color: #ff8f5a; }
 .metric.grade span.down { color: #5ab8ff; }
-#minimap { position: absolute; top: calc(var(--topbar-h, 120px) + 12px); right: 18px; width: 220px; height: 220px; background: var(--bg); border-radius: 14px; }
+#minimap { position: absolute; top: calc(var(--topbar-h, 120px) + 12px); right: 18px; width: 220px; height: 220px; background: var(--bg); border-radius: 14px; cursor: pointer; }
 /* --controls-h: the control bar's height (app.js measures it: it wraps on narrow screens),
    so the profile and what sits above it never go under it */
 .bottom { position: absolute; left: 18px; right: 18px; bottom: calc(var(--controls-h, 40px) + 24px); }

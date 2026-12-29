@@ -2253,6 +2253,10 @@
     "sound_off": "Sonido desactivado",
     "sim_effort_title": "Esfuerzo del ciclista simulado: unos {watts} W en llano, más en las subidas (100 % = 72 % del FTP)",
     "message_not_sent": "Mensaje no enviado",
+    "minimap": {
+      "local": "Calles a tu alrededor, en tu dirección · toca para ver toda la ruta",
+      "whole": "Toda la ruta · toca para ver las calles a tu alrededor"
+    },
     "erg_hint": {
       "low": "Cadencia baja: ERG suavizado",
       "stopped": "Pedalea",

@@ -2253,6 +2253,10 @@
     "sound_off": "Sound off",
     "sim_effort_title": "Simulated rider effort: about {watts} W on the flat, more on climbs (100% = 72% of FTP)",
     "message_not_sent": "Message not sent",
+    "minimap": {
+      "local": "Streets around you, heading up · tap for the whole route",
+      "whole": "The whole route · tap for the streets around you"
+    },
     "erg_hint": {
       "low": "Cadence low: easing ERG",
       "stopped": "Spin up",
