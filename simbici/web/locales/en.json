@@ -2245,7 +2245,10 @@
       "mark": "{pct} · {dist} to go",
       "vs_best": "{gap} vs best",
       "summit": "Summit! {time}",
-      "summit_pb": "(PB {gap})"
+      "summit_pb": "(PB {gap})",
+      "plan": "Plan at {pct}%: {power} · {time}",
+      "pace": "Pace {power} · {gap}",
+      "plan_title": "Your Time & food plan for this climb: its power and time at the effort chosen in Time & food, and how far ahead (−) or behind (+) it you are"
     },
     "street_tools": "<kbd>V</kbd> hide · <kbd>F</kbd> or tap to enlarge",
     "street_off": "Choose Mapillary or Google under Rider → Street-level photos",

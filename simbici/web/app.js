@@ -22,7 +22,7 @@ import { t, has, fmt, errorText, LANGUAGES, languagePref, setLanguage, onLanguag
 import { initRideAssist } from './ride-assist.js';
 import { initRideDevices } from './ride-devices.js';
 import { ScreenWakeLock } from './wake-lock.js';
-import { ClimbMilestones, categorised, marks, badge } from './climb-milestones.js';
+import { ClimbMilestones, categorised, marks, badge, planGap } from './climb-milestones.js';
 import { signPlan, baseName } from './climb-signs.js';
 import { partOf, partStops, fitPart } from './ride-part.js';
 import { FuelReminders } from './fuel.js';
@@ -1526,6 +1526,30 @@ function panelSegment(climb, sprint) {
   return sprint.in_m <= 1000 && !(climb && climb.in_m < sprint.in_m) ? sprint : climb;
 }
 
+// The Time & food plan for each climb of the ride (estPrefs: the effort chosen there): its power
+// and time, shown in the climb panel as you come to it and ride it (climbPlanLine).
+async function loadClimbPlan(routeId, part) {
+  app.climbPlan = null;
+  const q = `pct=${estPrefs.pct}` + (part ? `&part_from=${part[0]}&part_to=${part[1]}` : '') + (estPrefs.altitude ? `&altitude=${estPrefs.altitude}` : '');
+  try {
+    const e = await (await fetch(`/api/routes/${encodeURIComponent(routeId)}/estimate?${q}`)).json();
+    if (app.routeId !== routeId || !e || !Array.isArray(e.climbs)) return;
+    app.climbPlan = { pct: Math.round(estPrefs.pct * 100), byId: new Map(e.climbs.filter(x => x.time_s > 0).map(x => [x.id, x])) };
+  } catch { /* no plan: the panel shows the climb alone */ }
+}
+
+// The plan's line in the climb panel: before the climb, its power and time; on it, its power and
+// how far ahead (−) or behind (+) the plan you are, the plan's time taken pro rata by distance.
+function climbPlanLine(c, plan, done) {
+  const x = plan && c && plan.byId.get(c.id);
+  if (!x) return '';
+  const power = `<b>${fmt.int(x.power_w)} W</b>`;
+  if (c.phase === 'next') return t('hud.climb.plan', { pct: plan.pct, power, time: fmtDur(x.time_s) });
+  const gap = planGap(c.time_s, x.time_s, done);
+  if (gap == null) return t('hud.climb.plan', { pct: plan.pct, power, time: fmtDur(x.time_s) });
+  return t('hud.climb.pace', { power, gap: `<b class="${gap > 0.5 ? 'behind' : 'ahead'}">${fmtGap(gap)}</b>` });
+}
+
 function updateClimbPanel(c) {
   const panel = $('#climb-panel');
   if (!panel.querySelector('.cp-body')) panel.innerHTML = '<div class="cp-body"></div><div class="cm-badge" role="status"></div>';
@@ -1537,7 +1561,9 @@ function updateClimbPanel(c) {
   const head = `<div class="cname"><span>${esc(passName(c.id, (app.rideRoute || app.route || {}).id) || climbName(c.name))}${c.count > 1 ? ` <small class="hint">${c.index}/${c.count}</small>` : ''}</span><span class="cat${c.category === 'Sprint' ? ' sprint' : ''}">${esc(climbCat(c.category))}</span></div>
     <div>${fmt.distance(c.length_m)} @ ${fmt.dec(c.avg_grade, 1)}%</div>`;
   if (c.phase === 'next') {
-    el.innerHTML = `${head}<div>${t('hud.climb.starts_in', { dist: `<b>${fmt.distanceAuto(c.in_m)}</b>` })}${c.pb_s != null ? ' · ' + t('hud.climb.best', { time: fmtDur(c.pb_s) }) : ''}</div>`;
+    const planNext = climbPlanLine(c, app.climbPlan, 0);
+    el.innerHTML = `${head}<div>${t('hud.climb.starts_in', { dist: `<b>${fmt.distanceAuto(c.in_m)}</b>` })}${c.pb_s != null ? ' · ' + t('hud.climb.best', { time: fmtDur(c.pb_s) }) : ''}</div>`
+      + (planNext ? `<div class="cplan" title="${esc(t('hud.climb.plan_title'))}">${planNext}</div>` : '');
     return;
   }
   const done = Math.max(0, Math.min(1, 1 - c.to_top_m / c.length_m));
@@ -1545,6 +1571,8 @@ function updateClimbPanel(c) {
     <div>${t(c.category === 'Sprint' ? 'hud.sprint.to_line' : 'hud.climb.to_top', { dist: `<span class="big">${fmt.distanceAuto(c.to_top_m)}</span>` })}</div>
     <div>${fmtDur(c.time_s)}${c.pb_s != null ? ' · ' + t('hud.climb.best', { time: fmtDur(c.pb_s) }) : ''}
     ${c.vs_pb_s != null ? ` · <b class="${c.vs_pb_s > 0.5 ? 'behind' : 'ahead'}">${fmtGap(c.vs_pb_s)}</b>` : ''}</div>`;
+  const plan = c.category === 'Sprint' ? '' : climbPlanLine(c, app.climbPlan, done);
+  if (plan) el.insertAdjacentHTML('beforeend', `<div class="cplan" title="${esc(t('hud.climb.plan_title'))}">${plan}</div>`);
 }
 
 function statsGrid(s) {
@@ -1703,6 +1731,7 @@ async function startRide() {
          record: !$('#test-ride').checked });
   world.setGhost(!!ghostId);
   $('#m-ghost-box').classList.toggle('hidden', !ghostId);
+  loadClimbPlan(app.routeId, c.part);
   enterHud(rideRouteFor(app.route, c), { workout: app.workouts.find(w => w.id === app.workoutId)
     || (app.extraWorkout && app.extraWorkout.id === app.workoutId ? app.extraWorkout : null) });
 }
