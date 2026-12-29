@@ -46,7 +46,7 @@ import { levelRevisits } from './revisits.js';
 import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } from './uturn.js';
 import { Traffic, trafficAt, oncoming, CYCLIST_GAP, CYCLISTS_SHOWN, CYCLISTS_NEAR } from './traffic.js';
 import { pavementPeople, personAt, personMesh, hairOf, buildOf, PERSON, SHIRTS, TROUSERS, SKIN, HAIRS } from './people.js';
-import { parkedCars, parkedOnRoute, carMesh, CAR_COLOURS, CAR_LEN } from './cars.js';
+import { parkedCars, parkedOnRoute, carMesh, carTypeOf, CAR_COLOURS, CAR_LEN } from './cars.js';
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
 import { treeRegion, treeMix, pickKind, seaKind, seaCover, treeShape, CONE, groundDryness, bushShape, BUSH_BAND, leafOff, DECIDUOUS } from './trees.js';
 import { mergeGeometries } from './vendor/jsm/utils/BufferGeometryUtils.js';
@@ -1814,7 +1814,7 @@ export function placeLabels(camera, renderer, entries) {
   }
 }
 
-const _trafP = new THREE.Vector3(), _trafQ = new THREE.Vector3(), _trafV = new THREE.Vector3(), _trafOne = new THREE.Vector3(1, 1, 1);
+const _trafP = new THREE.Vector3(), _trafQ = new THREE.Vector3(), _trafV = new THREE.Vector3(), _trafOne = new THREE.Vector3(1, 1, 1), _carS = new THREE.Vector3();
 const _pplL = new THREE.Matrix4(), _pplM = new THREE.Matrix4(), _trafE2 = new THREE.Euler(), _pplS = new THREE.Vector3();
 
 // A mesh-build.js shape (cars.js, people.js) as a geometry: position, colour, paint.
@@ -1839,6 +1839,33 @@ function paintMaterial(tone = false) {
   mat.customProgramCacheKey = () => (tone ? 'paint-tone' : 'paint');     // (the same source text: keep them apart)
   return mat;
 }
+
+// Cars of four body types in one mesh (cars.js carMesh): each vertex has the saloon's position
+// and normal and the other types' (pos1-3, nor1-3); a car's type rides in its matrix, the x
+// scale 1 + 0.002 * type (carMatrixScale), and picks which. On the material and on the
+// shadow's depth material, after their own patches.
+const CAR_TYPE_GLSL = `
+attribute vec3 pos1; attribute vec3 pos2; attribute vec3 pos3;
+attribute vec3 nor1; attribute vec3 nor2; attribute vec3 nor3;
+float carType() { return floor((length(instanceMatrix[0].xyz) - 1.0) * 500.0 + 0.5); }`;
+function carTypes(mat) {
+  const before = mat.onBeforeCompile;
+  mat.onBeforeCompile = (sh, r) => {
+    if (before) before(sh, r);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>\n#ifdef USE_INSTANCING${CAR_TYPE_GLSL}\n#endif`)
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+#ifdef USE_INSTANCING
+  { float ct = carType(); if (ct > 0.5) objectNormal = ct < 1.5 ? nor1 : ct < 2.5 ? nor2 : nor3; }
+#endif`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  { float ct = carType(); if (ct > 0.5) transformed = ct < 1.5 ? pos1 : ct < 2.5 ? pos2 : pos3; }
+#endif`);
+  };
+  const key = mat.customProgramCacheKey?.bind(mat);
+  mat.customProgramCacheKey = () => `${key ? key() : ''}+cartypes`;
+}
+const carScale = (type, v) => v.set(1 + 0.002 * type, 1, 1);
 const _trafM = new THREE.Matrix4(), _trafQt = new THREE.Quaternion(), _trafE = new THREE.Euler(0, 0, 0, 'YXZ'), _trafC = new THREE.Color();
 
 export class World {
@@ -3740,13 +3767,23 @@ export class World {
     hairT.needsUpdate = handT.needsUpdate = true;
   }
 
-  // The cars' one geometry (cars.js carMesh) and material, made once; lo: a plainer body and the
+  // The cars' one geometry (cars.js carMesh: the saloon, and the other types' vertices beside
+  // it) and material, made once (carTypes: each car its type, from its matrix); lo: a plainer body and the
   // glasshouse (34 triangles instead of ~224), for cars further than CAR_FULL_M. The paint
   // takes each car's colour; glass, tyres and lights keep their own (paintMaterial).
   carKitGet() {
     if (!this.carKit) {
-      const m = carMesh();
-      this.carKit = { geo: paintGeometry(m.hi), lo: paintGeometry(m.lo), mat: paintMaterial() };
+      const m = carMesh(), kit = { mat: paintMaterial(), depth: new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }) };
+      for (const k of ['hi', 'lo']) {
+        const g = paintGeometry(m[k]);
+        m[k].posTypes.forEach((pos, t) => {         // the other body types: their positions and normals
+          const o = paintGeometry({ ...m[k], pos });
+          g.setAttribute(`pos${t + 1}`, o.attributes.position); g.setAttribute(`nor${t + 1}`, o.attributes.normal);
+        });
+        kit[k === 'hi' ? 'geo' : 'lo'] = g;
+      }
+      for (const mat of [kit.mat, kit.depth]) carTypes(mat);
+      this.carKit = kit;
     }
     return this.carKit;
   }
@@ -3772,7 +3809,7 @@ export class World {
     if (!this.trafficMesh) {
       const kit = this.carKitGet();
       this.trafficMesh = new THREE.InstancedMesh(kit.geo, kit.mat, 24);
-      this.trafficMesh.castShadow = true; this.trafficMesh.frustumCulled = false;
+      this.trafficMesh.castShadow = true; this.trafficMesh.frustumCulled = false; this.trafficMesh.customDepthMaterial = kit.depth;
       for (let i = 0; i < 24; i++) this.trafficMesh.setColorAt(i, _trafC.set(0xffffff));   // (the shader needs them from the start)
       this.scene.add(this.trafficMesh);
     }
@@ -3784,7 +3821,8 @@ export class World {
       const dx = q.x - p.x, dz = q.z - p.z, L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L;
       const half = g.half[g.index(Math.max(0, Math.min(g.length, c.d)))], off = Math.max(1.3, Math.min(2.6, half / 2)) * side;
       _trafE.set(Math.atan((q.y - p.y) / L), Math.atan2(-ux, -uz), 0);
-      _trafM.compose(_trafV.set(p.x + uz * off, p.y + 0.12, p.z - ux * off), _trafQt.setFromEuler(_trafE), _trafOne);
+      c.type ??= carTypeOf(Math.random());
+      _trafM.compose(_trafV.set(p.x + uz * off, p.y + 0.12, p.z - ux * off), _trafQt.setFromEuler(_trafE), carScale(c.type, _carS));
       im.setMatrixAt(n, _trafM);
       im.setColorAt(n, _trafC.setHex(CAR_COLOURS[c.col % CAR_COLOURS.length]));
       n++;
@@ -3864,7 +3902,7 @@ export class World {
         y = (yf + yb) / 2 + 0.02; pitch = Math.atan2(yf - yb, CAR_LEN);
       }
       e.set(-pitch, yaw, 0);
-      m.compose(p.set(x, y, z), q.setFromEuler(e), one);
+      m.compose(p.set(x, y, z), q.setFromEuler(e), carScale(carTypeOf(x * 0.731 + z * 0.217), one));
       im.setMatrixAt(i, m); m.toArray(d.m, 16 * i);
       im.setColorAt(i, c.setHex(CAR_COLOURS[col])); c.toArray(d.col, 3 * i);
       d.x[i] = x; d.z[i] = z;
@@ -3873,7 +3911,7 @@ export class World {
     // one bounding sphere for both (the counts change with the camera, the sphere needn't)
     im.computeBoundingSphere(); lo.boundingSphere = im.boundingSphere.clone();
     for (const k of [im, lo]) k.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-    im.castShadow = true; im.receiveShadow = true;
+    im.castShadow = true; im.receiveShadow = true; im.customDepthMaterial = lo.customDepthMaterial = kit.depth;
     lo.castShadow = false; lo.receiveShadow = true;      // (far: outside the shadow box anyway)
     lo.count = 0;
     im.visible = lo.visible = this.carsOn !== false;

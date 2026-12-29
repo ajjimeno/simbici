@@ -105,11 +105,41 @@ export function parkedOnRoute(geo, side, town, rand = Math.random, max = 20000, 
 const GLASS = [0.05, 0.065, 0.08], TYRE = [0.035, 0.035, 0.04], RIM = [0.42, 0.44, 0.47], RIM_HUB = [0.22, 0.23, 0.25];
 const HEAD = [0.95, 0.93, 0.82], TAIL = [0.62, 0.03, 0.03], GRILLE = [0.05, 0.05, 0.055];
 
-// the body: [z, half width, bottom, belt line] from the nose to the tail
-const BODY = [[-2.2, 0.78, 0.33, 0.74], [-2.06, 0.88, 0.31, 0.84], [-0.95, 0.9, 0.31, 0.95], [1.95, 0.9, 0.31, 0.98], [2.2, 0.82, 0.35, 0.9]];
-// the glasshouse: [z, half width at the belt, at the top, top]
-const GLASSHOUSE = [[-0.95, 0.84, 0.82, 0.965], [-0.12, 0.83, 0.7, 1.45], [0.95, 0.83, 0.7, 1.45], [1.75, 0.84, 0.8, 0.99]];
-const RIM_R = 0.2, WHEEL_R = 0.32, WHEEL_X = 0.8, WHEEL_Z = 1.35;
+// The body types, all one shape with the same triangles in the same order (world.js draws one
+// mesh and moves each car's vertices to its type's): for each, the body [z, half width, bottom,
+// belt line] from the nose to the tail, the glasshouse [z, half width at the belt, at the top,
+// top], the wheels' radius, and where the lights are (front and back faces, light heights).
+export const CAR_TYPES = {
+  saloon: {
+    body: [[-2.2, 0.78, 0.33, 0.74], [-2.06, 0.88, 0.31, 0.84], [-0.95, 0.9, 0.31, 0.95], [1.95, 0.9, 0.31, 0.98], [2.2, 0.82, 0.35, 0.9]],
+    glass: [[-0.95, 0.84, 0.82, 0.965], [-0.12, 0.83, 0.7, 1.45], [0.95, 0.83, 0.7, 1.45], [1.75, 0.84, 0.8, 0.99]],
+    wheel: 0.32, head: 0.57, tail: 0.7,
+  },
+  hatchback: {     // shorter, the tailgate nearly upright
+    body: [[-2.0, 0.78, 0.33, 0.74], [-1.86, 0.87, 0.31, 0.84], [-0.8, 0.88, 0.31, 0.95], [1.75, 0.88, 0.31, 1.0], [1.95, 0.84, 0.33, 0.98]],
+    glass: [[-0.8, 0.82, 0.8, 0.965], [0.0, 0.82, 0.7, 1.48], [1.25, 0.82, 0.7, 1.48], [1.9, 0.83, 0.74, 1.0]],
+    wheel: 0.31, head: 0.57, tail: 0.74,
+  },
+  suv: {           // taller, higher off the ground, bigger wheels
+    body: [[-2.25, 0.82, 0.47, 0.9], [-2.1, 0.92, 0.45, 1.0], [-1.0, 0.93, 0.45, 1.08], [2.0, 0.93, 0.45, 1.1], [2.25, 0.88, 0.47, 1.06]],
+    glass: [[-1.0, 0.88, 0.86, 1.095], [-0.25, 0.87, 0.78, 1.72], [1.7, 0.87, 0.78, 1.72], [2.15, 0.88, 0.82, 1.12]],
+    wheel: 0.37, head: 0.74, tail: 0.86,
+  },
+  van: {           // a small van or people carrier: a short bonnet, a tall box, the back upright
+    body: [[-2.25, 0.84, 0.4, 0.85], [-2.1, 0.92, 0.38, 0.95], [-1.45, 0.93, 0.38, 1.05], [2.15, 0.93, 0.38, 1.08], [2.25, 0.92, 0.4, 1.06]],
+    glass: [[-1.45, 0.89, 0.87, 1.07], [-0.75, 0.9, 0.84, 1.9], [2.15, 0.92, 0.88, 1.9], [2.25, 0.92, 0.9, 1.1]],
+    wheel: 0.33, head: 0.62, tail: 0.82,
+  },
+};
+export const CAR_TYPE_NAMES = Object.keys(CAR_TYPES);
+const RIM_K = 0.62, WHEEL_X = 0.8, WHEEL_Z = 1.35;
+
+// What a car is, from where it is (parked) or its number (traffic): saloons and hatchbacks most,
+// some SUVs, a few vans. An index in CAR_TYPE_NAMES.
+export function carTypeOf(seed) {
+  const h = ((Math.imul(Math.floor(seed * 1000) | 0, 2654435761) >>> 0) % 1000) / 1000;
+  return h < 0.36 ? 0 : h < 0.72 ? 1 : h < 0.9 ? 2 : 3;
+}
 
 function bodyRing([z, w, y0, yb], round) {
   const pts = round
@@ -118,17 +148,17 @@ function bodyRing([z, w, y0, yb], round) {
   return pts.map(([x, y]) => [x, y, z]);
 }
 
-function addBody(b, round) {
-  const secs = round ? BODY : [BODY[0], BODY[2], BODY[4]];
+function addBody(b, T, round) {
+  const B = T.body, secs = round ? B : [B[0], B[2], B[4]];
   const rings = secs.map((s) => bodyRing(s, round));
   b.loft(rings, () => [[1, 1, 1], 1], (q) => [0, 0.6, q[2]]);
   b.cap(rings[0], [1, 1, 1], 1, [0, 0.6, -1]);
   b.cap(rings[rings.length - 1], [1, 1, 1], 1, [0, 0.6, 1]);
-  const rings2 = GLASSHOUSE.map(([z, wb, wt, yt]) => {
-    const yb = BODY[2][3] + (BODY[3][3] - BODY[2][3]) * (z - BODY[2][0]) / (BODY[3][0] - BODY[2][0]);
+  const rings2 = T.glass.map(([z, wb, wt, yt]) => {
+    const yb = B[2][3] + (B[3][3] - B[2][3]) * (z - B[2][0]) / (B[3][0] - B[2][0]);
     return [[-wb, yb, z], [-wt, yt, z], [wt, yt, z], [wb, yb, z]];
   });
-  b.loft(rings2, (s, e) => (s === 1 && e === 1 ? [[1, 1, 1], 1] : [GLASS, 0]), (q) => [0, 1.0, q[2]]);
+  b.loft(rings2, (s, e) => (s === 1 && e === 1 ? [[1, 1, 1], 1] : [GLASS, 0]), (q) => [0, 1.1, q[2]]);
 }
 
 // a light on an end face (z), facing out of the car
@@ -137,30 +167,42 @@ function light(b, x0, x1, y0, y1, z, rgb) {
   b.tri(a, [x1, y0, z], c, rgb, 0, ref); b.tri(a, c, [x0, y1, z], rgb, 0, ref);
 }
 
-export function carMesh() {
-  const hi = meshBuilder(), lo = meshBuilder();
-  addBody(hi, true); addBody(lo, false);
+function buildCar(T, flips) {
+  const hi = meshBuilder(flips?.hi), lo = meshBuilder(flips?.lo), R = T.wheel, RIM_R = R * RIM_K;
+  addBody(hi, T, true); addBody(lo, T, false);
   // wheels: octagons across the car: the tread where it shows below the body (the upper half is
   // inside it) and the outer face, a dark tyre ring round a lighter rim
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const cz = sz * WHEEL_Z, xi = sx * (WHEEL_X - 0.1), xo = sx * (WHEEL_X + 0.11);
-    const pt = (k, x, r = WHEEL_R) => [x, WHEEL_R - r * Math.cos(k * Math.PI / 4), cz + r * Math.sin(k * Math.PI / 4)];
-    const out = [sx * 0.4, WHEEL_R, cz];
+    const pt = (k, x, r = R) => [x, R - r * Math.cos(k * Math.PI / 4), cz + r * Math.sin(k * Math.PI / 4)];
+    const out = [sx * 0.4, R, cz];
     for (let k = 0; k < 8; k++) {
       if (k <= 1 || k >= 6) {
-        const a = pt(k, xi), b2 = pt(k + 1, xi), c = pt(k + 1, xo), d = pt(k, xo), ref = [a[0], WHEEL_R, cz];
+        const a = pt(k, xi), b2 = pt(k + 1, xi), c = pt(k + 1, xo), d = pt(k, xo), ref = [a[0], R, cz];
         hi.tri(a, b2, c, TYRE, 0, ref); hi.tri(a, c, d, TYRE, 0, ref);
       }
       const o0 = pt(k, xo), o1 = pt(k + 1, xo), i0 = pt(k, xo + sx * 0.005, RIM_R), i1 = pt(k + 1, xo + sx * 0.005, RIM_R);
       hi.tri(o0, o1, i1, TYRE, 0, out); hi.tri(o0, i1, i0, TYRE, 0, out);
-      hi.tri([xo + sx * 0.005, WHEEL_R, cz], i0, i1, RIM_HUB, 0, out, RIM, RIM);
+      hi.tri([xo + sx * 0.005, R, cz], i0, i1, RIM_HUB, 0, out, RIM, RIM);
     }
   }
   // lights and grille on the end faces, a few mm proud of them
+  const zf = T.body[0][0] - 0.005, zb = T.body[4][0] + 0.005;
   for (const sx of [-1, 1]) {
-    light(hi, sx * 0.42, sx * 0.7, 0.57, 0.67, -2.205, HEAD);
-    light(hi, sx * 0.5, sx * 0.76, 0.7, 0.8, 2.205, TAIL);
+    light(hi, sx * 0.42, sx * 0.7, T.head, T.head + 0.1, zf, HEAD);
+    light(hi, sx * 0.5, sx * 0.76, T.tail, T.tail + 0.1, zb, TAIL);
   }
-  light(hi, -0.36, 0.36, 0.44, 0.58, -2.205, GRILLE);
+  light(hi, -0.36, 0.36, T.head - 0.13, T.head + 0.01, zf, GRILLE);
   return { hi: hi.out(), lo: lo.out() };
+}
+
+// A car of each type, front at -z, wheels on y = 0; hi: all of it (~224 triangles), lo: a plainer
+// body and the glasshouse (34), for far cars. { hi, lo } of { pos, col, paint } for the saloon,
+// with posTypes: [positions of each other type, in CAR_TYPE_NAMES order after the saloon].
+export function carMesh() {
+  const types = CAR_TYPE_NAMES.map((k) => CAR_TYPES[k]);
+  const base = buildCar(types[0]);
+  const rest = types.slice(1).map((T) => buildCar(T, { hi: base.hi.flips, lo: base.lo.flips }));
+  for (const k of ['hi', 'lo']) base[k].posTypes = rest.map((r) => r[k].pos);
+  return base;
 }
