@@ -1595,6 +1595,7 @@ function explainStats(s) {
   if (s.vi != null) keys.push('vi');
   if (s.ef != null) keys.push('ef');
   if (s.decoupling_pct != null) keys.push('decoupling');
+  if (s.durability) keys.push('durability');
   return `<details class="explain"><summary>ⓘ ${t('activity.explain.title')}</summary><dl>${keys.map(k =>
     `<dt>${t(`activity.explain.${k}.name`)}</dt><dd>${t(`activity.explain.${k}.what`)} <span class="hint">${t(`activity.explain.${k}.read`)}</span></dd>`).join('')}</dl>
     <p class="hint">${t('activity.explain.more')}</p></details>`;
@@ -1613,6 +1614,10 @@ function effortStats(s) {
   if (s.decoupling_pct != null) {
     const d = s.decoupling_pct;
     out.push(`<div title="${esc(t('activity.stats.decoupling_title'))}">${t('activity.stats.decoupling')}<b>${d > 0 ? '+' : ''}${fmt.num(d, 1)}% · ${t(d < 5 ? 'activity.stats.decoupling_ok' : 'activity.stats.decoupling_drift')}</b></div>`);
+  }
+  // durability (simbici/durability.py): the best 20 min once that much work was done
+  for (const x of s.durability || []) {
+    out.push(`<div title="${esc(t('activity.stats.durability_title'))}">${t('activity.stats.durability', { kj: fmt.int(x.kj) })}<b>${fmt.int(x.w)} W${x.pct_ftp != null ? ` · ${x.pct_ftp}% FTP` : ''}</b></div>`);
   }
   return out.join('');
 }

@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Optional
 from xml.sax.saxutils import escape
 
-from . import config, effort, execution, osm, segments, zones
+from . import config, durability, effort, execution, osm, segments, zones
 from .cornering import CornerLimit
 from .ride_assist import AutoPause, SensorWatch
 from .ble.devices import DeviceManager
@@ -735,6 +735,7 @@ class RideSession:
             "ftp": ftp, "weight_kg": self.settings.rider_weight_kg,
             "vi": round(np_ / snap["avg_power"], 2) if snap["avg_power"] else None,
             **{k: v for k, v in self.effort.state().items() if k in ("ef", "decoupling_pct")},
+            **({"durability": dur} if (dur := durability.durability(self.samples, ftp)) else {}),
             "wbal": self.wbal.summary(),
             "zones": zones.compute(self.samples, self.settings, ftp),
             "workout": self.workout.name if self.workout else None,

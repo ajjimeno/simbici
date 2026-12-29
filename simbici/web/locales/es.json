@@ -2118,7 +2118,9 @@
       "decoupling": "Desacople Pw:FC",
       "decoupling_title": "Cuánto bajó tu potencia por latido de la primera mitad de la salida a la segunda. Menos del 5 % en una salida constante: tu base aeróbica aguantó",
       "decoupling_ok": "estable",
-      "decoupling_drift": "con deriva"
+      "decoupling_drift": "con deriva",
+      "durability": "Mejor 20 min tras {kj} kJ",
+      "durability_title": "Tus mejores 20 minutos una vez el trabajo de la salida pasó esa cifra: la potencia que te quedaba cansado, frente a tu FTP"
     },
     "chart": {
       "target": "objetivo",
@@ -2176,7 +2178,12 @@
         "what": "Cuánto bajó tu potencia por latido de la primera mitad de la salida a la segunda: el pulso subiendo para los mismos vatios.",
         "read": "En una salida de fondo constante, menos del 5 % significa que tu base aeróbica aguantó ese tiempo; más del 5 %, trabaja más Zona 2 antes de añadir intensidad. El calor, la deshidratación y no comer también lo suben."
       },
-      "more": "La potencia crítica y W′ se ajustan en la pestaña Ciclista; la pestaña Progreso puede estimarlas a partir de tus salidas."
+      "more": "La potencia crítica y W′ se ajustan en la pestaña Ciclista; la pestaña Progreso puede estimarlas a partir de tus salidas.",
+      "durability": {
+        "name": "Resistencia a la fatiga",
+        "what": "Tu mejor potencia de 20 minutos después de 1000, 2000 y 3000 kJ de trabajo en la salida, como parte de tu FTP. 1000 kJ de trabajo queman unas 1000 kcal.",
+        "read": "Las pruebas largas se ruedan con la potencia que queda tras horas: más del 90 % del FTP tras 2000 kJ es muy buena resistencia; si cae mucho, añade salidas largas y come más en ellas. Solo un esfuerzo a tope muestra tu límite real."
+      }
     }
   },
   "hud": {
