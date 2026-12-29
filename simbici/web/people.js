@@ -3,6 +3,8 @@
 // are at a time comes from their stretch, speed and phase alone, so nothing is kept per frame
 // and a place looks the same each time it is passed. No three.js here (tests/js/people.test.mjs).
 
+import { meshBuilder, yRing } from './mesh-build.js';
+
 const SPACING = 12;          // m of pavement per person (a side), on average
 const WALKING = 0.6;         // share walking
 export const SHIRTS = [0x2b4a7a, 0x8c1c1c, 0xe8e8e6, 0x1c1d20, 0x6b8e5a, 0xc89b3c, 0x5a5e63, 0x7a4b8c, 0x3c7a8c, 0xd8c8a8, 0xb34a3c, 0x2f3f2f];
@@ -48,11 +50,52 @@ export function personAt(p, t) {
   return s < L ? { d: p.a + s, dir: 1 } : { d: p.b - (s - L), dir: -1 };
 }
 
-// A person (1.72 m) as boxes: the body (torso and arms, in the shirt's colour), the head, and
-// one leg (drawn twice, swung about the hip). [{ size: [w, h, d], at: [x, y, z] }]
-export const PERSON = {
-  body: [{ size: [0.4, 0.58, 0.22], at: [0, 1.17, 0] }, { size: [0.09, 0.56, 0.1], at: [-0.25, 1.13, 0] }, { size: [0.09, 0.56, 0.1], at: [0.25, 1.13, 0] }],
-  head: [{ size: [0.19, 0.23, 0.21], at: [0, 1.6, 0] }],
-  leg: [{ size: [0.14, 0.86, 0.15], at: [0, -0.43, 0] }],     // from the hip (its origin) down
-  hip: 0.88, legApart: 0.1,
-};
+// A person (1.75 m) in four parts, each one merged mesh drawn per person (world.js
+// updatePeople), facing +z with the feet at y = 0:
+// - body: the torso, tapering from the shoulders to the waist and out to the hips (shirt);
+// - head: the neck, the head with the jaw narrower than the skull, the hair on top and at the
+//   back (skin; the hair in the person's hair colour, the tone);
+// - leg: thigh to knee to ankle from the hip (its origin) down, a shoe at the foot (trousers;
+//   the shoe dark), drawn twice and swung about the hip;
+// - arm: from the shoulder (its origin) down to the wrist, the hand at its end (shirt; the hand
+//   in the person's skin, the tone), drawn twice and swung opposite the legs.
+// Each { pos, col, paint } (mesh-build.js); paint -1: the instance's tone (world.js).
+export const PERSON = { hip: 0.88, legApart: 0.09, shoulder: 1.42, armApart: 0.215 };
+const SHOE = [0.05, 0.05, 0.055], WHITE = [1, 1, 1], TONE = -1;
+// hair: black, dark brown, brown, light brown, blond, grey
+export const HAIRS = [0x16120f, 0x2e1f16, 0x4a3221, 0x7a5a3a, 0xc8a66a, 0x9a9894];
+// a person's hair colour (an index in HAIRS), from what they already have (no new random draw:
+// the same people stand in the same places); darker skins, dark hair
+export const hairOf = (p) => (p.skin >= 3 ? (p.shirt + p.trousers) % 2 : (p.shirt * 7 + p.trousers * 3 + p.skin) % HAIRS.length);
+
+export function personMesh() {
+  const body = meshBuilder(), head = meshBuilder(), leg = meshBuilder(), arm = meshBuilder();
+  const axis = (cx = 0, cz = 0) => (q) => [cx, q[1], cz];
+  // the torso: [y, half width, half depth] from the hips up to the shoulders
+  const T = [[0.84, 0.17, 0.11], [1.02, 0.15, 0.1], [1.27, 0.18, 0.12], [1.42, 0.2, 0.1], [1.48, 0.1, 0.08]];
+  const tr = T.map(([y, wx, wz]) => yRing(6, y, wx, wz));
+  body.loft(tr, () => [WHITE, 1], axis(), true);
+  body.cap(tr[0], WHITE, 1, [0, 1.2, 0]); body.cap(tr[tr.length - 1], WHITE, 1, [0, 1.2, 0]);
+  // the head: neck, jaw, cheek, brow, crown; [y, half width, half depth, z of the centre]
+  const H = [[1.46, 0.05, 0.05, 0], [1.54, 0.055, 0.06, 0.005], [1.57, 0.075, 0.09, 0.01], [1.65, 0.085, 0.1, 0], [1.71, 0.08, 0.095, -0.005], [1.75, 0.04, 0.05, -0.01]];
+  const hr = H.map(([y, wx, wz, cz]) => yRing(6, y, wx, wz, 0, cz));
+  // ring points 0 front, 1-2 right, 3 back, 4-5 left: edges 1..4 face back and sides
+  head.loft(hr, (s, e) => (s >= 4 || (s === 3 && e >= 1 && e <= 3) || (s === 2 && e === 2) ? [WHITE, TONE] : [WHITE, 1]), axis(), true);
+  head.cap(hr[hr.length - 1], WHITE, TONE, [0, 1.6, 0]);
+  // a leg from the hip down: [y, half width, half depth]
+  const L = [[0, 0.085, 0.09], [-0.44, 0.06, 0.065], [-0.8, 0.045, 0.05]];
+  const lr = L.map(([y, wx, wz]) => yRing(6, y, wx, wz));
+  leg.loft(lr, () => [WHITE, 1], axis(), true);
+  // the shoe: a wedge from the heel to the toe under the ankle
+  const shoe = [[-0.06, 0.045, 0.06], [0.06, 0.05, 0.075], [0.15, 0.04, 0.035]].map(([z, w, h]) => [[-w, -0.88, z], [-w, -0.88 + h, z], [w, -0.88 + h, z], [w, -0.88, z]]);
+  leg.loft(shoe, () => [SHOE, 0], (q) => [0, -0.85, q[2]]);
+  leg.cap(shoe[0], SHOE, 0, [0, -0.85, 0.05]); leg.cap(shoe[2], SHOE, 0, [0, -0.85, 0.05]);
+  // an arm from the shoulder down: the sleeve to the wrist, the hand
+  const A = [[0, 0.05, 0.055], [-0.3, 0.042, 0.045], [-0.56, 0.035, 0.035]];
+  const ar = A.map(([y, wx, wz]) => yRing(4, y, wx, wz));
+  arm.loft(ar, () => [WHITE, 1], axis(), true);
+  const hand = [yRing(4, -0.56, 0.03, 0.035), yRing(4, -0.66, 0.025, 0.03)];
+  arm.loft(hand, () => [WHITE, TONE], axis(), true);
+  arm.cap(hand[1], WHITE, TONE, [0, -0.6, 0]);
+  return { body: body.out(), head: head.out(), leg: leg.out(), arm: arm.out() };
+}

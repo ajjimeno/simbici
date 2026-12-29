@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { pavementPeople, personAt, PERSON, SHIRTS, SKIN, TROUSERS } from '../../simbici/web/people.js';
+import { pavementPeople, personAt, personMesh, hairOf, PERSON, HAIRS, SHIRTS, SKIN, TROUSERS } from '../../simbici/web/people.js';
 
 let seed = 3; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 // a 1 km road, a point every 10 m; pavement on the left from 100 to 600 m, on the right 300-310 m
@@ -25,10 +25,22 @@ assert.ok(Math.abs(Math.abs(q1.d - q0.d) - w.speed * 0.5) < 1e-6 || q0.dir !== q
 const s = ppl.find((p) => p.speed === undefined);
 assert.deepEqual(personAt(s, 0), personAt(s, 99));
 assert.equal(personAt(s, 0).dir, 0);
-// the figure: about 1.72 m tall, the legs reach the ground from the hip
-const top = Math.max(...[...PERSON.body, ...PERSON.head].map((b) => b.at[1] + b.size[1] / 2));
-assert.ok(Math.abs(top - 1.715) < 0.01, String(top));
-assert.ok(Math.abs(PERSON.hip + PERSON.leg[0].at[1] - PERSON.leg[0].size[1] / 2 - 0.02) < 0.03);
+// the figure: 1.75 m tall; the leg reaches the ground from the hip, the arm hangs to the thigh;
+// the hair and the hands take the person's tone, the rest the instance's colour or their own
+const fig = personMesh(), ys = (m) => Array.from({ length: m.pos.length / 3 }, (_, i) => m.pos[3 * i + 1]);
+assert.ok(Math.abs(Math.max(...ys(fig.head)) - 1.75) < 0.005);
+assert.ok(Math.abs(PERSON.hip + Math.min(...ys(fig.leg))) < 0.005);
+assert.ok(Math.abs(Math.min(...ys(fig.body)) - PERSON.hip) < 0.05);
+const hand = PERSON.shoulder + Math.min(...ys(fig.arm));
+assert.ok(hand > 0.7 && hand < 0.8, String(hand));
+for (const k of ['head', 'arm']) assert.ok([...fig[k].paint].includes(-1) && [...fig[k].paint].includes(1), k);
+assert.ok(![...fig.body.paint].includes(-1) && [...fig.leg.paint].includes(0));
+// the budget: a person drawn (two legs, two arms) in under 300 triangles
+const ntri = (m) => m.pos.length / 9;
+assert.ok(ntri(fig.body) + ntri(fig.head) + 2 * ntri(fig.leg) + 2 * ntri(fig.arm) < 300);
+// hair: a colour each, dark for darker skins
+assert.ok(ppl.every((p) => hairOf(p) >= 0 && hairOf(p) < HAIRS.length));
+assert.ok(ppl.filter((p) => p.skin >= 3).every((p) => hairOf(p) <= 1));
 // a stretch from the start: clipped to 20 m in, not dropped
 const l2 = new Float32Array(N); for (let i = 0; i <= 30; i++) l2[i] = 2;
 const st = pavementPeople(geo, { left: l2, right: new Float32Array(N) }, () => true, rand);

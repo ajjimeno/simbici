@@ -2,6 +2,8 @@
 // in slots one car long at both kerbs of a paved street, some empty, none near a junction nor
 // on the ridden road's corner. No three.js here: plain arrays (tests/js/cars.test.mjs).
 
+import { meshBuilder } from './mesh-build.js';
+
 export const CAR_LEN = 4.4, CAR_WIDTH = 1.8;
 const SLOT = 6.2;            // m of kerb per car (with the gap to the next)
 const FULL = 0.7;            // share of the slots taken (town kerbs are mostly full)
@@ -103,37 +105,6 @@ export function parkedOnRoute(geo, side, town, rand = Math.random, max = 20000, 
 const GLASS = [0.05, 0.065, 0.08], TYRE = [0.035, 0.035, 0.04], RIM = [0.42, 0.44, 0.47], RIM_HUB = [0.22, 0.23, 0.25];
 const HEAD = [0.95, 0.93, 0.82], TAIL = [0.62, 0.03, 0.03], GRILLE = [0.05, 0.05, 0.055];
 
-function meshBuilder() {
-  const pos = [], col = [], paint = [];
-  // a triangle facing away from ref (a point inside the part it belongs to)
-  const tri = (a, b, c, rgb, p, ref, rgbB = rgb, rgbC = rgb) => {
-    const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-    const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]];
-    const o = [(a[0] + b[0] + c[0]) / 3 - ref[0], (a[1] + b[1] + c[1]) / 3 - ref[1], (a[2] + b[2] + c[2]) / 3 - ref[2]];
-    if (n[0] * o[0] + n[1] * o[1] + n[2] * o[2] < 0) { [b, c] = [c, b]; [rgbB, rgbC] = [rgbC, rgbB]; }
-    pos.push(...a, ...b, ...c); col.push(...rgb, ...rgbB, ...rgbC); paint.push(p, p, p);
-  };
-  // sections: rings of [x, y, z] with the same count; edges i..i+1 (closed: the last to the first
-  // too); look(seg, edge) -> [rgb, paint]; refY: the height of the part's axis
-  const loft = (rings, look, refY, closed = false) => {
-    for (let s = 0; s + 1 < rings.length; s++) {
-      const A = rings[s], B = rings[s + 1], m = A.length;
-      for (let e = 0; e < (closed ? m : m - 1); e++) {
-        const [rgb, p] = look(s, e), a = A[e], b = A[(e + 1) % m], c = B[(e + 1) % m], d = B[e];
-        const ref = [0, refY, (a[2] + b[2] + c[2] + d[2]) / 4];
-        tri(a, b, c, rgb, p, ref); tri(a, c, d, rgb, p, ref);
-      }
-    }
-  };
-  // a flat convex polygon as a fan, facing away from ref
-  const cap = (ring, rgb, p, ref) => { for (let i = 1; i + 1 < ring.length; i++) tri(ring[0], ring[i], ring[i + 1], rgb, p, ref); };
-  const quad = (x0, x1, y0, y1, z, rgb, side) => {     // a light on the end face (side -1 front)
-    const a = [x0, y0, z], b = [x1, y0, z], c = [x1, y1, z], d = [x0, y1, z], ref = [0, 0.6, 0];
-    tri(a, b, c, rgb, 0, ref); tri(a, c, d, rgb, 0, ref);
-  };
-  return { tri, loft, cap, quad, out: () => ({ pos: new Float32Array(pos), col: new Float32Array(col), paint: new Float32Array(paint) }) };
-}
-
 // the body: [z, half width, bottom, belt line] from the nose to the tail
 const BODY = [[-2.2, 0.78, 0.33, 0.74], [-2.06, 0.88, 0.31, 0.84], [-0.95, 0.9, 0.31, 0.95], [1.95, 0.9, 0.31, 0.98], [2.2, 0.82, 0.35, 0.9]];
 // the glasshouse: [z, half width at the belt, at the top, top]
@@ -150,14 +121,20 @@ function bodyRing([z, w, y0, yb], round) {
 function addBody(b, round) {
   const secs = round ? BODY : [BODY[0], BODY[2], BODY[4]];
   const rings = secs.map((s) => bodyRing(s, round));
-  b.loft(rings, () => [[1, 1, 1], 1], 0.6);
+  b.loft(rings, () => [[1, 1, 1], 1], (q) => [0, 0.6, q[2]]);
   b.cap(rings[0], [1, 1, 1], 1, [0, 0.6, -1]);
   b.cap(rings[rings.length - 1], [1, 1, 1], 1, [0, 0.6, 1]);
   const rings2 = GLASSHOUSE.map(([z, wb, wt, yt]) => {
     const yb = BODY[2][3] + (BODY[3][3] - BODY[2][3]) * (z - BODY[2][0]) / (BODY[3][0] - BODY[2][0]);
     return [[-wb, yb, z], [-wt, yt, z], [wt, yt, z], [wb, yb, z]];
   });
-  b.loft(rings2, (s, e) => (s === 1 && e === 1 ? [[1, 1, 1], 1] : [GLASS, 0]), 1.0);
+  b.loft(rings2, (s, e) => (s === 1 && e === 1 ? [[1, 1, 1], 1] : [GLASS, 0]), (q) => [0, 1.0, q[2]]);
+}
+
+// a light on an end face (z), facing out of the car
+function light(b, x0, x1, y0, y1, z, rgb) {
+  const a = [x0, y0, z], c = [x1, y1, z], ref = [0, 0.6, 0];
+  b.tri(a, [x1, y0, z], c, rgb, 0, ref); b.tri(a, c, [x0, y1, z], rgb, 0, ref);
 }
 
 export function carMesh() {
@@ -181,9 +158,9 @@ export function carMesh() {
   }
   // lights and grille on the end faces, a few mm proud of them
   for (const sx of [-1, 1]) {
-    hi.quad(sx * 0.42, sx * 0.7, 0.57, 0.67, -2.205, HEAD);
-    hi.quad(sx * 0.5, sx * 0.76, 0.7, 0.8, 2.205, TAIL);
+    light(hi, sx * 0.42, sx * 0.7, 0.57, 0.67, -2.205, HEAD);
+    light(hi, sx * 0.5, sx * 0.76, 0.7, 0.8, 2.205, TAIL);
   }
-  hi.quad(-0.36, 0.36, 0.44, 0.58, -2.205, GRILLE);
+  light(hi, -0.36, 0.36, 0.44, 0.58, -2.205, GRILLE);
   return { hi: hi.out(), lo: lo.out() };
 }
