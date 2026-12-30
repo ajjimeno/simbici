@@ -77,6 +77,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - The mountain-event guide (English and Spanish) covers Fly over, the eat & drink reminders and the climbs table's Plan column.
 - Guides with screenshots, in English and Spanish: [your first ride](docs/guides/first-ride.md) (install to the end of the ride) and [training for a mountain event](docs/guides/mountain-event.md) (riding part of the course, Time & food, altitude, the event plan), linked from the README. `scripts/readme_shots.py` takes their pictures.
 - Time & food names the climbs in the app's language ("Subida 1", not "Climb 1").
+- Eucalypts have the rough, dark grey-brown "stocking" of fibrous bark on the lower trunk that many gums (mountain ash, boxes, peppermints) keep, under the smooth pale bark, with a ragged edge between them.
 - Race server: when closing a rider's old, refused or banned connection fails, the reason is in the log (it was dropped silently).
 - Riding: "Loading terrain…" is a small pill under the top bar instead of a box in the middle of the road, and on wide screens the map credits run along the bottom edge under the control bar instead of across the road; on tablets and phones they stay above the profile.
 - The street sign while riding is larger (18 px instead of 14 at Normal) and grows with the ride screen text size.
