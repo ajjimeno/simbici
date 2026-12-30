@@ -317,6 +317,22 @@ export function trunkPose(kind, hgt, rnd = Math.random) {
   return { girth, lean: (LEAN[kind] || 0) * rnd() * rnd() * 2, dir: rnd() * Math.PI * 2 };
 }
 
+// A eucalypt's "stocking": many gums (mountain ash, the boxes and peppermints) keep rough,
+// fibrous grey-brown bark on the lower trunk, the smooth pale bark above. Vertex colours for
+// the trunk cylinder (height 0..1, rows of vertices): the lowest quarter dark, the next a ragged
+// edge (each vertex of the row its own height of stocking), pale above. Multiplies the bark.
+export const STOCKING = [0.4, 0.34, 0.28];
+export function stockingColours(P) {
+  const out = new Float32Array(P.count * 3);
+  for (let i = 0; i < P.count; i++) {
+    const y = P.getY(i), ang = Math.atan2(P.getZ(i), P.getX(i));
+    const edge = 0.5 + 0.5 * Math.sin(ang * 3 + 1.3) * Math.cos(ang * 2);   // ragged, the same all round the seam
+    const k = y < 0.3 ? 1 : y < 0.6 ? 0.25 + 0.6 * edge : 0;
+    for (let c = 0; c < 3; c++) out[i * 3 + c] = 1 + (STOCKING[c] - 1) * k;
+  }
+  return out;
+}
+
 // Bark, painted once a kind (a 64 × 256 canvas, wrapped around the trunk): eucalypts smooth and
 // pale, shedding in cream, grey and salmon patches; pines red-brown plates parted by dark
 // cracks; oaks dark and deeply furrowed; broadleaf trees smooth grey with faint rings;

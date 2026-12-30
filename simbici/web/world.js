@@ -28,7 +28,7 @@ const HAZE_H = 1500;
 \t\tfloat fogFactor = 1.0 - exp( - fogDensity * fogDensity * vFogDepth * vFogDepth * hazeK );`);
 }
 import { makeRider, figureGeometry } from './rider.js';
-import { LEAFY, LEAFY_MODELS, leafAtlas, leafShader, leafFall, trunkPose, barkTexture } from './tree-models.js';
+import { LEAFY, LEAFY_MODELS, leafAtlas, leafShader, leafFall, trunkPose, barkTexture, stockingColours } from './tree-models.js';
 import { coarseTerrainIndex } from './terrain-lod.js';
 import { lodPlan, safeColor } from './race.js';
 import { layoutLabels, LABEL } from './labels.js';
@@ -4122,8 +4122,9 @@ export class World {
   treeKit() {
     if (!this.treeMats) {
       // a leaf crown's: thinner at the top, where its own limbs (thin) carry on, flared at the foot
-      const leafTrunkG = new THREE.CylinderGeometry(0.08, 0.3, 1, 7, 1, true).translate(0, 0.5, 0);
+      const leafTrunkG = new THREE.CylinderGeometry(0.08, 0.3, 1, 7, 4, true).translate(0, 0.5, 0);
       { const P = leafTrunkG.attributes.position; for (let i = 0; i < P.count; i++) if (P.getY(i) < 0.01) { P.setX(i, P.getX(i) * 1.35); P.setZ(i, P.getZ(i) * 1.35); } }
+      leafTrunkG.setAttribute('color', new THREE.BufferAttribute(stockingColours(leafTrunkG.attributes.position), 3));
       this.treeMats = { leafTrunkG };
     }
     return this.treeMats;
@@ -4411,7 +4412,8 @@ export class World {
     this.leafDepths ??= { ever: depth(false), falls: depth(true) };
     const f = LEAFY_MODELS[model];
     this.leafKits[model] = { hi: f('hi'), mid: f('mid'), lo: f('lo'), mat: this.leafMats[DECIDUOUS.has(model) ? 'falls' : 'ever'], depth: this.leafDepths[DECIDUOUS.has(model) ? 'falls' : 'ever'],
-      trunk: new THREE.MeshLambertMaterial({ map: barkTexture(model) }) };      // (the bark's colour is the picture's)
+      // (the bark's colour is the picture's; a eucalypt's lower trunk in its rough "stocking")
+      trunk: new THREE.MeshLambertMaterial({ map: barkTexture(model), vertexColors: model === 'eucalypt' }) };
     return this.leafKits[model];
   }
 
