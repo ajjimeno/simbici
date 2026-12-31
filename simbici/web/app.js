@@ -1559,7 +1559,7 @@ function updateClimbPanel(c) {
   panel.classList.toggle('hidden', !c && !badgeOn);
   el.classList.toggle('hidden', !c);
   if (!c) return;
-  const head = `<div class="cname"><span>${esc(passName(c.id, (app.rideRoute || app.route || {}).id) || climbName(c.name))}${c.count > 1 ? ` <small class="hint">${c.index}/${c.count}</small>` : ''}</span><span class="cat${c.category === 'Sprint' ? ' sprint' : ''}">${esc(climbCat(c.category))}</span></div>
+  const head = `<div class="cname"><span>${esc(passName(c.id, (app.rideRoute || app.route || {}).id) || climbName(c.name))}${c.count > 1 ? ` <small class="hint">${c.index}/${c.count}</small>` : ''}</span>${c.category === 'Uncategorised' ? '' : `<span class="cat${c.category === 'Sprint' ? ' sprint' : ''}">${esc(climbCat(c.category))}</span>`}</div>
     <div>${fmt.distance(c.length_m)} @ ${fmt.dec(c.avg_grade, 1)}%</div>`;
   if (c.phase === 'next') {
     const planNext = climbPlanLine(c, app.climbPlan, 0);
