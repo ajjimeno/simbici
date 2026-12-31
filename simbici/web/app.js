@@ -1596,6 +1596,7 @@ function explainStats(s) {
   if (s.ef != null) keys.push('ef');
   if (s.decoupling_pct != null) keys.push('decoupling');
   if (s.durability) keys.push('durability');
+  if (s.pacing) keys.push('pacing');
   return `<details class="explain"><summary>ⓘ ${t('activity.explain.title')}</summary><dl>${keys.map(k =>
     `<dt>${t(`activity.explain.${k}.name`)}</dt><dd>${t(`activity.explain.${k}.what`)} <span class="hint">${t(`activity.explain.${k}.read`)}</span></dd>`).join('')}</dl>
     <p class="hint">${t('activity.explain.more')}</p></details>`;
@@ -1618,6 +1619,17 @@ function effortStats(s) {
   // durability (simbici/durability.py): the best 20 min once that much work was done
   for (const x of s.durability || []) {
     out.push(`<div title="${esc(t('activity.stats.durability_title'))}">${t('activity.stats.durability', { kj: fmt.int(x.kj) })}<b>${fmt.int(x.w)} W${x.pct_ftp != null ? ` · ${x.pct_ftp}% FTP` : ''}</b></div>`);
+  }
+  // pacing (simbici/pacing.py): power by thirds of the ride, and the first climb against the last
+  const p = s.pacing;
+  if (p) {
+    const pct = (v) => `${v > 0 ? '+' : v < 0 ? '−' : '±'}${fmt.num(Math.abs(v), 0)}%`;
+    out.push(`<div title="${esc(t('activity.stats.pacing_title'))}">${t('activity.stats.pacing')}<b>${p.thirds_w.map(fmt.int).join('/')} W · ${t(`activity.stats.pacing_${p.verdict}`)} (${pct(p.fade_pct)})</b></div>`);
+    const c = p.climbs;
+    if (c) {
+      const name = (id, n) => (s.route_id && passName(id, s.route_id)) || climbName(n);
+      out.push(`<div title="${esc(t('activity.stats.pacing_climbs_title'))}">${t('activity.stats.pacing_climbs', { first: esc(name(c.first_id, c.first)), last: esc(name(c.last_id, c.last)) })}<b>${fmt.int(c.first_w)} → ${fmt.int(c.last_w)} W (${pct(c.fade_pct)})</b></div>`);
+    }
   }
   return out.join('');
 }

@@ -2120,7 +2120,15 @@
       "decoupling_ok": "estable",
       "decoupling_drift": "con deriva",
       "durability": "Mejor 20 min tras {kj} kJ",
-      "durability_title": "Tus mejores 20 minutos una vez el trabajo de la salida pasó esa cifra: la potencia que te quedaba cansado, frente a tu FTP"
+      "durability_title": "Tus mejores 20 minutos una vez el trabajo de la salida pasó esa cifra: la potencia que te quedaba cansado, frente a tu FTP",
+      "pacing": "Ritmo por tercios",
+      "pacing_title": "Tu potencia media en el primer, segundo y último tercio del tiempo en movimiento, y el último tercio frente al primero",
+      "pacing_even": "regular",
+      "pacing_faded": "a menos",
+      "pacing_faded_hard": "muy a menos",
+      "pacing_stronger": "a más al final",
+      "pacing_climbs": "{first} → {last}",
+      "pacing_climbs_title": "Tu potencia media en la primera subida larga de la salida y en la última"
     },
     "chart": {
       "target": "objetivo",
@@ -2178,12 +2186,17 @@
         "what": "Cuánto bajó tu potencia por latido de la primera mitad de la salida a la segunda: el pulso subiendo para los mismos vatios.",
         "read": "En una salida de fondo constante, menos del 5 % significa que tu base aeróbica aguantó ese tiempo; más del 5 %, trabaja más Zona 2 antes de añadir intensidad. El calor, la deshidratación y no comer también lo suben."
       },
-      "more": "La potencia crítica y W′ se ajustan en la pestaña Ciclista; la pestaña Progreso puede estimarlas a partir de tus salidas.",
       "durability": {
         "name": "Resistencia a la fatiga",
         "what": "Tu mejor potencia de 20 minutos después de 1000, 2000 y 3000 kJ de trabajo en la salida, como parte de tu FTP. 1000 kJ de trabajo queman unas 1000 kcal.",
         "read": "Las pruebas largas se ruedan con la potencia que queda tras horas: más del 90 % del FTP tras 2000 kJ es muy buena resistencia; si cae mucho, añade salidas largas y come más en ellas. Solo un esfuerzo a tope muestra tu límite real."
-      }
+      },
+      "pacing": {
+        "name": "Ritmo",
+        "what": "Tu potencia media en cada tercio de la salida, y en su primera y última subida larga (1 km o más).",
+        "read": "Dentro de un 5 % es un ritmo regular. Un último tercio un 10 % o más por debajo del primero suele indicar una salida demasiado fuerte, o poca comida: la próxima vez rueda las primeras horas algo más suave de lo que te pide el cuerpo. Terminar más fuerte está bien en una salida pensada a más."
+      },
+      "more": "La potencia crítica y W′ se ajustan en la pestaña Ciclista; la pestaña Progreso puede estimarlas a partir de tus salidas."
     }
   },
   "hud": {

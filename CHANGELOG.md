@@ -96,6 +96,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - A setting turns the cars off (Settings: "Cars: parked in towns and coming the other way"); on by default.
 - Cyclists coming the other way: about one a kilometre rides past in the other lane, slow up the hills and coasting down them (Rider tab, on by default; only when you ride alone).
 - Cars overtake you: besides the oncoming traffic, cars going your way catch you up from behind and pass, swinging out over the centre line to leave you 1.5 m. Only where they are faster than you (not on a fast descent), as often as the oncoming cars there. Off with the "Cars" setting, and when riding with others.
+- Ride summary: **pacing** for rides of an hour or more: your average power in each third of the ride (even, faded or stronger at the end) and, with two long climbs or more, the first climb's power against the last's. Explained under "What these numbers mean".
 - Towns have parked cars: along the kerbs of the side streets, and of the road you ride where it is wide enough to leave the riders' lanes clear. Not at junctions, marked crossings, bridges, tunnels or the start and finish, and not on wide through roads.
 - The ride setup's From / to choices name the climbs too ("foot of Ebbetts Pass" instead of "foot of climb 3") when the pass or peak at the top has a name.
 - `scripts/bench.py`: a benchmark of the 3D view (draw calls, triangles, time per frame, memory, load time) per route and graphics preset, to measure speed work.

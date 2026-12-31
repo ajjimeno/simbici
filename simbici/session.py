@@ -13,7 +13,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Optional
 from xml.sax.saxutils import escape
 
-from . import config, durability, effort, execution, osm, segments, zones
+from . import config, durability, effort, execution, osm, pacing, segments, zones
 from .cornering import CornerLimit
 from .ride_assist import AutoPause, SensorWatch
 from .ble.devices import DeviceManager
@@ -718,7 +718,8 @@ class RideSession:
             "id": self.activity_id, "route_id": self.route.id, "route_name": self.route.name,
             **self._variant(),
             **(self.plan.summary(self.distance) if self.plan else {}),
-            "segments": self.segment_results(),
+            "segments": (segs := self.segment_results()),
+            **({"pacing": pc} if (pc := pacing.pacing(self.samples, segs)) else {}),
             **({"part": self.route.data["part"]} if self.route.data.get("part") else {}),
             "execution": execution.workout_score(self.intervals()) if self.workout is not None else None,
             "finish_m": self.ride_length() if self._at_finish() else None,
