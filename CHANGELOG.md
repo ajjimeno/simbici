@@ -75,6 +75,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - Eat & drink reminders (Rider tab, off by default): on the ride clock, a few sips every 15 minutes and, every 30 minutes, half the hour's carbohydrate (45–90 g/h); on screen, or spoken too.
 - Group rides: a thumbs-up button beside each rider in the list gives them a thumbs-up, and they see who cheered them.
 - The mountain-event guide (English and Spanish) covers Fly over, the eat & drink reminders and the climbs table's Plan column.
+- The Spanish guides' pictures retaken with the current screens, like the English ones.
 - Guides with screenshots, in English and Spanish: [your first ride](docs/guides/first-ride.md) (install to the end of the ride) and [training for a mountain event](docs/guides/mountain-event.md) (riding part of the course, Time & food, altitude, the event plan), linked from the README. `scripts/readme_shots.py` takes their pictures.
 - Time & food names the climbs in the app's language ("Subida 1", not "Climb 1").
 - Eucalypts have the rough, dark grey-brown "stocking" of fibrous bark on the lower trunk that many gums (mountain ash, boxes, peppermints) keep, under the smooth pale bark, with a ragged edge between them.
