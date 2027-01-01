@@ -51,3 +51,14 @@ def test_climb_history_groups_the_same_climb_across_rides_and_parts():
     assert (g["route_id"], g["climb_id"], g["name"], g["best_s"]) == ("r1", "100-900", "Climb 1", 1440)
     assert [(e["id"], e["time_s"], e["avg_power"]) for e in g["efforts"]] == [("a", 1500, 200), ("b", 1440, 208)]
     assert g["route_name"] == "Mt Hamilton"
+
+
+def test_wkg_history_one_point_per_change():
+    from simbici.training import wkg_history
+    rides = [{"date": "2026-10-01", "ftp": 230, "weight_kg": 80}, {"date": "2026-10-08", "ftp": 230, "weight_kg": 80},
+             {"date": "2026-11-01", "ftp": 240, "weight_kg": 78}, {"date": "2026-11-01", "ftp": 240, "weight_kg": 77.5},
+             {"date": "2026-11-20", "ftp": None, "weight_kg": 77}]
+    h = wkg_history(rides, 240, 76, date(2026, 12, 31))
+    assert [(p["date"], p["ftp"], p["weight_kg"], p["wkg"]) for p in h] == [
+        ("2026-10-01", 230, 80.0, 2.88), ("2026-11-01", 240, 77.5, 3.1), ("2026-12-31", 240, 76.0, 3.16)]
+    assert len(wkg_history([], 240, 76, date(2026, 12, 31))) == 1

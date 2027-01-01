@@ -169,6 +169,26 @@ def endurance_trend(rides: list[dict], today: date, days: int = 365) -> list[dic
             for r in rides if r.get("endurance") and r["date"] >= since]
 
 
+def wkg_history(rides: list[dict], ftp: float, weight_kg: float, today: date) -> list[dict]:
+    """FTP per kilo on each day it changed (each ride keeps the FTP and weight it was ridden
+    with), oldest first, ending with today's settings: [{date, ftp, weight_kg, wkg}]."""
+    out: list[dict] = []
+    def add(day: str, f, w) -> None:
+        if not f or not w:
+            return
+        p = {"date": day, "ftp": round(f), "weight_kg": round(float(w), 1), "wkg": round(f / w, 2)}
+        if out and (out[-1]["ftp"], out[-1]["weight_kg"]) == (p["ftp"], p["weight_kg"]):
+            return
+        if out and out[-1]["date"] == day:
+            out[-1] = p
+        else:
+            out.append(p)
+    for r in sorted(rides, key=lambda r: (r["date"], r.get("start") or 0)):
+        add(r["date"], r.get("ftp"), r.get("weight_kg"))
+    add(today.isoformat(), ftp, weight_kg)
+    return out
+
+
 def climb_history(rides: list[dict], most: int = 20) -> list[dict]:
     """Each climb ridden on two rides or more (the same route, or a part of it): every effort's
     date, time and power, oldest first. The climbs ridden most recently come first."""
@@ -566,5 +586,6 @@ def progress(settings, today: Optional[date] = None, index: Optional[TrainingInd
         "rider_type": kind,
         "endurance": endurance_trend(rides, today),
         "climbs": climb_history(rides),
+        "wkg": wkg_history(rides, settings.ftp_w, settings.rider_weight_kg, today),
         "index": {**idx.stats, "ms": round((time.perf_counter() - t0) * 1000)},
     }

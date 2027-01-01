@@ -586,6 +586,11 @@
       "title": "Tus subidas en el tiempo",
       "vs_best": "vs mejor",
       "hint": "Cada subida que has hecho más de una vez, en la misma ruta o en una parte: tus seis últimos tiempos y tu potencia media, frente a tu mejor marca (🏆). Un tiempo más rápido, o el mismo con menos vatios, es progreso."
+    },
+    "wkg": {
+      "title": "W/kg en el tiempo",
+      "since": "{from} → {to} W/kg desde el {date} ({change})",
+      "hint": "Tu FTP entre tu peso cada vez que cambió uno de los dos: de tus salidas guardadas y los ajustes de hoy. Es lo que decide lo rápido que subes; mantén tu peso al día en la pestaña Ciclista."
     }
   },
   "plans": {
