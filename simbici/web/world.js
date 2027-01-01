@@ -1498,7 +1498,8 @@ function surfaceY(pos, b, segs, X, Z) {
     : y(a + n + 1) * (fu + fv - 1) + y(a + n) * (1 - fu) + y(a + 1) * (1 - fv);
 }
 
-// Asphalt, 4 m × 4 m and seamless: fine aggregate at two sizes, darker binder-rich blotches,
+// Asphalt, 4 m × 4 m and seamless: weathered grey (roads in use are mid grey, not the black of
+// fresh asphalt: ~90-170 of 255 in photos in the sun), fine aggregate at two sizes, darker binder-rich blotches,
 // a few patches and hairline cracks. The paint is not in it: roadMaterial draws the lines in
 // metres from the road's edge, so they are the same width on a lane and on a highway.
 const ASPHALT_M = 4;
@@ -1514,9 +1515,9 @@ function roadTexture() {
       draw(x + ox, y + oy);
     }
   };
-  g.fillStyle = '#3a3c3f'; g.fillRect(0, 0, N, N);
+  g.fillStyle = '#76787b'; g.fillRect(0, 0, N, N);
   for (let i = 0; i < 60; i++) {               // broad tone: binder-rich and sun-bleached patches
-    const x = rnd() * N, y = rnd() * N, r = 40 + rnd() * 110, v = rnd() < 0.5 ? 30 : 78;
+    const x = rnd() * N, y = rnd() * N, r = 40 + rnd() * 110, v = rnd() < 0.5 ? 70 : 150;
     wrapped(x, y, r, (X, Y) => {
       const gr = g.createRadialGradient(X, Y, 0, X, Y, r);
       gr.addColorStop(0, `rgba(${v},${v},${v + 3},0.10)`); gr.addColorStop(1, `rgba(${v},${v},${v + 3},0)`);
@@ -1525,15 +1526,15 @@ function roadTexture() {
   }
   for (let i = 0; i < 5; i++) {                // repairs: slightly darker, square-cut patches
     const x = rnd() * N, y = rnd() * N, w = 30 + rnd() * 70, h = 20 + rnd() * 90;
-    wrapped(x, y, Math.max(w, h), (X, Y) => { g.fillStyle = 'rgba(20,21,23,0.18)'; g.fillRect(X, Y, w, h); });
+    wrapped(x, y, Math.max(w, h), (X, Y) => { g.fillStyle = 'rgba(40,41,44,0.18)'; g.fillRect(X, Y, w, h); });
   }
   for (let i = 0; i < 26000; i++) {            // aggregate: small light and dark stones
     const x = rnd() * N, y = rnd() * N, big = rnd() < 0.12, r = big ? 1.1 + rnd() * 1.2 : 0.5 + rnd() * 0.6;
-    const v = rnd() < 0.55 ? 75 + rnd() * 55 : 22 + rnd() * 18;
+    const v = rnd() < 0.55 ? 135 + rnd() * 60 : 50 + rnd() * 25;
     g.fillStyle = `rgba(${v},${v},${v + 2},${big ? 0.55 : 0.4})`;
     wrapped(x, y, r, (X, Y) => g.fillRect(X - r, Y - r, 2 * r, 2 * r));
   }
-  g.strokeStyle = 'rgba(14,14,16,0.55)'; g.lineWidth = 1.1;
+  g.strokeStyle = 'rgba(30,30,33,0.55)'; g.lineWidth = 1.1;
   for (let i = 0; i < 7; i++) {                 // hairline cracks (drawn again across the edges too)
     let x = rnd() * N, y = rnd() * N, a = rnd() * Math.PI * 2;
     const path = [[x, y]];
