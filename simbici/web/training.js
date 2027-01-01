@@ -93,11 +93,11 @@ export function initTraining({ app, toast, esc, fmtTime, startRide, showActivity
         <p class="hint">${t('progress.pmc.hint')}</p></section>
       <section class="tr-sec"><h3>${t('progress.weeks.title')}</h3><canvas id="tr-weeks" class="tr-chart short"></canvas>${weeksTable()}</section>
       ${weekZones()}
-      ${enduranceBox()}${climbsBox()}
+      ${wkgBox()}${enduranceBox()}${climbsBox()}
       ${d.ftp_history.length ? `<section class="tr-sec"><h3>${t('progress.ftp_history.title')}</h3><table class="iv tr-table"><tr><th>${t('progress.ftp_history.date')}</th><th>FTP</th><th>${t('progress.ftp_history.from')}</th></tr>
         ${d.ftp_history.slice().reverse().map(h => `<tr><td>${fmtDay(h.date)}</td><td>${h.from} → <b>${h.to} W</b></td><td>${esc(methodName(h.method))}</td></tr>`).join('')}</table></section>` : ''}
       <p class="hint">${t('progress.footer', { count: d.rides, ms: fmt.int(d.index.ms) })}${d.index.read ? ` ${t('progress.footer_read', { n: d.index.read })}` : ''}</p>`;
-    drawCurve(); drawPmc(); drawWeeks(); drawEndurance(); namePasses();
+    drawCurve(); drawPmc(); drawWeeks(); drawWkg(); drawEndurance(); namePasses();
     $$('#progress-body [data-unit]').forEach(b => b.onclick = () => { unit = b.dataset.unit; render(); });
     $$('#progress-body [data-days]').forEach(b => b.onclick = () => { pmcDays = Number(b.dataset.days); render(); });
     $$('#progress-body [data-ride]').forEach(a => a.onclick = (e) => { e.preventDefault(); showActivity(a.dataset.ride); });
@@ -347,6 +347,41 @@ export function initTraining({ app, toast, esc, fmtTime, startRide, showActivity
       const i = Math.max(0, Math.min(wk.length - 1, Math.floor((mx - L) / slot))), w = wk[i];
       tip(g, L + i * slot + slot / 2, T, [t('progress.weeks.week_of', { date: fmtDay(w.week) }), t('progress.weeks.tip_rides', { count: w.rides, time: hours(w.seconds) }),
         t('progress.weeks.tip_dist', { dist: fmt.distance(w.distance_m, 0), climb: fmt.elevation(w.climbed_m) }), `TSS ${w.tss}`], W);
+    };
+    paint(null); hover(cv, paint);
+  }
+
+  // ---- W/kg over time (training.py wkg_history): FTP over weight each time either changed
+  function wkgBox() {
+    const h = data.wkg || [];
+    if (h.length < 2) return '';
+    const a = h[0], b = h[h.length - 1], d = b.wkg - a.wkg;
+    return `<section class="tr-sec"><div class="tr-head"><h3>${t('progress.wkg.title')}</h3>
+      <span class="hint">${t('progress.wkg.since', { date: fmtDay(a.date), from: fmt.num(a.wkg, 2), to: fmt.num(b.wkg, 2), change: `${d >= 0 ? '+' : '−'}${fmt.num(Math.abs(d), 2)}` })}</span></div>
+      <canvas id="tr-wkg" class="tr-chart short"></canvas><p class="hint">${t('progress.wkg.hint')}</p></section>`;
+  }
+  function drawWkg() {
+    const cv = $('#tr-wkg');
+    if (!cv) return;
+    const h = data.wkg, t0 = day(h[0].date).getTime(), t1 = Math.max(t0 + 864e5, day(h[h.length - 1].date).getTime());
+    const paint = (mx) => {
+      const { g, W, H } = canvasCtx(cv);
+      const L = 44, R = 12, T = 12, B = 22;
+      const vals = h.map(p => p.wkg), lo = Math.floor((Math.min(...vals) - 0.1) * 10) / 10, top = Math.ceil((Math.max(...vals) + 0.1) * 10) / 10;
+      const y = (v) => H - B - (H - T - B) * (v - lo) / (top - lo);
+      const x = (p) => L + (W - L - R) * (day(p.date).getTime() - t0) / (t1 - t0);
+      g.fillStyle = INK; g.strokeStyle = GRID; g.lineWidth = 1;
+      const step = top - lo > 1 ? 0.5 : top - lo > 0.4 ? 0.2 : 0.1;
+      for (let v = Math.ceil(lo / step) * step; v <= top + 1e-9; v += step) { g.beginPath(); g.moveTo(L, y(v)); g.lineTo(W - R, y(v)); g.stroke(); g.fillText(fmt.num(v, 1), 6, y(v) + 4); }
+      g.strokeStyle = COL.all; g.lineWidth = 2; g.beginPath();        // steps: it holds until the next change
+      h.forEach((p, i) => { if (!i) g.moveTo(x(p), y(p.wkg)); else { g.lineTo(x(p), y(h[i - 1].wkg)); g.lineTo(x(p), y(p.wkg)); } }); g.stroke();
+      g.fillStyle = COL.all; h.forEach(p => { g.beginPath(); g.arc(x(p), y(p.wkg), 3.5, 0, 7); g.fill(); });
+      g.fillStyle = INK;
+      for (const p of [h[0], h[h.length - 1]]) { const lb = fmt.date(day(p.date), { day: 'numeric', month: 'short' }); g.fillText(lb, Math.max(L, Math.min(W - R - g.measureText(lb).width, x(p) - g.measureText(lb).width / 2)), H - 5); }
+      if (mx == null) return;
+      let i = 0; h.forEach((p, k) => { if (Math.abs(x(p) - mx) < Math.abs(x(h[i]) - mx)) i = k; });
+      const p = h[i];
+      tip(g, x(p), T, [fmtDay(p.date), `${fmt.num(p.wkg, 2)} W/kg`, `${p.ftp} W · ${fmt.weight(p.weight_kg)}`], W);
     };
     paint(null); hover(cv, paint);
   }

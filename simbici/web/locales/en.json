@@ -586,6 +586,11 @@
       "title": "Your climbs over time",
       "vs_best": "vs best",
       "hint": "Each climb you have ridden more than once, the same route or a part of it: your last six times and average power, against your best (🏆). A faster time, or the same time at fewer watts, is progress."
+    },
+    "wkg": {
+      "title": "W/kg over time",
+      "since": "{from} → {to} W/kg since {date} ({change})",
+      "hint": "Your FTP over your weight each time either changed: from your saved rides and today's settings. It is what decides how fast you climb; keep your weight up to date in the Rider tab."
     }
   },
   "plans": {
