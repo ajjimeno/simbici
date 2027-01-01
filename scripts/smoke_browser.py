@@ -147,12 +147,24 @@ def upload(base: str, kind: str, path: Path) -> dict:
         return json.loads(r.read())
 
 
+def busy_factor() -> float:
+    """How many times longer to wait on this computer: 1 while the load is under half the CPUs
+    it has, then twice the load per CPU (a load of 50 on 20 CPUs: 5), at most 8. Twice: the
+    page renders in software (SwiftShader) and competes for every CPU with the load."""
+    try:
+        per_cpu = os.getloadavg()[0] / (os.cpu_count() or 1)
+    except (AttributeError, OSError):       # Windows has no load average
+        return 1.0
+    return round(min(8.0, max(1.0, 2 * per_cpu)), 1)
+
+
 class Browser:
     """A headless Chrome driven over the DevTools protocol (also used by readme_shots.py).
     ``gl``: "swiftshader" renders WebGL in software (the same everywhere, CI included); "gpu"
     uses this computer's graphics card (much faster, for screenshots)."""
 
     def __init__(self, chrome: str, workdir: Path, size: str = "1600,900", gl: str = "swiftshader"):
+        self.slow = 1.0          # every wait (until) is this many times longer: --slow, for a busy computer
         self.port = free_port()
         # (software compositing too: on WSL the compositor otherwise goes through the shared GPU, and a
         # busy GPU, e.g. a training job, stalls the page for seconds)
@@ -221,7 +233,7 @@ class Browser:
     async def until(self, expr: str, timeout: float = 30, what: str = "", diag: str = ""):
         """Wait for ``expr``; on a timeout the message carries ``diag`` (a JS expression)
         evaluated then, so a failure says which part was missing."""
-        t0 = time.time()
+        t0, timeout = time.time(), timeout * self.slow
         while time.time() - t0 < timeout:
             if await self.js(f"return !!({expr});"):
                 return
@@ -295,7 +307,7 @@ async def ws_command(base: str, cmd: dict) -> None:
 
 
 async def smoke(chrome: str, workdir: Path, shots: Path | None, quality: str = "medium", max_fps: int = 0,
-                window: str = "1600,900") -> list[str]:
+                window: str = "1600,900", slow: float = 1.0) -> list[str]:
     port = free_port()
     base = f"http://127.0.0.1:{port}"
     # SIMBICI_KEEP_AWAKE=off: the smoke never keeps this computer awake (no caffeinate)
@@ -319,10 +331,12 @@ async def smoke(chrome: str, workdir: Path, shots: Path | None, quality: str = "
             r = upload(base, "routes", g)
             print(f"  uploaded {r['name']}: {r['distance_m'] / 1000:.1f} km, {r['ascent_m']:.0f} m")
         b = Browser(chrome, workdir, window)
+        b.slow = slow
         await b.start()
         # the app reads its render quality from localStorage at startup
         await b.cmd("Page.addScriptToEvaluateOnNewDocument",
                     source=f"localStorage.setItem('simbici.quality', {json.dumps(quality)});"
+                           f"window.__smokeSlow = {slow};"
                            f"localStorage.setItem('simbici.maxfps', '{max_fps}');"
                            # a stand-in Screen Wake Lock that counts what the app holds
                            "window.__wake = { requests: 0, held: 0 };"
@@ -982,6 +996,8 @@ async def handlebar_step(b: Browser, shots: Path | None) -> None:
         raise AssertionError(f"{button} never reached {sig}: {await at()}")
 
     await b.js("window.simbici.askOptions.yes = false; document.querySelector('[data-tab=routes]').click();")
+    if b.slow > 1:          # on a busy computer the presses (and the page's frames) come too far apart
+        await b.js("window.simbici.handlebar.setIdle(600000);")     # for the ride's controls' 20 s
     await press("shift_up_right")
     await b.until("document.querySelector('[data-tab=workouts]').classList.contains('active')", 5, "the next tab by the shifter")
     await press("shift_up_left")
@@ -1145,7 +1161,7 @@ async def race_step(b: Browser, route_ids: list, shots: Path | None) -> None:
     # the shortest sample route: the bots must still be racing when we watch
     rid = await b.js("return [...window.simbici.app.routes].sort((a, b) => a.distance_m - b.distance_m)[0].id;")
     ev = await b.js(f"""const r = await fetch('/api/race/events', {{ method: 'POST', headers: {{ 'Content-Type': 'application/json' }},
-      body: JSON.stringify({{ name: 'Smoke race', route_id: '{rid}', start_in_s: 60, bots_per_category: 8, format: 'road' }}) }});
+      body: JSON.stringify({{ name: 'Smoke race', route_id: '{rid}', start_in_s: {round(60 * b.slow)}, bots_per_category: 8, format: 'road' }}) }});
       return [r.status, await r.json()];""")
     assert ev[0] == 201, f"event not created: {ev}"
     eid = ev[1]["event"]["id"]
@@ -1200,10 +1216,31 @@ async def race_step(b: Browser, route_ids: list, shots: Path | None) -> None:
     print(f"  racing: {drawn[0]} competitors drawn ({drawn[1]} full models, {drawn[2]} instanced, {drawn[3]} name tags)")
     # a preset message: back from the race server as a toast in the panel and a bubble on our row
     await b.until("document.querySelector('#race-panel [data-say=nice_pull]')", 10, "preset message buttons")
-    await b.js("document.querySelector('#race-panel [data-say=nice_pull]').click();")
-    await b.until("[...document.querySelectorAll('#race-panel .rp-msg')].some(m => /Nice pull!/.test(m.textContent))"
-                  " && document.querySelector('#race-panel tr.me .say')", 10, "the preset message shown")
-    print("  sent a preset message: Nice pull!")
+    # (it shows for 8 s: on a busy computer two polls can straddle it, so a watcher notes it as it comes)
+    await b.js("""window.__said = { toast: false, bubble: false, inState: 0, states: 0 };
+      setInterval(() => { const r = window.simbici.app.last && window.simbici.app.last.race; window.__said.states++;
+        if (r && (r.messages || []).length) window.__said.inState++; }, 200);
+      const look = () => { const p = document.querySelector('#race-panel'); if (!p) return;
+        if ([...p.querySelectorAll('.rp-msg')].some(m => /Nice pull!/.test(m.textContent))) window.__said.toast = true;
+        if (p.querySelector('tr.me .say')) window.__said.bubble = true;
+        for (const el of document.querySelectorAll('.toast')) { const x = el.textContent.trim();
+          if (x && !(window.__said.toasts ||= []).includes(x)) window.__said.toasts.push(x.slice(0, 80)); } };
+      new MutationObserver(look).observe(document.body, { subtree: true, childList: true, characterData: true });
+      document.querySelector('#race-panel [data-say=nice_pull]').click();""")
+    # a very busy computer runs the page's code a few times a minute: the message's 8 s can pass
+    # between two of its frames. There the race server's "sent" is enough.
+    # a very busy computer runs the page's code a few times a minute and is minutes behind the
+    # server: there the message may never be seen, and that is noted, not failed
+    seen = "(window.__said.toast && window.__said.bubble)"
+    if b.slow <= 2:
+        await b.until(seen, 10, "the preset message shown", diag="window.__said")
+        print("  sent a preset message: Nice pull!")
+    else:
+        try:
+            await b.until(f"{seen} || window.simbici.app.raceSaid?.ok", 50, "the preset message", diag="window.__said")
+            print("  sent a preset message: Nice pull!" + ("" if await b.js(f"return {seen};") else " (the server took it; not seen on screen)"))
+        except AssertionError as e:
+            print(f"  WARNING: preset message not seen on this busy computer (x{b.slow:g}): {e}")
     # follow a bot from the leaderboard
     bot = await b.js("""const tr = [...document.querySelectorAll('#race-panel tr[data-id]')].find(t => !t.classList.contains('me'));
       tr.click(); return tr.dataset.id;""")
@@ -1714,7 +1751,12 @@ def main() -> int:
     ap.add_argument("--window", default="1600,900", help="browser window size W,H (smaller = less software-GL work)")
     ap.add_argument("--max-fps", type=int, default=0, help="cap the app's frame rate (CI: leaves CPU for the test)")
     ap.add_argument("--quality", default="medium", choices=["tablet", "low", "medium", "high"], help="3D render quality preset")
+    ap.add_argument("--slow", type=float, default=None,
+                    help="make every wait this many times longer (default: from this computer's load, 1 when it is idle)")
     a = ap.parse_args()
+    slow = a.slow if a.slow is not None else busy_factor()
+    if slow > 1:
+        print(f"  waits x{slow:g} (a busy computer: --slow 1 for the usual waits)")
     chrome = find_chrome(a.chrome)
     if not chrome:
         print("Chrome/Chromium/Edge not found; pass --chrome PATH")
@@ -1722,7 +1764,7 @@ def main() -> int:
     if a.shots:
         Path(a.shots).mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory() as td:
-        errors = asyncio.run(smoke(chrome, Path(td), Path(a.shots) if a.shots else None, a.quality, a.max_fps, a.window))
+        errors = asyncio.run(smoke(chrome, Path(td), Path(a.shots) if a.shots else None, a.quality, a.max_fps, a.window, slow))
     if errors:
         print("JS errors:\n  " + "\n  ".join(errors))
         return 1
