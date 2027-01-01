@@ -574,6 +574,18 @@
       "use": "Usar para W′bal",
       "in_use": "en uso para W′bal",
       "set": "W′bal usa ahora {cp} W y {wkj} kJ"
+    },
+    "endurance": {
+      "title": "Resistencia en el tiempo",
+      "ride": "Salida",
+      "after": "Mejor 20 min tras {kj} kJ",
+      "pacing": "Ritmo",
+      "hint": "Tus salidas de una hora o más. La línea es la potencia que te quedaba tras 1000 kJ de trabajo, en % de tu FTP: si sube, te queda más al final de un día largo. Menos caída de ritmo y menos deriva Pw:FC en el mismo tipo de salida significan lo mismo."
+    },
+    "climbs": {
+      "title": "Tus subidas en el tiempo",
+      "vs_best": "vs mejor",
+      "hint": "Cada subida que has hecho más de una vez, en la misma ruta o en una parte: tus seis últimos tiempos y tu potencia media, frente a tu mejor marca (🏆). Un tiempo más rápido, o el mismo con menos vatios, es progreso."
     }
   },
   "plans": {

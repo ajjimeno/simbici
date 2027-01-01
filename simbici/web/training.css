@@ -50,3 +50,4 @@ table.tr-cal td.today { outline: 2px solid var(--accent); }
 #today-workout a { color: var(--fg); }
 .tr-feel .row { margin: 8px 0 0; }
 @media (max-width: 640px) { .tr-tiles { grid-template-columns: repeat(2, 1fr); } }
+.tr-climb { margin: 14px 0 2px; font-size: .95rem; }

@@ -93,10 +93,11 @@ export function initTraining({ app, toast, esc, fmtTime, startRide, showActivity
         <p class="hint">${t('progress.pmc.hint')}</p></section>
       <section class="tr-sec"><h3>${t('progress.weeks.title')}</h3><canvas id="tr-weeks" class="tr-chart short"></canvas>${weeksTable()}</section>
       ${weekZones()}
+      ${enduranceBox()}${climbsBox()}
       ${d.ftp_history.length ? `<section class="tr-sec"><h3>${t('progress.ftp_history.title')}</h3><table class="iv tr-table"><tr><th>${t('progress.ftp_history.date')}</th><th>FTP</th><th>${t('progress.ftp_history.from')}</th></tr>
         ${d.ftp_history.slice().reverse().map(h => `<tr><td>${fmtDay(h.date)}</td><td>${h.from} → <b>${h.to} W</b></td><td>${esc(methodName(h.method))}</td></tr>`).join('')}</table></section>` : ''}
       <p class="hint">${t('progress.footer', { count: d.rides, ms: fmt.int(d.index.ms) })}${d.index.read ? ` ${t('progress.footer_read', { n: d.index.read })}` : ''}</p>`;
-    drawCurve(); drawPmc(); drawWeeks();
+    drawCurve(); drawPmc(); drawWeeks(); drawEndurance(); namePasses();
     $$('#progress-body [data-unit]').forEach(b => b.onclick = () => { unit = b.dataset.unit; render(); });
     $$('#progress-body [data-days]').forEach(b => b.onclick = () => { pmcDays = Number(b.dataset.days); render(); });
     $$('#progress-body [data-ride]').forEach(a => a.onclick = (e) => { e.preventDefault(); showActivity(a.dataset.ride); });
@@ -348,6 +349,83 @@ export function initTraining({ app, toast, esc, fmtTime, startRide, showActivity
         t('progress.weeks.tip_dist', { dist: fmt.distance(w.distance_m, 0), climb: fmt.elevation(w.climbed_m) }), `TSS ${w.tss}`], W);
     };
     paint(null); hover(cv, paint);
+  }
+
+  // ---- endurance over time (training.py endurance_trend): each long ride's power left after
+  // 1000 / 2000 kJ (% FTP), its pacing fade and its Pw:HR drift
+  const pctTxt = (v) => v == null ? '--' : `${v > 0 ? '+' : v < 0 ? '−' : '±'}${fmt.num(Math.abs(v), v % 1 ? 1 : 0)}%`;
+  function enduranceBox() {
+    const rows = data.endurance || [];
+    if (!rows.length) return '';
+    const hasHr = rows.some(r => r.decoupling_pct != null), has2k = rows.some(r => r.after_kj['2000'] != null);
+    return `<section class="tr-sec"><h3>${t('progress.endurance.title')}</h3>
+      ${rows.some(r => r.after_kj['1000'] != null) ? `<canvas id="tr-endur" class="tr-chart short"></canvas>` : ''}
+      <table class="iv tr-table"><tr><th>${t('progress.ftp_history.date')}</th><th>${t('progress.endurance.ride')}</th><th>${t('progress.weeks.col_time')}</th>
+        <th title="${esc(t('activity.stats.durability_title'))}">${t('progress.endurance.after', { kj: '1000' })}</th>${has2k ? `<th>${t('progress.endurance.after', { kj: '2000' })}</th>` : ''}
+        <th title="${esc(t('activity.stats.pacing_title'))}">${t('progress.endurance.pacing')}</th>${hasHr ? `<th title="${esc(t('activity.stats.decoupling_title'))}">${t('activity.stats.decoupling')}</th>` : ''}</tr>
+      ${rows.slice(-8).reverse().map(r => `<tr><td><a href="#" data-ride="${esc(r.id)}">${fmtDay(r.date)}</a></td><td>${esc(r.name)}</td><td>${hours(r.seconds || 0)}</td>
+        <td>${r.after_kj['1000'] != null ? `${r.after_kj['1000']}%` : '--'}</td>${has2k ? `<td>${r.after_kj['2000'] != null ? `${r.after_kj['2000']}%` : '--'}</td>` : ''}
+        <td>${t(`activity.stats.pacing_${r.verdict}`)} <small class="hint">(${pctTxt(r.fade_pct)})</small></td>${hasHr ? `<td>${pctTxt(r.decoupling_pct)}</td>` : ''}</tr>`).join('')}</table>
+      <p class="hint">${t('progress.endurance.hint')}</p></section>`;
+  }
+  function drawEndurance() {
+    const cv = $('#tr-endur');
+    if (!cv) return;
+    const pts = data.endurance.filter(r => r.after_kj['1000'] != null);
+    const paint = (mx) => {
+      const { g, W, H } = canvasCtx(cv);
+      const L = 40, R = 12, T = 12, B = 22;
+      const vals = pts.map(r => r.after_kj['1000']), lo = Math.min(60, ...vals) - 5, top = Math.max(100, ...vals) + 5;
+      const y = (v) => H - B - (H - T - B) * (v - lo) / (top - lo);
+      const x = (i) => pts.length === 1 ? (L + W - R) / 2 : L + (W - L - R) * i / (pts.length - 1);
+      g.fillStyle = INK; g.strokeStyle = GRID; g.lineWidth = 1;
+      for (let v = Math.ceil(lo / 10) * 10; v < top; v += 10) { g.beginPath(); g.moveTo(L, y(v)); g.lineTo(W - R, y(v)); g.stroke(); g.fillText(`${v}%`, 4, y(v) + 4); }
+      g.strokeStyle = COL.all; g.lineWidth = 2; g.beginPath();
+      pts.forEach((r, i) => (i ? g.lineTo(x(i), y(vals[i])) : g.moveTo(x(i), y(vals[i])))); g.stroke();
+      g.fillStyle = COL.all; pts.forEach((r, i) => { g.beginPath(); g.arc(x(i), y(vals[i]), 3.5, 0, 7); g.fill(); });
+      g.fillStyle = INK;
+      for (const i of new Set([0, pts.length - 1])) { const lb = fmt.date(day(pts[i].date), { day: 'numeric', month: 'short' }); g.fillText(lb, Math.max(L, Math.min(W - R - g.measureText(lb).width, x(i) - g.measureText(lb).width / 2)), H - 5); }
+      if (mx == null) return;
+      let i = 0; pts.forEach((_, k) => { if (Math.abs(x(k) - mx) < Math.abs(x(i) - mx)) i = k; });
+      const r = pts[i];
+      tip(g, x(i), T, [`${fmtDay(r.date)} · ${r.name}`, `${t('progress.endurance.after', { kj: '1000' })}: ${vals[i]}%`, `${t('progress.endurance.pacing')}: ${t(`activity.stats.pacing_${r.verdict}`)} (${pctTxt(r.fade_pct)})`], W);
+    };
+    paint(null); hover(cv, paint);
+  }
+
+  // ---- each climb ridden more than once (training.py climb_history): every effort, against the best
+  const passNames = {};
+  // m:ss, or h:mm:ss from an hour
+  const clock = (sec) => { const v = Math.round(sec), h = Math.floor(v / 3600), m = Math.floor(v % 3600 / 60), x = String(v % 60).padStart(2, '0');
+    return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };          // route id -> {climb id: "Ebbetts Pass"} (summits.py), fetched once
+  function climbsBox() {
+    const cs = data.climbs || [];
+    if (!cs.length) return '';
+    return `<section class="tr-sec"><h3>${t('progress.climbs.title')}</h3>
+      ${cs.slice(0, 8).map(c => {
+        const last = c.efforts.slice(-6).reverse();
+        return `<h4 class="tr-climb"><span data-pass="${esc(c.route_id)}|${esc(c.climb_id)}">${esc(climbLabel(c))}</span> <small class="hint">${esc(c.route_name)}</small></h4>
+        <table class="iv tr-table"><tr><th>${t('progress.ftp_history.date')}</th><th>${t('activities.col.time')}</th><th>${t('progress.climbs.vs_best')}</th><th>${t('activities.col.avg_w')}</th></tr>
+        ${last.map(e => `<tr><td><a href="#" data-ride="${esc(e.id)}">${fmtDay(e.date)}</a></td><td>${clock(e.time_s)}${e.time_s === c.best_s ? ' 🏆' : ''}</td>
+          <td>${e.time_s === c.best_s ? '--' : `+${clock(e.time_s - c.best_s)}`}</td><td>${e.avg_power || '--'}</td></tr>`).join('')}</table>`;
+      }).join('')}
+      <p class="hint">${t('progress.climbs.hint')}</p></section>`;
+  }
+  const climbLabel = (c) => passNames[c.route_id]?.[c.climb_id]
+    || (c.name === 'The climb' ? t('hud.climb.name_one') : /^Climb \d+$/.test(c.name) ? t('hud.climb.name_n', { n: c.name.slice(6) }) : c.name);
+  function namePasses() {
+    for (const rid of new Set((data.climbs || []).slice(0, 8).map(c => c.route_id))) {
+      if (passNames[rid]) continue;
+      passNames[rid] = {};
+      fetch(`/api/routes/${encodeURIComponent(rid)}/summits`).then(r => (r.ok ? r.json() : null)).then(s => {
+        if (!s || !s.names) return;
+        passNames[rid] = s.names;
+        for (const c of data.climbs) {
+          const el = document.querySelector(`[data-pass="${CSS.escape(`${c.route_id}|${c.climb_id}`)}"]`);
+          if (el && c.route_id === rid) el.textContent = climbLabel(c);
+        }
+      }).catch(() => {});
+    }
   }
 
   // time in power / HR zone per week (rides saved with zones; zones.js colours)
