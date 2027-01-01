@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { pavementPeople, personAt, personMesh, hairOf, buildOf, PERSON, HAIRS, SHIRTS, SKIN, TROUSERS } from '../../simbici/web/people.js';
+import { pavementPeople, summitFans, personAt, personMesh, hairOf, buildOf, PERSON, HAIRS, SHIRTS, SKIN, TROUSERS } from '../../simbici/web/people.js';
 
 let seed = 3; const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 // a 1 km road, a point every 10 m; pavement on the left from 100 to 600 m, on the right 300-310 m
@@ -50,4 +50,21 @@ assert.ok(ppl.filter((p) => p.skin >= 3).every((p) => hairOf(p) <= 1));
 const l2 = new Float32Array(N); for (let i = 0; i <= 30; i++) l2[i] = 2;
 const st = pavementPeople(geo, { left: l2, right: new Float32Array(N) }, () => true, rand);
 assert.ok(st.length > 10 && st.every((p) => p.a === 20 && p.b === 300));
+// summit fans: both sides, thickest just below the top, none on the plate/line, more on an HC
+{
+  const fans = summitFans([{ d: 5000, category: 'Cat 3' }], 10000, rand);
+  assert.ok(fans.length > 20 && fans.length < 150, String(fans.length));
+  assert.ok(fans.some((p) => p.side === 1) && fans.some((p) => p.side === -1));
+  assert.ok(fans.every((p) => p.fan && p.d <= 5025 && p.d >= 5000 - 300 && Math.abs(p.d - 5000) > 5));
+  assert.ok(fans.every((p) => p.off >= 0.6 && p.off <= 2.4 && p.shirt < SHIRTS.length));
+  const near = fans.filter((p) => p.d > 4950).length, far = fans.filter((p) => p.d < 4800).length;
+  assert.ok(near > far, `${near} near the top, ${far} lower down`);
+  const hc = summitFans([{ d: 5000, category: 'HC' }], 10000, rand).length, c4 = summitFans([{ d: 5000, category: 'Cat 4' }], 10000, rand).length;
+  assert.ok(hc > 2 * c4, `${hc} on an HC, ${c4} on a Cat 4`);
+  // a top at the finish: none past the arch
+  assert.ok(summitFans([{ d: 9995, category: 'Cat 1' }], 10000, rand).every((p) => p.d < 9980));
+  assert.equal(summitFans([], 10000, rand).length, 0);
+  // a size like anyone's (buildOf: from a), never NaN
+  assert.ok(fans.every((p) => buildOf(p).every((v) => Number.isFinite(v) && v > 0.8 && v < 1.3)));
+}
 console.log('people ok');

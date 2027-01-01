@@ -45,7 +45,7 @@ import { farBridgeArrays, rgb } from './farbridges.js';
 import { levelRevisits } from './revisits.js';
 import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } from './uturn.js';
 import { Traffic, Passing, passOffset, trafficAt, oncoming, CYCLIST_GAP, CYCLISTS_SHOWN, CYCLISTS_NEAR } from './traffic.js';
-import { pavementPeople, personAt, personMesh, hairOf, buildOf, PERSON, SHIRTS, TROUSERS, SKIN, HAIRS } from './people.js';
+import { pavementPeople, summitFans, personAt, personMesh, hairOf, buildOf, PERSON, SHIRTS, TROUSERS, SKIN, HAIRS } from './people.js';
 import { parkedCars, parkedOnRoute, carMesh, carTypeOf, CAR_COLOURS, CAR_LEN } from './cars.js';
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
 import { treeRegion, treeMix, pickKind, seaKind, seaCover, treeShape, CONE, groundDryness, bushShape, BUSH_BAND, leafOff, DECIDUOUS } from './trees.js';
@@ -2861,6 +2861,8 @@ export class World {
   setClimbSigns(signs) {
     this.dropClimbSigns();
     this.signSpec = signs && signs.length ? signs : null;
+    // the spectators at the tops (people.js; drawn with the pavement people)
+    this.fans = this.geo && this.signSpec && this.q.maxTrees ? summitFans(this.signSpec.filter(s => s.kind === 'top'), this.geo.length) : [];
     if (!this.geo || !this.signSpec) return;
     const res = this.q.signRes || 1, cw = Math.round(SIGN_CELL.w * res), ch = Math.round(SIGN_CELL.h * res);
     const cols = 8;
@@ -3704,8 +3706,8 @@ export class World {
   }
 
   updatePeople(dt) {
-    const g = this.geo, list = this.people;
-    if (!list?.length || this.peopleOn === false || this.preview) { if (this.peopleMesh) for (const m of Object.values(this.peopleMesh)) m.visible = false; return; }
+    const g = this.geo, list = this.people || [], fans = this.fans || [];
+    if (!(list.length || fans.length) || this.peopleOn === false || this.preview) { if (this.peopleMesh) for (const m of Object.values(this.peopleMesh)) m.visible = false; return; }
     this.peopleT = ((this.peopleT || 0) + dt) % 86400;
     // (people.js personMesh: the head and the arms take a tone too, the hair and the hands)
     const MAX = 400, KIT = this.peopleKit ??= (() => {
@@ -3729,21 +3731,32 @@ export class World {
     }
     const { body, head, leg, arm } = this.peopleMesh, t = this.peopleT, hairT = head.geometry.attributes.tone, handT = arm.geometry.attributes.tone, lo = this.dist - 120, hi = this.dist + 450;
     let n = 0;
-    for (const p of list) {
+    const nl = list.length;
+    for (let j = 0; j < nl + fans.length; j++) {
+      const p = j < nl ? list[j] : fans[j - nl];
       if (n >= MAX) break;
-      if (p.b < lo || p.a > hi) continue;
-      const { d, dir } = personAt(p, t);
+      if (p.fan ? (p.d < lo || p.d > hi) : (p.b < lo || p.a > hi)) continue;
+      const { d, dir } = p.fan ? { d: p.d, dir: 0 } : personAt(p, t);
       if (d < lo || d > hi) continue;
-      const i = g.index(Math.max(0, Math.min(g.length, d))), w = (p.side > 0 ? g.pave.left : g.pave.right)[i];
-      if (!(w > 0)) continue;
+      const i = g.index(Math.max(0, Math.min(g.length, d)));
+      const w = p.fan ? 0 : (p.side > 0 ? g.pave.left : g.pave.right)[i];
+      if (!p.fan && !(w > 0)) continue;
       const a = g.at(d, _trafP), q = g.at(d + 1, _trafQ);
       let dx = q.x - a.x, dz = q.z - a.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
-      const nx = -dz * p.side, nz = dx * p.side, off = g.half[i] + p.f * w;
+      const nx = -dz * p.side, nz = dx * p.side, off = g.half[i] + (p.fan ? p.off : p.f * w);
       // heading: along the pavement as they walk; standing, toward the road (and a little aside)
       const yaw = dir ? Math.atan2(dx * dir, dz * dir) : Math.atan2(-nx, -nz) + p.turn;
       _trafE.set(0, yaw, 0);
       const [wide, tall] = buildOf(p);
-      _trafM.compose(_trafV.set(a.x + nx * off, a.y + 0.12 + KERB, a.z + nz * off), _trafQt.setFromEuler(_trafE), _pplS.set(wide, tall, wide));
+      let y = a.y + 0.12 + KERB;
+      if (p.fan) {          // at the road's height, up a bank beside it (once its tile is in), never down a drop
+        if (p.gy == null && this.near) {   // (the road's verges and embankments stand over the raw ground)
+          const x = a.x + nx * off, z = a.z + nz * off, [tx, ty] = this.origin.tileAt(x, z, NEAR_Z), o = this.near.get(`${tx},${ty}`);
+          if (o && o.mesh && o.bounds) p.gy = surfaceY(o.mesh.geometry.attributes.position.array, o.bounds, o.segs, x, z);
+        }
+        y = a.y + (p.gy != null && Number.isFinite(p.gy) ? Math.max(0, Math.min(1.5, p.gy - a.y)) : 0) + 0.05;
+      }
+      _trafM.compose(_trafV.set(a.x + nx * off, y, a.z + nz * off), _trafQt.setFromEuler(_trafE), _pplS.set(wide, tall, wide));
       body.setMatrixAt(n, _trafM); head.setMatrixAt(n, _trafM);
       body.setColorAt(n, _trafC.setHex(SHIRTS[p.shirt])); head.setColorAt(n, _trafC.setHex(SKIN[p.skin]));
       _trafC.setHex(HAIRS[hairOf(p)]); hairT.setXYZ(n, _trafC.r, _trafC.g, _trafC.b);
@@ -3753,8 +3766,11 @@ export class World {
         _pplL.makeRotationX(swing * s).setPosition(s * PERSON.legApart, PERSON.hip, 0);
         leg.setMatrixAt(k, _pplM.multiplyMatrices(_trafM, _pplL));
         leg.setColorAt(k, _trafC.setHex(TROUSERS[p.trousers]));
-        // the arms swing against the legs, a little out from the sides
-        _pplL.makeRotationFromEuler(_trafE2.set(-swing * s * 0.75, 0, s * 0.06)).setPosition(s * PERSON.armApart, PERSON.shoulder, 0);
+        // the arms swing against the legs, a little out from the sides; a spectator with the
+        // rider near waves them over the head (two in three of them)
+        const near = p.fan && p.cheer < 4.2 && d - this.dist > -15 && d - this.dist < 70;   // (two in three; the rest watch)
+        const wave = near ? Math.sin(t * 7 + p.cheer + s) : 0;
+        _pplL.makeRotationFromEuler(near ? _trafE2.set(-2.75 + 0.25 * wave, 0, s * (0.35 + 0.15 * wave)) : _trafE2.set(-swing * s * 0.75, 0, s * 0.06)).setPosition(s * PERSON.armApart, PERSON.shoulder, 0);
         arm.setMatrixAt(k, _pplM.multiplyMatrices(_trafM, _pplL));
         arm.setColorAt(k, _trafC.setHex(SHIRTS[p.shirt]));
         _trafC.setHex(SKIN[p.skin]); handT.setXYZ(k, _trafC.r, _trafC.g, _trafC.b);

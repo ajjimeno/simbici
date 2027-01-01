@@ -42,6 +42,31 @@ export function pavementPeople(geo, pave, town, rand = Math.random) {
   return out;
 }
 
+// Spectators near the top of each signed climb (climb-signs.js top signs: { d, category }):
+// standing a step or two off the road on both sides, close together just below the line and
+// thinning out down the last FAN_M metres, a few just over it. More of them on the bigger
+// climbs. Each { fan: true, side, d, off (m beyond the road's edge), turn, cheer (a phase) }
+// and the colours of a pavement person (a: d, which buildOf draws their size from).
+const FAN_M = 300;
+export function summitFans(tops, length, rand = Math.random) {
+  const out = [];
+  for (const s of tops || []) {
+    const c = String(s.category || ''), size = /HC/i.test(c) ? 1.6 : ({ 1: 1.3, 2: 1, 3: 0.7, 4: 0.5 })[(c.match(/[1-4]/) || [])[0]] || 0.5;
+    for (const side of [1, -1]) {
+      // x: metres below the top (negative: past it); 2.5 m apart at the top, ~25 m at FAN_M
+      for (let x = -25 + 8 * rand(); x < FAN_M;) {
+        const d = s.d - x;
+        if (d > 20 && d < length - 20 && Math.abs(x) > 5) {       // (clear of the KOM plate and line)
+          out.push({ fan: true, side, d, a: d, off: 0.6 + 1.8 * rand(), turn: (rand() - 0.5) * 0.8, cheer: rand() * 6.283,
+            shirt: Math.floor(rand() * SHIRTS.length), trousers: Math.floor(rand() * TROUSERS.length), skin: Math.floor(rand() * SKIN.length) });
+        }
+        x += (2.5 + 22 * Math.max(0, x / FAN_M) ** 1.5) * (0.5 + rand()) / size;
+      }
+    }
+  }
+  return out;
+}
+
 // Where a person is at time t (s): { d, dir: +1 along the route, -1 back, 0 standing }. Walkers
 // go to the end of their stretch and back.
 export function personAt(p, t) {
