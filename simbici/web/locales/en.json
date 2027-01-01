@@ -574,6 +574,18 @@
       "use": "Use for W′bal",
       "in_use": "in use for W′bal",
       "set": "W′bal now uses {cp} W and {wkj} kJ"
+    },
+    "endurance": {
+      "title": "Endurance over time",
+      "ride": "Ride",
+      "after": "Best 20 min after {kj} kJ",
+      "pacing": "Pacing",
+      "hint": "Your rides of an hour or more. The line is the power you still had after 1000 kJ of work, as % of your FTP: rising means more left at the end of a long day. Less fade and less Pw:HR drift on the same kind of ride mean the same."
+    },
+    "climbs": {
+      "title": "Your climbs over time",
+      "vs_best": "vs best",
+      "hint": "Each climb you have ridden more than once, the same route or a part of it: your last six times and average power, against your best (🏆). A faster time, or the same time at fewer watts, is progress."
     }
   },
   "plans": {

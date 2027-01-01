@@ -26,12 +26,12 @@ from itertools import accumulate
 from pathlib import Path
 from typing import Iterable, Optional
 
-from . import config, progression, rider_type
+from . import config, durability, pacing, progression, rider_type
 
 # the durations of the power curve, in seconds
 CURVE_DURATIONS = [1, 2, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 300, 420, 600,
                    900, 1200, 1800, 2400, 3600]
-INDEX_VERSION = 7          # 6: persistent recording identity; 7: progression levels
+INDEX_VERSION = 8          # 6: persistent recording identity; 7: progression levels; 8: endurance, climbs
                            # 5: route finish and average power
                            # 2: route, race, pacer and workout-completion fields (motivation.py)
                            # 3: time in zone; 4: base_workout_id (the library workout a plan
@@ -140,7 +140,53 @@ def ride_record(aid: str, doc: dict) -> dict:
         "race": _race_brief(s.get("race")), "pacers": _pacer_brief(s.get("pacers")),
         "zones": _zone_seconds(s.get("zones")),
         "levels": progression.ride_levels(doc.get("samples") or [], s.get("ftp")),
+        "endurance": _endurance(doc),
+        "climbs": [{"id": c.get("id"), "name": c.get("name") or "", "category": c.get("category"),
+                    "time_s": c.get("time_s"), "avg_power": c.get("avg_power")}
+                   for c in (s.get("segments") or []) if c.get("category") != "Sprint" and c.get("time_s")],
     }
+
+
+def _endurance(doc: dict) -> Optional[dict]:
+    """A long ride's staying power (the Progress tab's endurance trend): the best 20 min after
+    1000 / 2000 / 3000 kJ as % of FTP (durability.py), the pacing fade (pacing.py) and the
+    Pw:HR decoupling; None for a ride under an hour."""
+    s, samples = doc.get("summary") or {}, doc.get("samples") or []
+    pc = s.get("pacing") or pacing.pacing(samples, s.get("segments"))
+    if not pc:
+        return None
+    dur = s.get("durability") or durability.durability(samples, float(s.get("ftp") or 0)) or []
+    return {"fade_pct": pc["fade_pct"], "verdict": pc["verdict"],
+            "after_kj": {str(x["kj"]): x["pct_ftp"] for x in dur if x.get("pct_ftp") is not None},
+            "decoupling_pct": s.get("decoupling_pct")}
+
+
+def endurance_trend(rides: list[dict], today: date, days: int = 365) -> list[dict]:
+    """The long rides of the last `days`, oldest first: date, name, time and their endurance."""
+    since = (today - timedelta(days=days)).isoformat()
+    return [{"id": r["id"], "date": r["date"], "name": r.get("name") or "", "seconds": r.get("seconds"),
+             "kj": round((r.get("avg_power") or 0) * (r.get("seconds") or 0) / 1000) or None, **r["endurance"]}
+            for r in rides if r.get("endurance") and r["date"] >= since]
+
+
+def climb_history(rides: list[dict], most: int = 20) -> list[dict]:
+    """Each climb ridden on two rides or more (the same route, or a part of it): every effort's
+    date, time and power, oldest first. The climbs ridden most recently come first."""
+    groups: dict[tuple, dict] = {}
+    for r in sorted(rides, key=lambda r: (r["date"], r.get("start") or 0)):
+        base = str(r.get("route_id") or "").split(":part:")[0]
+        for c in r.get("climbs") or []:
+            if not base or c.get("id") is None:
+                continue
+            g = groups.setdefault((base, c["id"]), {"route_id": base, "climb_id": c["id"], "name": c["name"],
+                                                     "category": c.get("category"), "route_name": "", "efforts": []})
+            g["route_name"] = (r.get("name") or "").split(" (part")[0] or g["route_name"]
+            g["efforts"].append({"id": r["id"], "date": r["date"], "time_s": c["time_s"], "avg_power": c.get("avg_power")})
+    out = [g for g in groups.values() if len(g["efforts"]) >= 2]
+    for g in out:
+        g["best_s"] = min(e["time_s"] for e in g["efforts"])
+    out.sort(key=lambda g: g["efforts"][-1]["date"], reverse=True)
+    return out[:most]
 
 
 def _zone_seconds(z) -> Optional[dict]:
@@ -518,5 +564,7 @@ def progress(settings, today: Optional[date] = None, index: Optional[TrainingInd
         "weekly": weekly_totals(rides, today),
         "levels": progression.levels(rides, today),
         "rider_type": kind,
+        "endurance": endurance_trend(rides, today),
+        "climbs": climb_history(rides),
         "index": {**idx.stats, "ms": round((time.perf_counter() - t0) * 1000)},
     }
