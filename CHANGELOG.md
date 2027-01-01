@@ -196,6 +196,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - The first-ride tour waits for a dialog open as simbici starts (Who's riding?, a restore) instead of not showing at all.
 - The handlebar d-pad couldn't reach Repeat, Pacers, Test ride and Ride under a long route list.
 - Tunnels are no longer ridden as climbs over the hill above them: on routes whose heights come from the elevation model, the road now runs level from one portal to the other (OpenStreetMap tunnels), and the 3D view draws the tunnel with its lights instead of cutting the hill open.
+- The browser smoke test and the README screenshots no longer stop when a wait happens to ask the page something while it reloads; they ask again once it is back.
 - Stopping simbici (Ctrl+C) with a page open no longer waits up to a minute.
 
 ## [0.3.0] - 2026-12-18

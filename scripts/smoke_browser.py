@@ -235,8 +235,12 @@ class Browser:
         evaluated then, so a failure says which part was missing."""
         t0, timeout = time.time(), timeout * self.slow
         while time.time() - t0 < timeout:
-            if await self.js(f"return !!({expr});"):
-                return
+            try:
+                if await self.js(f"return !!({expr});"):
+                    return
+            except RuntimeError as e:     # asked while the page reloads: ask again once it is back
+                if "navigated or closed" not in str(e) and "context" not in str(e).lower():
+                    raise
             await asyncio.sleep(0.25)
         state = ""
         if diag:
