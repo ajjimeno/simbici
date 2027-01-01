@@ -140,6 +140,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - Bare trees in winter have branches: limbs forking into twigs from the upper trunk, seen through a thinner crown of twigs, instead of a speckled leafy crown.
 - Progress tab: **W/kg over time**, your FTP over your weight each time either changed (from your saved rides and today's settings), with the change since the first.
 - Workout execution score: after a workout, a score of 0-100 for how well you rode it, and one for each interval — time within 10 % of the target, and how close each interval's average came. The hard intervals count most.
+- North American roads have a double solid yellow centre line (white edge lines), as on Mt Hamilton Road; elsewhere the centre line stays a white dash.
 - Progression levels on the Progress tab: a level of 1-10 for endurance, tempo, sweet spot, threshold, VO2max and anaerobic, from the workout intervals you rode well over the last 90 days; longer and more time in a zone raise it. Old rides count too.
 
 ### Fixed

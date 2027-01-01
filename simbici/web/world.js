@@ -1610,6 +1610,9 @@ function withRoadVarying(shader) {
 // The rain on every road (world.js setWeather): wet 0..1, sky: the colour a wet road shows of the
 // sky (the horizon's haze), shared by all the roads' materials.
 const ROAD_WET = { wet: { value: 0 }, sky: { value: new THREE.Color(0xb9cbe0) } };
+// The centre line's style where the ride is (setRoute: regionOf): 0 a white dash (Europe,
+// Australia...), 1 two solid yellow lines 10 cm wide and 10 cm apart (North America).
+const ROAD_PAINT = { yellow: { value: 0 } };
 function roadMaterial(map, { side = false, paint = true, color = 0xffffff, pale = null } = {}) {
   const m = new THREE.MeshStandardMaterial({ map, color, roughness: color === 0xffffff ? 0.88 : 0.97, polygonOffset: true,
     polygonOffsetFactor: side ? -1 : -2, polygonOffsetUnits: side ? -3 : -4 });
@@ -1618,7 +1621,8 @@ function roadMaterial(map, { side = false, paint = true, color = 0xffffff, pale 
     withRoadVarying(shader);
     shader.uniforms.roadWet = ROAD_WET.wet;
     shader.uniforms.roadSky = ROAD_WET.sky;
-    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float roadWet;\nuniform vec3 roadSky;\nfloat wetRefl = 0.0;')
+    shader.uniforms.roadYellow = ROAD_PAINT.yellow;
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nuniform float roadWet;\nuniform vec3 roadSky;\nuniform float roadYellow;\nfloat wetRefl = 0.0;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       // wet: the sky in the water on the road, strongest looking along it (Fresnel), more in the puddles
       if (wetRefl > 0.0) {
@@ -1661,10 +1665,14 @@ function roadMaterial(map, { side = false, paint = true, color = 0xffffff, pale 
         float toDash = abs(mod(along + 3.0, 9.0) - 4.5);                // from the dash's middle: 3 m of every 9
         float dash = 1.0 - smoothstep(1.5 - fz, 1.5 + fz, toDash);
         float centre = (1.0 - smoothstep(0.06 - fx, 0.06 + fx, ax)) * dash * step(2.75, hw);
+        // North America: a double solid yellow line instead (each 10 cm, 10 cm apart)
+        float yellowC = (1.0 - smoothstep(0.05 - fx, 0.05 + fx, abs(ax - 0.1))) * step(2.75, hw) * roadYellow;
+        centre = mix(centre, 0.0, roadYellow);
         float wear = rNoise(vec2(vRoad.x * 9.0, along * 1.7)) * 0.5 + rNoise(vec2(vRoad.x * 2.0, along * 0.3)) * 0.5;
-        float paint = max(edge, centre) * (0.7 + 0.3 * smoothstep(0.1, 0.45, wear));   // worn, never gone
-        paint *= clamp(vRoad.w, 0.0, 1.0);    // none across a junction (side-roads.js), none on a lane (RouteGeo.paint)
+        float worn = (0.7 + 0.3 * smoothstep(0.1, 0.45, wear)) * clamp(vRoad.w, 0.0, 1.0);   // worn, never gone; none across a junction (side-roads.js), none on a lane (RouteGeo.paint)
+        float paint = max(edge, centre) * worn;
         diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.80, 0.76), paint * ${paint ? '0.9' : '0.0'});
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.55, 0.08), yellowC * worn * ${paint ? '0.9' : '0.0'});
         if (roadWet > 0.0) {
           // puddles in the low spots off the wheel tracks; the asphalt darker, soaked
           float pn = rNoise(vec2(vRoad.x * 0.7, along / 2.3)) * 0.65 + rNoise(vec2(vRoad.x * 2.1, along / 0.9)) * 0.35;
@@ -2765,6 +2773,7 @@ export class World {
     const [lat0, lon0] = route.points[0];
     this.origin = new Origin(lon0, lat0);
     this.originLat = lat0; this.originLon = lon0;
+    ROAD_PAINT.yellow.value = regionOf(lat0, lon0) === 'na' ? 1 : 0;     // the centre line's style there
     this.placeSun();
     this.scenery = null; this.sideRoads = null; this.cars = null; this.traffic = null; this.passing = null; this.trafficLook = null; this.people = null;
     this.cyclistFlow = this.q.maxTrees ? new Traffic(Math.random, GROUP_KITS.length) : null;
