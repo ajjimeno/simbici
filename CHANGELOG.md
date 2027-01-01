@@ -89,6 +89,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - The scenery appears sooner: nearby ground is drawn first with coarser satellite imagery (4 pictures a tile instead of 16-64) and sharpened right after, nearest first. The tiles the rider comes close to now get the sharpest imagery too (they kept the coarser one they were loaded with).
 - Workouts → From intervals.icu: the rides planned on your intervals.icu calendar for the next two weeks (by you or your coach), imported into your workouts with one click, and replaced when they change there. Uses your intervals.icu API key.
 - Country lanes and residential streets have no painted edge lines or centre dashes, as on the real roads; a road whose OpenStreetMap `lane_markings` says otherwise keeps or loses them accordingly.
+- Roads are weathered mid-grey asphalt, as in photos of roads in use, not near-black.
 - Real wind (a setting, off by default): the place's wind now slows you into a headwind and pushes you with a tailwind, depending on which way the road points; the trainer feels it, and the label under your speed shows it. Never in races or group rides.
 - The minimap shows the streets around you, heading up, with the route ahead in white and what you have ridden in orange, so a junction, roundabout or turn ahead reads at a glance. Tap it for the whole route (and back); the choice is kept.
 - The sea, lakes and rivers near the rider move: two ripple layers drift across each other with the wind, and the light glints here and there off their crests.
