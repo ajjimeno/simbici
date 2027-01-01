@@ -165,7 +165,7 @@ function onMessage(m) {
     case 'finished': showSummary(m); break;
     case 'uploaded': toast(m.message, m.error ? 7000 : 3000); break;
     case 'error': toast(m.message); break;
-    case 'race_said': if (!m.ok) toast(m.message || t('hud.message_not_sent')); break;
+    case 'race_said': app.raceSaid = m; if (!m.ok) toast(m.message || t('hud.message_not_sent')); break;   // (the smoke test reads raceSaid)
   }
 }
 
@@ -2137,7 +2137,7 @@ function sendEnd(discard = false) {
     const out = await ask(t('ride.end_failed_confirm'));
     if (!app.riding || app.rideOpenedAt !== ride) return;    // it ended while the question was up
     if (out) leaveHud(); else app.endSent = false;
-  }, 15000);   // saving a long ride takes a few seconds on a slow computer
+  }, 15000 * (window.__smokeSlow || 1));   // saving a long ride takes a few seconds on a slow computer (the browser smoke test on a busy one: longer)
 }
 
 function togglePause() {
@@ -2475,7 +2475,13 @@ onLanguageChange(() => {
 });
 connectWs();
 localRiders.start();
-await Promise.all([loadRoutes(), loadWorkouts(), loadSettings(), refreshGroup(), tileInfo]);
+// A request can fail while the page is still loading everything (a busy computer, a slow
+// tablet): each load tries again a few times, or the rest of the page never starts.
+const boot = (load, n = 5) => load().catch((e) => {
+  if (n <= 1) throw e;
+  return new Promise((ok) => setTimeout(ok, 2000)).then(() => boot(load, n - 1));
+});
+await Promise.all([boot(loadRoutes), boot(loadWorkouts), boot(loadSettings), boot(refreshGroup), tileInfo]);
 updateSelection();
 if (app.routes.length) selectRoute(app.routes[0].id);
 race.resume();   // reloaded during a race

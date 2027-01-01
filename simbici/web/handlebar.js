@@ -12,7 +12,7 @@
 // focused button as well as pause the ride.
 
 const SEEN_MS = 700;        // A does nothing this soon after the ring moved by itself
-const IDLE_MS = 20000;      // the ride's controls let go of the buttons after this long untouched
+let IDLE_MS = 20000;        // the ride's controls let go of the buttons after this long untouched
 
 // The control to go to from `cur` in a direction. `rects`: [{ x, y, w, h, group }]; the ones in
 // cur's own group (a list, the tab bar, the footer) come first, so a long list is walked to its
@@ -314,6 +314,8 @@ export function initHandlebar({ app, send, online, t, openModal, closers }) {
       return list.filter((_, i) => !seen.has(i)).map(signature);
     },
     connected: (again) => { told = ''; report(!again); },
+    // the browser smoke test on a busy computer: its presses can be further apart than that
+    setIdle: (ms) => { IDLE_MS = ms; },
     state: () => ({ on: S.on, menu: S.menu, edit: !!S.edit, at: S.el && S.sig, root: root().id }),
   };
 }
