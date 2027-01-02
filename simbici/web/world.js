@@ -1845,6 +1845,7 @@ export function placeLabels(camera, renderer, entries) {
   }
 }
 
+const _one3 = new THREE.Vector3();
 const _trafP = new THREE.Vector3(), _trafQ = new THREE.Vector3(), _trafV = new THREE.Vector3(), _trafOne = new THREE.Vector3(1, 1, 1), _carS = new THREE.Vector3();
 const _pplL = new THREE.Matrix4(), _pplM = new THREE.Matrix4(), _trafE2 = new THREE.Euler(), _pplS = new THREE.Vector3();
 
@@ -1930,6 +1931,14 @@ export class World {
     this.sky.scale.setScalar(70000);
     const u = this.sky.material.uniforms;
     u.turbidity.value = 1.8; u.rayleigh.value = 2.0; u.mieCoefficient.value = 0.003; u.mieDirectionalG.value = 0.8;
+    // A clear sky deepens to blue overhead: the model's sky, tone-mapped with the scenery, came out
+    // near white (~(205, 216, 220) sRGB) where a photo's is ~(90, 140, 210) overhead and pale only
+    // by the horizon. Above the horizon's haze it is darkened and blued, by skyDeep (1 = as it
+    // was: an overcast sky stays grey; sunLighting).
+    u.skyDeep = { value: new THREE.Vector3(1, 1, 1) };
+    this.sky.material.fragmentShader = this.sky.material.fragmentShader
+      .replace('void main() {', 'uniform vec3 skyDeep;\nvoid main() {')
+      .replace('gl_FragColor = vec4( retColor, 1.0 );', 'gl_FragColor = vec4( retColor * mix( vec3( 1.0 ), skyDeep, smoothstep( 0.02, 0.38, direction.y ) ), 1.0 );');
     this.sun = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - 38), THREE.MathUtils.degToRad(150));
     u.sunPosition.value.copy(this.sun);
     this.scene.add(this.sky);
@@ -2729,6 +2738,7 @@ export class World {
     ROAD_WET.sky.value.copy(this.scene.fog.color);
     const su = this.sky.material.uniforms;
     su.turbidity.value = w.turbidity; su.mieCoefficient.value = 0.003 + 0.02 * w.overcast;
+    su.skyDeep.value.set(0.3, 0.44, 0.76).lerp(_one3.set(1, 1, 1), w.overcast);
     if (this.clouds) {
       this.clouds.userData.cover(w.cut, w.cloudShade);
       this.clouds.material.opacity = 0.92 + 0.08 * w.overcast;
