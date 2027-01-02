@@ -20,7 +20,8 @@ for (const k of LEAFY) {
     for (const a of ['position', 'normal', 'uv', 'color', 'leaf']) assert.ok(g.attributes[a], `${k} ${det} ${a}`);
     tris[det] = g.index.count / 3;
     g.computeBoundingSphere();
-    assert.ok(g.boundingSphere.radius < 2, `${k} ${det} radius ${g.boundingSphere.radius}`);
+    // (about unit-sized: the crown 1 each way; pines and gums' limbs reach down to the fork, 2.2)
+    assert.ok(g.boundingSphere.radius < 2.4, `${k} ${det} radius ${g.boundingSphere.radius}`);
     const uv = g.attributes.uv, leaf = g.attributes.leaf;
     let leaves = 0, limbs = 0;
     for (let i = 0; i < uv.count; i++) {
