@@ -74,6 +74,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - A first-ride tour: the first time simbici opens, ten short steps light up where things are (routes, importing, devices, your rider settings, workouts, the ride bar, the keys while riding, activities). The ? button at the top of the menu shows it again. English and Spanish.
 - Fly over a route before riding it: a button beside Ride flies the camera over the whole route from above, with the distance, height and gradient at the bottom (↑ ↓ speed, Esc stops).
 - Eat & drink reminders (Rider tab, off by default): on the ride clock, a few sips every 15 minutes and, every 30 minutes, half the hour's carbohydrate (45–90 g/h); on screen, or spoken too.
+- The grass beside the road stays dense further out, its tufts smaller toward the edge, so a hillside reads as grassland, not scattered clumps.
 - Grass tufts beside the road near the rider, where the aerial picture shows grass or straw: blades in the ground's colour with lighter, sun-bleached tips, as far as 26 m from the road. Medium and high quality.
 - Group rides: a thumbs-up button beside each rider in the list gives them a thumbs-up, and they see who cheered them.
 - The mountain-event guide (English and Spanish) covers Fly over, the eat & drink reminders and the climbs table's Plan column.
