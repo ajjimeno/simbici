@@ -1,0 +1,6 @@
+{"_source": "read by eye from whole-tree photos (10% grids): crown depth = crown height / tree height, wh = crown width / tree height",
+ "broadleaf": {"depth": [0.75, 0.94], "wh": [0.82, 1.44]},
+ "oak": {"depth": [0.82, 0.97], "wh": [1.03, 1.46]},
+ "pine": {"depth": [0.41, 0.88], "wh": [0.77, 1.78]},
+ "eucalypt": {"depth": [0.55, 0.75], "wh": [0.7, 0.95]},
+ "conifer": {"depth": [0.85, 1.0], "wh": [0.45, 0.65]}}

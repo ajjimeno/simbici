@@ -4618,6 +4618,9 @@ export class World {
     for (const c of [trunks, hi, mid, lo]) { c.boundingSphere = sph.clone(); c.count = 0; c.instanceMatrix.setUsage(THREE.DynamicDrawUsage); }
     trunks.castShadow = true;
     hi.castShadow = mid.castShadow = !bare || this.leafU.value < 0.5;   // (bare twigs: only the trunk's shadow; far crowns are outside the shadow box anyway)
+    // near crowns shade themselves: the outer leaves the inner, as in photos (unshaded, a crown
+    // was lit alike through and through, flat)
+    hi.receiveShadow = mid.receiveShadow = true;
     lo.castShadow = false;
     d.meshes = [trunks, hi, lo, mid];
     this.treeLodAt = null;     // sorted at the next frame

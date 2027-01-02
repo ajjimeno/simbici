@@ -67,7 +67,8 @@ export function treeShape(kind, rnd = Math.random) {
   const u = () => rnd();
   switch (kind) {
     case 'conifer': {
-      const hgt = 14 + u() * 22, rad = hgt * (0.17 + u() * 0.06);
+      // (spruce and fir in photos: the crown 0.45 to 0.65 times as wide as the tree is tall)
+      const hgt = 14 + u() * 22, rad = hgt * (0.155 + u() * 0.05);
       return { hgt, trunk: 0.65, base: 0.18, rx: rad * 2, ry: hgt * 0.85, hsl: [0.3 + u() * 0.08, 0.22 + u() * 0.12, 0.1 + u() * 0.04], lumK: 1 / 1400 };
     }
     case 'redwood': {          // coast redwood: very tall and straight, a narrow crown high up a bare red-brown trunk
@@ -81,13 +82,17 @@ export function treeShape(kind, rnd = Math.random) {
         hsl: [0.26 + u() * 0.05, 0.3 + u() * 0.14, 0.11 + u() * 0.04], lumK: 1 / 1100 };
     }
     case 'oak': {              // low and wide, dark olive
-      const hgt = 7 + u() * 7, rad = hgt * (0.45 + u() * 0.15);   // as wide as it's tall, or wider
-      return { hgt, trunk: 0.5, at: 0.62, rx: rad, ry: rad * (0.55 + u() * 0.2), hsl: [0.17 + u() * 0.06, 0.2 + u() * 0.12, 0.12 + u() * 0.04], lumK: 1 / 1100 };
+      // as wide as it's tall, or wider, the crown from low on the trunk: 0.8 to 0.95 of the
+      // tree's height in photos of holm and valley oaks (it was 0.6: a cap on a pole)
+      const hgt = 7 + u() * 7, rad = hgt * (0.5 + u() * 0.15);
+      return { hgt, trunk: 0.32, at: 0.55, rx: rad, ry: hgt * (0.4 + u() * 0.06), hsl: [0.17 + u() * 0.06, 0.2 + u() * 0.12, 0.12 + u() * 0.04], lumK: 1 / 1100 };
     }
     case 'broadleaf': {        // beech, maple: tall, rounded, fresh green; the crown deep, from a quarter of the
       // way up (not a ball on a pole): about 0.55 times as wide as the tree is tall
-      const hgt = 15 + u() * 13, rad = hgt * (0.25 + u() * 0.06);
-      return { hgt, trunk: 0.5, at: 0.6, rx: rad, ry: rad * (1.15 + u() * 0.2), hsl: [0.24 + u() * 0.06, 0.34 + u() * 0.16, 0.19 + u() * 0.06], lumK: 1 / 1000 };
+      // (open-grown beech, lime and sycamore in photos: the crown 0.8 to 1.4 times as wide as the
+      // tree is tall; it was 0.6, a column)
+      const hgt = 15 + u() * 13, rad = hgt * (0.42 + u() * 0.1);
+      return { hgt, trunk: 0.45, at: 0.57, rx: rad, ry: hgt * (0.42 + u() * 0.04), hsl: [0.24 + u() * 0.06, 0.34 + u() * 0.16, 0.16 + u() * 0.05], lumK: 1 / 1000 };
     }
     case 'shrub': {            // scrub, heath, maquis, coastal tea-tree: low, dense, wider than tall
       const hgt = 2.2 + u() * 2.6, rad = hgt * (0.55 + u() * 0.3);
@@ -96,7 +101,7 @@ export function treeShape(kind, rnd = Math.random) {
     default: {                 // eucalypt: as before
       // (forking at about half its height into limbs that spread: the crown about 0.6 times as
       // wide as the tree is tall)
-      const hgt = 9 + u() * 16, rad = hgt * (0.26 + u() * 0.08), ry = rad * (0.55 + u() * 0.2);
+      const hgt = 9 + u() * 16, rad = hgt * (0.3 + u() * 0.08), ry = Math.min(rad * (0.6 + u() * 0.2), hgt * 0.245);   // (the trunk a third of the tree or more)
       return { hgt, trunk: (hgt - 2.7 * ry + 0.9) / hgt, at: 1 - ry / hgt * 0.8, rx: rad, ry,     // (the trunk up into the limbs' first fork: it stands 0.5 m into the ground)
         hsl: [0.2 + u() * 0.09, 0.18 + u() * 0.14, 0.16 + u() * 0.05], lumK: 1 / 1000 };
     }

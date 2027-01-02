@@ -133,6 +133,12 @@ release it becomes that version's section. Don't edit this file by hand.
 - The ground 1.8 km and more from the rider is drawn with fewer triangles where it is nearly flat (2 instead of 8 for each 2×2 block of the grid); along roads it keeps strictly under the road, so none is buried. At the medium preset the ground on the Castellón route has a third fewer triangles; mountains, which have few flat stretches, about 5% fewer.
 - Time of day (Rider tab): ride at mid-morning (as before), midday, or in the evening with a low sun, long shadows and warm light, for today's date at the route's place.
 - Towns have people on the pavements beside the road you ride: most walking up and down, legs swinging, the rest standing facing the road, in all sorts of clothes. A setting turns them off ("People on the pavements in towns"); on by default.
+- Trees measured against about 35 photos of single trees (Wikimedia Commons) and tuned until each kind falls within the photos' range on six measures: how much of the tree's height the crown takes, its width, the sky seen through it, how solid and how ragged its outline is, and its light and shade.
+- Broadleaf trees (beech, maple, lime): a wide, rounded crown of fine leaves; they were narrow columns of square leaf sprays that showed as boxes against the sky.
+- Oaks: a deep dome from low on the trunk, of many small sprays; they were a flat cap on a tall trunk.
+- Gums: a wider, denser crown, with leaves down the limbs.
+- Spruce and fir: a pointed cone in uneven tiers, a little narrower.
+- Near tree crowns shade themselves, the outer leaves the inner.
 - Firs, spruces and redwoods get needle crowns: whorls of drooping branches up a leader, shorter towards the top; redwoods a narrower, ragged column on a red-brown trunk. Coastal scrub is a low, lumpy mound of small leaves instead of something like a rock. Every tree kind now has a see-through leaf crown, each lighter than the solid crown it replaces.
 - Forests have the region's trees, mixed by altitude: Aleppo-style pines and oaks around the Mediterranean, oak woodland and grey pines in California, beech below spruce and fir in the Alps and the Jura, conifers in the Pacific Northwest and the north, eucalypts in Australia. Before, everywhere but Australia had firs. Same number of trees, so no slower.
 - Fewer triangles for trees: past 90 m a broadleaf crown is drawn with a coarser version of the same five lumps (100 triangles instead of 400), and street and park trees from OpenStreetMap now go low-poly in the distance like the forest's. At the medium preset the Castellón route draws 31% fewer triangles a frame.
@@ -203,6 +209,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - The first-ride tour no longer fails to start when the rides list doesn't load the first time (it asks again), waits up to three minutes for a dialog open at start (was one), and the smoke test says why when it doesn't come. The browser smoke test no longer hangs on its handlebar-button step under load.
 - The first-ride tour waits for a dialog open as simbici starts (Who's riding?, a restore) instead of not showing at all.
 - The handlebar d-pad couldn't reach Repeat, Pacers, Test ride and Ride under a long route list.
+- Leaf sprays seen from behind were lit as if from inside and showed nearly black: half of every spruce was dark.
 - Tunnels are no longer ridden as climbs over the hill above them: on routes whose heights come from the elevation model, the road now runs level from one portal to the other (OpenStreetMap tunnels), and the 3D view draws the tunnel with its lights instead of cutting the hill open.
 - The browser smoke test and the README screenshots no longer stop when a wait happens to ask the page something while it reloads; they ask again once it is back.
 - Stopping simbici (Ctrl+C) with a page open no longer waits up to a minute.
