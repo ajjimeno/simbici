@@ -182,8 +182,8 @@ function mass(r, c, rx, ry, n, s, f, out, floor = -Infinity) {
     const k = (0.45 + 0.55 * L) / L;       // more at the outside, where the light is
     // each clump lit on its top and outside, in shade under and inside it: the crown lumpy in
     // light and shade, as in photos (lit all alike, it was flat)
-    const lit = Math.min(1, 0.1 + 0.6 * L * k + 0.5 * y * k);
-    out.push({ p: new THREE.Vector3(c.x + x * rx * k, Math.max(floor, c.y + y * ry * k), c.z + z * rx * k), s: s * (0.8 + r() * 0.4), flat: f, lit: Math.max(0.12, lit) });
+    const lit = Math.min(1, 0.2 + 0.55 * L * k + 0.45 * y * k);
+    out.push({ p: new THREE.Vector3(c.x + x * rx * k, Math.max(floor, c.y + y * ry * k), c.z + z * rx * k), s: s * (0.8 + r() * 0.4), flat: f, lit: Math.max(0.24, lit) });
   }
 }
 
