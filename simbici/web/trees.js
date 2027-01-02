@@ -75,8 +75,10 @@ export function treeShape(kind, rnd = Math.random) {
       return { hgt, trunk: 0.5, base: 0.32, rx: rad * 2, ry: hgt * 0.7, hsl: [0.33 + u() * 0.06, 0.2 + u() * 0.1, 0.09 + u() * 0.03], lumK: 1 / 1500 };
     }
     case 'pine': {             // Aleppo and stone pines: an open, flattish crown on a long bare trunk
-      const hgt = 8 + u() * 8, rad = 3 + u() * 2.5;
-      return { hgt, trunk: 0.62 + u() * 0.1, at: 0.76, rx: rad, ry: rad * (0.55 + u() * 0.25), hsl: [0.22 + u() * 0.05, 0.3 + u() * 0.14, 0.15 + u() * 0.05], lumK: 1 / 1100 };
+      // (an umbrella over the top half or so of the tree, about as wide as the tree is tall)
+      const hgt = 9 + u() * 9, rad = hgt * (0.46 + u() * 0.14), ry = hgt * (0.26 + u() * 0.05);
+      return { hgt, trunk: (hgt - 1.9 * ry + 0.9) / hgt, at: 1 - ry / hgt * 0.9, rx: rad, ry,    // (the trunk up into the limbs' first fork: it stands 0.5 m into the ground)
+        hsl: [0.26 + u() * 0.05, 0.3 + u() * 0.14, 0.11 + u() * 0.04], lumK: 1 / 1100 };
     }
     case 'oak': {              // low and wide, dark olive
       const hgt = 7 + u() * 7, rad = hgt * (0.45 + u() * 0.15);   // as wide as it's tall, or wider
@@ -92,8 +94,11 @@ export function treeShape(kind, rnd = Math.random) {
       return { hgt, trunk: 0.2, at: 0.5, rx: rad, ry: hgt * (0.42 + u() * 0.12), hsl: [0.18 + u() * 0.07, 0.16 + u() * 0.14, 0.12 + u() * 0.05], lumK: 1 / 1100 };
     }
     default: {                 // eucalypt: as before
-      const hgt = 9 + u() * 16, rad = 2.2 + u() * 2.8;
-      return { hgt, trunk: 0.65, at: 0.72, rx: rad, ry: rad * (0.7 + u() * 0.4), hsl: [0.2 + u() * 0.09, 0.18 + u() * 0.14, 0.16 + u() * 0.05], lumK: 1 / 1000 };
+      // (forking at about half its height into limbs that spread: the crown about 0.6 times as
+      // wide as the tree is tall)
+      const hgt = 9 + u() * 16, rad = hgt * (0.26 + u() * 0.08), ry = rad * (0.55 + u() * 0.2);
+      return { hgt, trunk: (hgt - 2.7 * ry + 0.9) / hgt, at: 1 - ry / hgt * 0.8, rx: rad, ry,     // (the trunk up into the limbs' first fork: it stands 0.5 m into the ground)
+        hsl: [0.2 + u() * 0.09, 0.18 + u() * 0.14, 0.16 + u() * 0.05], lumK: 1 / 1000 };
     }
   }
 }
