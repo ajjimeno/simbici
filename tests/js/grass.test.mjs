@@ -17,7 +17,7 @@ assert.deepEqual(a, b);
 assert.ok(a.some((c) => c.side === 1) && a.some((c) => c.side === -1));
 assert.ok(a.every((c) => c.out >= GRASS.from && c.out <= GRASS.to + GRASS.cell && c.along >= 100 - GRASS.cell && c.along <= 200 + GRASS.cell));
 const near = a.filter((c) => c.out < 6).length, far = a.filter((c) => c.out > GRASS.to - 4.4).length;
-assert.ok(near > far * 1.3, `${near} near, ${far} far`);
+assert.ok(near > far * 1.05, `${near} near, ${far} far`);     // (a few fewer out at the edge)
 // a window that moves keeps the spots it shares with the last one
 const c = cellsNear(150, 250), key = (x) => `${x.i},${x.k},${x.side}`;
 const shared = new Set(a.map(key));

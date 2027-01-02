@@ -40,8 +40,9 @@ export function tuftColour(r, g, b, dry) {
 // The cells of the grid near distance d: for each step along the road (cell metres) and each
 // row out from it on both sides, a tuft's spot: { i (step), k (row), side, along, out, h }.
 // `h` (0..1) says where in the cell it stands and how big it is. Rows from `from` to `to` metres
-// beyond the road's edge; fewer further out (a tuft every cell near the road, one in three at
-// `to`: far ones are small on the screen and the picture's own detail takes over).
+// beyond the road's edge; a few fewer further out (a tuft every cell near the road, three in five
+// at `to`: sparse there, they stood apart on the hillside like dots; beyond, the picture's own
+// detail takes over).
 export function cellsNear(d0, d1, o = {}) {
   const { cell, from, to } = { ...GRASS, ...o };
   const out = [];
@@ -50,7 +51,7 @@ export function cellsNear(d0, d1, o = {}) {
     for (const side of [1, -1]) {
       for (let k = 0; k <= rows; k++) {
         const h = hash3(i, k, side);
-        const keep = 1 - 0.65 * (k / rows);
+        const keep = 1 - 0.4 * (k / rows);
         if (h > keep) continue;
         const j = hash3(i + 7, k, side * 3);
         out.push({ i, k, side, along: (i + j) * cell, out: from + (k + hash3(i, k + 11, side)) * cell, h: j });

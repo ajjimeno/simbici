@@ -3847,7 +3847,7 @@ export class World {
       if (gr < 0.3 + 0.5 * c.h) continue;
       const Y = surfaceY(t.mesh.geometry.attributes.position.array, t.bounds, t.segs, X, Z);
       if (!Number.isFinite(Y) || Y < a.y - 3) continue;      // (down a drop: out of sight anyway)
-      const size = 0.45 + 0.5 * c.h * (c.out < 6 ? 1 : 0.8);
+      const size = (0.45 + 0.5 * c.h * (c.out < 6 ? 1 : 0.8)) * (1 - 0.35 * Math.max(0, c.out - 10) / (GRASS.to - 10));    // (smaller toward the band's edge: it fades into the ground)
       _trafE.set(0, c.h * 6.28, 0);
       _trafM.compose(_trafV.set(X, Y - 0.03, Z), _trafQt.setFromEuler(_trafE), _pplS.set(size * 1.3, size, size * 1.3));
       im.setMatrixAt(n, _trafM);
