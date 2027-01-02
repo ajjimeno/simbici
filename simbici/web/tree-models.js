@@ -182,35 +182,75 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // share of the clumps, cards per clump, sides of a limb's tube, pieces of a limb
 const COUNTS = { hi: [1, 2, 4, 2], mid: [0.45, 1, 3, 1], lo: [0.1, 2, 3, 1] };
 
-// Eucalypt: an open crown of a few separate masses, the sky between them; long leaves hanging;
-// pale limbs forking up to each mass.
+// A curving limb through points, thinner toward its end (r0 to r1), each piece a tube.
+function bough(limbs, pts, r0, r1) {
+  for (let i = 1; i < pts.length; i++) {
+    const t0 = (i - 1) / (pts.length - 1), t1 = i / (pts.length - 1);
+    limbs.push([pts[i - 1], pts[i], r0 + (r1 - r0) * t0, r0 + (r1 - r0) * t1]);
+  }
+}
+// a limb leaving the trunk at height y0, at angle a, reaching d out and rising to y1: steeply
+// up first, then arching out (ease: how soon it turns out, 0..1); pieces: its tubes
+function arc(y0, a, d, y1, ease = 0.5, pieces = 3) {
+  const out = [];
+  for (let i = 0; i <= pieces; i++) {
+    const t = i / pieces, h = 1 - (1 - t) ** (1.6 + ease * 1.6), w = t ** (1.3 + ease);
+    out.push(V(Math.cos(a) * d * w, y0 + (y1 - y0) * h, Math.sin(a) * d * w));
+  }
+  return out;
+}
+
+// Eucalypt (river red gum, blue gum, manna gum): the trunk forks at about half its height into
+// two or three pale limbs that rise steeply and lean out, forking again; each branch ends in
+// its own clump of hanging leaves: an open crown, the sky between the clumps, wider than deep.
+// The crown's frame: y -1 is its bottom, the trunk reaches y -1.9 (trees.js: trunk).
 export function eucalyptModel(detail = 'hi') {
   const [share, cards, sides, pieces] = COUNTS[detail];
   const r = rng(11), clumps = [], limbs = [];
-  const masses = [[V(0.05, 0.45, 0.05), 0.5, 0.32], [V(-0.6, 0.1, 0.25), 0.42, 0.3], [V(0.6, 0.05, -0.25), 0.45, 0.3],
-    [V(0.1, -0.2, 0.62), 0.38, 0.26], [V(-0.2, 0.15, -0.62), 0.4, 0.28], [V(0.45, 0.62, 0.4), 0.3, 0.22]];
-  masses.forEach(([c, rx, ry], k) => {
-    mass(r, c, rx, ry, Math.max(1, Math.round(9 * share)), (detail === 'hi' ? 0.28 : detail === 'mid' ? 0.4 : 0.58) * (rx / 0.42), 0.15, clumps);
-    if (detail !== 'lo') limb(limbs, -1.0 + 0.12 * (k % 3), c, 0.042, 0.016, 0.1 + 0.1 * (k % 2), pieces);
+  const size = (rx) => (detail === 'hi' ? 0.24 : detail === 'mid' ? 0.36 : 0.55) * (rx / 0.3);
+  const np = detail === 'hi' ? 3 : 2;
+  // main limbs: [angle, height they leave the trunk, reach, top]; a leader carries the trunk on
+  // between the forks
+  const main = [[0.3, -1.9, 0.62, 0.2], [2.5, -1.9, 0.7, 0.05], [4.3, -1.45, 0.55, 0.55]];
+  if (detail !== 'lo') limbs.push([V(0, -1.9, 0), V(0, -1.45, 0), 0.03, 0.026]);
+  main.forEach(([a, y0, d, y1], k) => {
+    const pts = arc(y0, a, d, y1, 0.15, np);
+    if (detail !== 'lo') bough(limbs, pts, k === 2 ? 0.024 : 0.028, 0.011);
+    // the limb forks two-thirds of the way up: a branch off to the side, and on to the end
+    const f = pts[Math.max(1, np - 1)], side = a + (k % 2 ? 0.9 : -0.9);
+    const tip2 = V(f.x + Math.cos(side) * 0.35, y1 - 0.15 + 0.2 * (k % 2), f.z + Math.sin(side) * 0.35);
+    if (detail === 'hi') limbs.push([f, tip2, 0.014, 0.007]);
+    for (const [c, rx] of [[pts[pts.length - 1], 0.34], [tip2, 0.28]]) {
+      const cc = V(c.x * 1.05, c.y + 0.12, c.z * 1.05);
+      mass(r, cc, rx * 1.45, rx * 0.95, Math.max(1, Math.round(9 * share)), size(rx) * 1.2, 0.15, clumps);
+    }
   });
   return build(clumps, CELL.eucalypt, limbs, [0.95, 0.92, 0.86], cards, sides);
 }
 
-// Pine (stone and Aleppo pines): an umbrella of needle tufts, flat and wide, on bare limbs that
-// fork out from the trunk; seen from the road, the limbs show under it.
+// Pine (stone and Aleppo pines): a broad umbrella, domed on top and flat beneath, of lobes of
+// dense needle tufts making a lumpy outline; under it three or four thick limbs leave the trunk
+// at different heights, rise steeply and arch out, one to each outer lobe. The tufts stand half
+// upright (lying flat, they were edge-on from the road: a thin, see-through plate, an acacia's).
+// The crown's frame: the tufts from about y -0.55 up; the limbs fork from y -1, where the trunk
+// ends (trees.js: trunk).
 export function pineModel(detail = 'hi') {
   const [share, cards, sides, pieces] = COUNTS[detail];
   const r = rng(23), clumps = [], limbs = [];
-  const masses = [[V(0, 0.32, 0), 0.42, 0.2]];
-  for (let k = 0; k < 7; k++) {
-    const a = k * 0.8976 + 0.3 * Math.sin(k * 3.1), d = 0.62 + 0.12 * ((k * 5) % 3) / 2;
-    masses.push([V(Math.cos(a) * d, 0.12 + 0.12 * ((k * 3) % 2), Math.sin(a) * d), 0.34, 0.17]);
+  const size = (rx) => (detail === 'hi' ? 0.3 : detail === 'mid' ? 0.42 : 0.6) * (rx / 0.34);
+  const np = detail === 'hi' ? 3 : 1;      // (further, straight limbs: too small to see them bend)
+  const masses = [[V(0.05, 0.42, -0.05), 0.48, 0.42]];
+  const lobes = [[0.2, 0.62, 0.05], [1.5, 0.55, 0.2], [2.6, 0.66, 0.0], [3.7, 0.5, 0.18], [4.9, 0.6, 0.06]];
+  for (const [a, d, y] of lobes) masses.push([V(Math.cos(a) * d, y, Math.sin(a) * d), 0.4, 0.36]);
+  masses.forEach(([c, rx, ry]) => mass(r, c, rx, ry, Math.max(1, Math.round(11 * share)), size(rx), 0.5, clumps, -0.3));
+  if (detail !== 'lo') {
+    const starts = [-1.0, -0.85, -1.0, -0.7, -0.9];
+    limbs.push([V(0, -1.0, 0), V(0, -0.7, 0), 0.03, 0.026]);       // the trunk on, between the forks
+    lobes.forEach(([a, d, y], k) => {
+      if (k === 3 && detail !== 'hi') return;
+      bough(limbs, arc(starts[k], a, d * 0.8, y - 0.25, 0.55, np), 0.026, 0.01);
+    });
   }
-  masses.forEach(([c, rx, ry], k) => {
-    // (the umbrella: dense, domed above, flat beneath)
-    mass(r, c, rx, ry, Math.max(1, Math.round(6 * share)), (detail === 'hi' ? 0.36 : detail === 'mid' ? 0.47 : 0.66) * (rx / 0.34), 0.85, clumps, 0.08);
-    if (detail !== 'lo') limb(limbs, -1.1 + 0.15 * (k % 3), c, 0.05, 0.018, 0.3, pieces);
-  });
   return build(clumps, CELL.pine, limbs, [0.45, 0.27, 0.18], cards, sides);
 }
 
