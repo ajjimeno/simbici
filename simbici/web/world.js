@@ -47,6 +47,7 @@ import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } fr
 import { Traffic, Passing, passOffset, trafficAt, oncoming, CYCLIST_GAP, CYCLISTS_SHOWN, CYCLISTS_NEAR } from './traffic.js';
 import { pavementPeople, summitFans, personAt, personMesh, hairOf, buildOf, PERSON, SHIRTS, TROUSERS, SKIN, HAIRS } from './people.js';
 import { parkedCars, parkedOnRoute, carMesh, carTypeOf, CAR_COLOURS, CAR_LEN } from './cars.js';
+import { GRASS, cellsNear, grassiness, tuftColour, hash3 } from './grass.js';
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
 import { treeRegion, treeMix, pickKind, seaKind, seaCover, treeShape, CONE, groundDryness, bushShape, BUSH_BAND, leafOff, DECIDUOUS } from './trees.js';
 import { mergeGeometries } from './vendor/jsm/utils/BufferGeometryUtils.js';
@@ -3715,6 +3716,101 @@ export class World {
     for (const m of this.birdMesh) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; }
   }
 
+  // Grass tufts beside the road near the rider (grass.js): on the spots of a grid along the road
+  // where the near tile's picture shows grass, in its colour; a few times a second as the rider
+  // moves. Medium and high quality (with shadows), not in towns, not in previews.
+  updateGrass(dt) {
+    const g = this.geo;
+    const off = !g || this.preview || !(this.q.shadows > 0) || this.grassOn === false;
+    if (off) { if (this.grassMesh) this.grassMesh.visible = false; return; }
+    this.grassT = (this.grassT || 0) + dt;
+    if (this.grassT < 0.4 && this.grassMesh?.visible) return;
+    this.grassT = 0;
+    if (!this.grassMesh) {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+      const x = c.getContext('2d');
+      let seed = 5; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      for (let i = 0; i < 70; i++) {            // blades: tapering, leaning, darker at the base; wide (thin
+        // ones would fall under the alpha test once the texture is small on the screen)
+        const bx = 12 + rnd() * 104, top = 6 + rnd() * 70, lean = (rnd() - 0.5) * 44, w = 4 + rnd() * 5;
+        const gr = x.createLinearGradient(0, 128, 0, top);
+        const v = 150 + rnd() * 105;
+        gr.addColorStop(0, `rgb(${v * 0.3},${v * 0.3},${v * 0.3})`); gr.addColorStop(1, `rgb(${v},${v},${v * 0.92})`);
+        x.fillStyle = gr; x.beginPath();
+        x.moveTo(bx - w, 128); x.quadraticCurveTo(bx + lean * 0.4, (128 + top) / 2, bx + lean, top); x.lineTo(bx + w, 128); x.fill();
+      }
+      const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+      tex.generateMipmaps = false; tex.minFilter = THREE.LinearFilter;     // (mipmaps would thin the blades away)
+      const pos = [], uv = [], nor = [];
+      for (let k = 0; k < 3; k++) {             // three upright quads crossed at 60°, 1 m wide and tall
+        const a = k * Math.PI / 3, dx = Math.cos(a) * 0.5, dz = Math.sin(a) * 0.5;
+        // each face twice, wound both ways, all lit from above: DoubleSide would turn the back's
+        // normal down (unlit, black)
+        pos.push(-dx, 0, -dz, dx, 0, dz, dx, 1, dz, -dx, 0, -dz, dx, 1, dz, -dx, 1, -dz);
+        pos.push(-dx, 0, -dz, dx, 1, dz, dx, 0, dz, -dx, 0, -dz, -dx, 1, -dz, dx, 1, dz);
+        uv.push(0, 0, 1, 0, 1, 1, 0, 0, 1, 1, 0, 1, 0, 0, 1, 1, 1, 0, 0, 0, 0, 1, 1, 1);
+        // each side's normal half up, half out of its face: one side of a tuft catches the sun,
+        // the other is in its own shade, as blades are (straight up, they were lit as the ground
+        // is, the ground's colour, and could not be told from it)
+        const nx = Math.sin(a) * 0.8, nz = -Math.cos(a) * 0.8, ny = 0.6;
+        for (let v = 0; v < 6; v++) nor.push(nx, ny, nz);
+        for (let v = 0; v < 6; v++) nor.push(-nx, ny, -nz);
+      }
+      const geom = new THREE.BufferGeometry();
+      geom.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      geom.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geom.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+      const mat = new THREE.MeshLambertMaterial({ map: tex, alphaTest: 0.5 });
+      // its own shader (the clouds' shadows drift over it, as over the ground): left to the
+      // default key, it could share a program another patched Lambert material had compiled, and
+      // was not drawn
+      mat.onBeforeCompile = (sh) => cloudShadow(sh);
+      mat.customProgramCacheKey = () => 'grass-tufts';
+      const im = new THREE.InstancedMesh(geom, mat, GRASS.max);
+      im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(GRASS.max * 3), 3);
+      im.frustumCulled = false; im.count = 0;
+      this.scene.add(im); this.grassMesh = im;
+    }
+    const im = this.grassMesh, town = this.town, dry = this.dryU ? this.dryU.value : 0;
+    const P = _trafP, Q = _trafQ;
+    let n = 0;
+    for (const c of cellsNear(Math.max(0, this.dist - GRASS.behind), Math.min(g.length, this.dist + GRASS.ahead))) {
+      if (n >= GRASS.max) break;
+      if (c.along < 0 || c.along > g.length - 1) continue;
+      const i = g.index(c.along);
+      if (g.bridge[i]) continue;
+      const a = g.at(c.along, P), q = g.at(c.along + 1, Q);
+      let dx = q.x - a.x, dz = q.z - a.z; const L = Math.hypot(dx, dz) || 1; dx /= L; dz /= L;
+      const off = g.half[i] + c.out, X = a.x + dz * c.side * off, Z = a.z - dx * c.side * off;
+      if (town?.size && town.has(X, Z)) continue;
+      const [tx, ty] = this.origin.tileAt(X, Z, NEAR_Z), t = this.near.get(`${tx},${ty}`);
+      if (!t || !t.img || !t.bounds || !t.mesh) continue;
+      const b = t.bounds, W = t.img.width;
+      // (the picture's pixels, read again when a sharper picture replaces it: read at the new size
+      // from the old one's, every spot fell outside it and the grass went)
+      if (t.grassImg !== t.img) { t.grassPx = t.img.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, W, W).data; t.grassImg = t.img; }
+      const px = Math.min(W - 1, Math.max(0, Math.floor((X - b.x0) * W / (b.x1 - b.x0))));
+      const py = Math.min(W - 1, Math.max(0, Math.floor((Z - b.z0) * W / (b.z1 - b.z0))));
+      const o = 4 * (py * W + px), R = t.grassPx[o], G = t.grassPx[o + 1], B = t.grassPx[o + 2];
+      const gr = grassiness(R, G, B);
+      if (gr < 0.3 + 0.5 * c.h) continue;
+      const Y = surfaceY(t.mesh.geometry.attributes.position.array, t.bounds, t.segs, X, Z);
+      if (!Number.isFinite(Y) || Y < a.y - 3) continue;      // (down a drop: out of sight anyway)
+      const size = 0.45 + 0.5 * c.h * (c.out < 6 ? 1 : 0.8);
+      _trafE.set(0, c.h * 6.28, 0);
+      _trafM.compose(_trafV.set(X, Y - 0.03, Z), _trafQt.setFromEuler(_trafE), _pplS.set(size * 1.3, size, size * 1.3));
+      im.setMatrixAt(n, _trafM);
+      const [cr, cg, cb] = tuftColour(R, G, B, dry);
+      // the tips bleached lighter than the ground they stand on (from above, the picture averages
+      // the blades with the shade between them), some tufts paler, some greener
+      const lift = (1.6 + 0.5 * c.h) * 2.2, v = hash3(c.i, c.k, 17 * c.side);     // (× 2.2: this sky lights a plain Lambert dimly, as leafShader's × 2.6 makes up for the leaves)
+      im.instanceColor.setXYZ(n, cr * lift * (0.95 + 0.1 * v), cg * lift, cb * lift * (0.75 + 0.2 * v));
+      n++;
+    }
+    im.count = n; im.visible = n > 0;
+    im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true;
+  }
+
   updatePeople(dt) {
     const g = this.geo, list = this.people || [], fans = this.fans || [];
     if (!(list.length || fans.length) || this.peopleOn === false || this.preview) { if (this.peopleMesh) for (const m of Object.values(this.peopleMesh)) m.visible = false; return; }
@@ -4800,6 +4896,7 @@ export class World {
       this.updateTraffic(dt);
       this.updateCyclists(dt);
       this.updatePeople(dt);
+      this.updateGrass(dt);
       this.updateBirds(dt);
       if (this.ghostOn && this.ghost) {
         this.ghostDist += this.ghostSpeed * dt + (this.ghostTarget - this.ghostDist) * Math.min(1, dt * 1.5);
