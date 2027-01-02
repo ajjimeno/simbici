@@ -582,6 +582,8 @@ export function addBuilding(m, b, ring0, base, opts = {}) {
       m.tri(a0, b1, a1, wallRgb, winCell, uA, uB1, uA1, out);
     }
     if (shopHere) shopFront(m, A, B, len, out, bottom, base, base + lh, wallRgb, plainCell, sideOccl, b.sh, hh, opts.gap ?? Infinity);
+    if (i === door && region === 'med' && BALCONY_KINDS.has(k) && levels >= 3 && lh >= 2.6 && lh <= 4 && len >= 5
+      && look.wall !== 'glass' && look.wall !== 'metal') balconies(m, A, B, len, out, base, lh, levels, bays, wallRgb, plainCell, hh, opts.gap ?? Infinity);
     if (i === door && theatre) theatreFront(m, A, B, len, out, base, top, wallRgb, sideOccl, hh, opts.gap ?? Infinity);
     m.occl = [foot, 1e4];
     // above the eaves, up to the roof line
@@ -676,6 +678,51 @@ export function addBuilding(m, b, ring0, base, opts = {}) {
   }
   return { shape: plan.shape, rh: plan.rh || 0, levels, lh, eave: top, ridge, wall: look.wall, roof: look.roof, info,
     roofV: [roofFrom, roofTo], roofMapped: !!safeColour(b.rc) };
+}
+
+// Balconies on a Mediterranean block of flats, on the street side: on every floor but the
+// ground, a slab 0.9 m deep (less over a narrow pavement) with a solid parapet a metre high,
+// one a window bay, or (a building in three) one run along the whole floor. Solid parapets,
+// in the wall's colour a shade lighter, a dark band for the rail's shadow: the usual
+// Spanish block; seen from the road, their depth and the shade under them are what the flat
+// facade missed. gap: metres from the building to the road's edge.
+export const BALCONY_KINDS = new Set(['apartments', 'residential', 'yes', 'dormitory']);
+export function balconyPlan(len, bays, levels, lh, hh, gap) {
+  const depth = Math.min(0.9, gap - 0.4);
+  if (!(depth >= 0.5)) return [];
+  const run = hh % 3 === 0, bw = len / bays, out = [];
+  for (let f = 1; f < levels; f++) {
+    const y = f * lh - 0.15;
+    if (run) out.push({ t0: 0.3 / len, t1: 1 - 0.3 / len, y, depth });
+    else for (let j = 0; j < bays; j++) {
+      if (bays > 2 && (j + f + hh) % 5 === 0) continue;       // (a few bays without one)
+      const mid = (j + 0.5) / bays, half = Math.min(bw * 0.42, 1.6) / len;
+      out.push({ t0: mid - half, t1: mid + half, y, depth });
+    }
+  }
+  return out;
+}
+function balconies(m, A, B, len, out, base, lh, levels, bays, rgb, plainCell, hh, gap) {
+  const slab = rgb.map((v) => Math.min(1, v * 1.06)), under = rgb.map((v) => v * 0.55), band = rgb.map((v) => v * 0.7);
+  const P = (t, y, d) => [A[0] + (B[0] - A[0]) * t + out[0] * d, base + y, A[1] + (B[1] - A[1]) * t + out[2] * d];
+  const uv = [0.002, 0.002];
+  const ux = (B[0] - A[0]) / len, uz = (B[1] - A[1]) / len;
+  // (wound to face n: the facade's material draws front faces only)
+  const quad = (a, b, c, d, col, n) => {
+    const e1 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], e2 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    const x = e1[1] * e2[2] - e1[2] * e2[1], y = e1[2] * e2[0] - e1[0] * e2[2], z = e1[0] * e2[1] - e1[1] * e2[0];
+    if (x * n[0] + y * n[1] + z * n[2] < 0) [b, d] = [d, b];
+    m.tri(a, b, c, col, plainCell, uv, uv, uv, n); m.tri(a, c, d, col, plainCell, uv, uv, uv, n);
+  };
+  for (const { t0, t1, y, depth } of balconyPlan(len, bays, levels, lh, hh, gap)) {
+    const y1 = y + 0.15, yr = y1 + 1.0;
+    quad(P(t0, y, 0), P(t0, y, depth), P(t1, y, depth), P(t1, y, 0), under, [0, -1, 0]);            // the slab's underside, in shade
+    quad(P(t0, y, depth), P(t0, y1, depth), P(t1, y1, depth), P(t1, y, depth), slab, out);            // its edge
+    quad(P(t0, y1, depth), P(t0, yr - 0.12, depth), P(t1, yr - 0.12, depth), P(t1, y1, depth), slab, out);   // the parapet
+    quad(P(t0, yr - 0.12, depth), P(t0, yr, depth), P(t1, yr, depth), P(t1, yr - 0.12, depth), band, out);  // its rail
+    quad(P(t0, y, 0), P(t0, yr, 0), P(t0, yr, depth), P(t0, y, depth), slab, [-ux, 0, -uz]);          // the ends
+    quad(P(t1, y, depth), P(t1, yr, depth), P(t1, yr, 0), P(t1, y, 0), slab, [ux, 0, uz]);
+  }
 }
 
 // A shop front along the side A-B (outward `out`): the wall below the ground, the ground

@@ -372,3 +372,13 @@ console.log('ok: floor at the front');
   assert.notEqual(sig('au'), sig('other'));
   console.log('ok: regional facades');
 }
+
+// balconies: on floors 1.., none over a narrow pavement, a run per floor or one a bay
+{
+  const { balconyPlan } = await import('../../simbici/web/buildings.js');
+  const each = balconyPlan(20, 6, 5, 3, 7, 5), run = balconyPlan(20, 6, 5, 3, 9, 5);
+  assert.ok(each.length > 12 && each.every((b) => b.y > 2 && b.t0 > 0 && b.t1 < 1 && b.t1 > b.t0 && b.depth <= 0.9), JSON.stringify(each[0]));
+  assert.equal(run.length, 4);
+  assert.equal(balconyPlan(20, 6, 5, 3, 9, 0.6).length, 0);
+  console.log('balconies ok');
+}
