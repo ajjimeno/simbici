@@ -1,0 +1,229 @@
+{
+ "broadleaf": {
+  "beech-017": {
+   "porosity": 0.02,
+   "solidity": 0.941,
+   "rough": 1.919,
+   "lumcv": 0.516,
+   "rows": 108
+  },
+  "lime-318": {
+   "porosity": 0.02,
+   "solidity": 0.914,
+   "rough": 1.957,
+   "lumcv": 0.671,
+   "rows": 107
+  },
+  "syc-409": {
+   "porosity": 0.006,
+   "solidity": 0.973,
+   "rough": 1.681,
+   "lumcv": 0.865,
+   "rows": 107
+  },
+  "syc-411": {
+   "porosity": 0.015,
+   "solidity": 0.877,
+   "rough": 1.818,
+   "lumcv": 0.682,
+   "rows": 107
+  },
+  "syc-412": {
+   "porosity": 0.085,
+   "solidity": 0.909,
+   "rough": 2.068,
+   "lumcv": 0.399,
+   "rows": 107
+  },
+  "syc-426": {
+   "porosity": 0.039,
+   "solidity": 0.947,
+   "rough": 1.683,
+   "lumcv": 0.511,
+   "rows": 107
+  },
+  "syc-444": {
+   "porosity": 0.059,
+   "solidity": 0.941,
+   "rough": 1.888,
+   "lumcv": 0.648,
+   "rows": 107
+  },
+  "lime-338": {
+   "porosity": 0.202,
+   "solidity": 0.797,
+   "rough": 2.036,
+   "lumcv": 0.59,
+   "rows": 107
+  },
+  "lime-343": {
+   "porosity": 0.041,
+   "solidity": 0.902,
+   "rough": 1.906,
+   "lumcv": 0.683,
+   "rows": 107
+  }
+ },
+ "oak": {
+  "oak-181": {
+   "porosity": 0.068,
+   "solidity": 0.887,
+   "rough": 1.88,
+   "lumcv": 0.467,
+   "rows": 82
+  },
+  "oak-187": {
+   "porosity": 0.062,
+   "solidity": 0.921,
+   "rough": 1.724,
+   "lumcv": 0.473,
+   "rows": 107
+  },
+  "holm-122": {
+   "porosity": 0.033,
+   "solidity": 0.891,
+   "rough": 1.811,
+   "lumcv": 0.282,
+   "rows": 107
+  },
+  "holm-131": {
+   "porosity": 0.026,
+   "solidity": 0.951,
+   "rough": 1.645,
+   "lumcv": 0.704,
+   "rows": 107
+  },
+  "holm-144": {
+   "porosity": 0.021,
+   "solidity": 0.909,
+   "rough": 1.757,
+   "lumcv": 0.675,
+   "rows": 107
+  },
+  "holm-150": {
+   "porosity": 0.049,
+   "solidity": 0.921,
+   "rough": 1.752,
+   "lumcv": 0.87,
+   "rows": 82
+  }
+ },
+ "pine": {
+  "pinei-376": {
+   "porosity": 0.228,
+   "solidity": 0.844,
+   "rough": 2.098,
+   "lumcv": 0.518,
+   "rows": 94
+  },
+  "pinei-380": {
+   "porosity": 0.074,
+   "solidity": 0.923,
+   "rough": 1.807,
+   "lumcv": 0.4,
+   "rows": 107
+  },
+  "pinei-382": {
+   "porosity": 0.007,
+   "solidity": 0.945,
+   "rough": 1.635,
+   "lumcv": 0.492,
+   "rows": 107
+  },
+  "pinei-383": {
+   "porosity": 0.009,
+   "solidity": 0.948,
+   "rough": 1.641,
+   "lumcv": 0.71,
+   "rows": 108
+  },
+  "pinei-390": {
+   "porosity": 0.017,
+   "solidity": 0.931,
+   "rough": 1.666,
+   "lumcv": 0.667,
+   "rows": 107
+  },
+  "pinei-392": {
+   "porosity": 0.016,
+   "solidity": 0.958,
+   "rough": 1.605,
+   "lumcv": 0.481,
+   "rows": 107
+  },
+  "pinei-369": {
+   "porosity": 0.044,
+   "solidity": 0.833,
+   "rough": 2.172,
+   "lumcv": 0.659,
+   "rows": 107
+  },
+  "alep-221": {
+   "porosity": 0.092,
+   "solidity": 0.743,
+   "rough": 3.359,
+   "lumcv": 0.549,
+   "rows": 107
+  },
+  "alep-207": {
+   "porosity": 0.034,
+   "solidity": 0.906,
+   "rough": 1.746,
+   "lumcv": 0.528,
+   "rows": 107
+  }
+ },
+ "eucalypt": {
+  "gum-106": {
+   "porosity": 0.119,
+   "solidity": 0.834,
+   "rough": 2.064,
+   "lumcv": 0.323,
+   "rows": 107
+  },
+  "gum-108": {
+   "porosity": 0.116,
+   "solidity": 0.859,
+   "rough": 1.965,
+   "lumcv": 0.483,
+   "rows": 108
+  },
+  "gumb-295": {
+   "porosity": 0.053,
+   "solidity": 0.935,
+   "rough": 2.134,
+   "lumcv": 0.488,
+   "rows": 108
+  },
+  "gumb-298": {
+   "porosity": 0.109,
+   "solidity": 0.966,
+   "rough": 1.794,
+   "lumcv": 0.461,
+   "rows": 107
+  }
+ },
+ "conifer": {
+  "fir-078": {
+   "porosity": 0.179,
+   "solidity": 0.683,
+   "rough": 3.337,
+   "lumcv": 0.658,
+   "rows": 107
+  },
+  "fir-083": {
+   "porosity": 0.072,
+   "solidity": 0.783,
+   "rough": 3.075,
+   "lumcv": 0.385,
+   "rows": 107
+  },
+  "fir-064": {
+   "porosity": 0.113,
+   "solidity": 0.529,
+   "rough": 4.409,
+   "lumcv": 0.545,
+   "rows": 107
+  }
+ }
+}

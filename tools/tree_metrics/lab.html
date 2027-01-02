@@ -1,0 +1,42 @@
+<!DOCTYPE html><html><head><style>body{margin:0}canvas{display:block}</style>
+<script type="importmap">{ "imports": { "three": "/static/vendor/three.module.min.js" } }</script></head>
+<body><script type="module">
+import * as THREE from 'three';
+import { LEAFY_MODELS, leafAtlas, leafShader, trunkPose, barkTexture, stockingColours } from '/static/tree-models.js';
+import { treeShape } from '/static/trees.js';
+const Q = new URLSearchParams(location.search), kind = Q.get('kind') || 'pine', one = Q.has('one') ? +Q.get('one') : -1;
+const W = 960, H = 600;
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(W, H); r.shadowMap.enabled = true;
+document.body.appendChild(r.domElement);
+const sc = new THREE.Scene(); sc.background = new THREE.Color(0.62, 0.74, 0.88);
+sc.add(new THREE.HemisphereLight(0xbfd4ee, 0x5a5040, 1.3));
+const sun = new THREE.DirectionalLight(0xfff2dd, 2.4); sun.position.set(-40, 60, 30); sun.castShadow = true;
+Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, far: 200 }); sun.shadow.mapSize.set(2048, 2048); sc.add(sun);
+const g = new THREE.Mesh(new THREE.PlaneGeometry(400, 400), new THREE.MeshLambertMaterial({ color: 0x8a7a52 })); g.rotation.x = -Math.PI / 2; g.receiveShadow = true; if (one < 0) sc.add(g);
+let seed = 3; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const mat = new THREE.MeshLambertMaterial({ map: leafAtlas(), alphaTest: 0.5, side: THREE.DoubleSide, vertexColors: true });
+mat.onBeforeCompile = (sh) => leafShader(sh);
+const trunkG = new THREE.CylinderGeometry(0.08, 0.3, 1, 7, 4, true).translate(0, 0.5, 0);
+{ const P = trunkG.attributes.position; for (let i = 0; i < P.count; i++) if (P.getY(i) < 0.01) { P.setX(i, P.getX(i) * 1.35); P.setZ(i, P.getZ(i) * 1.35); } }
+trunkG.setAttribute('color', new THREE.BufferAttribute(stockingColours(trunkG.attributes.position), 3));
+const tmat = new THREE.MeshLambertMaterial({ map: barkTexture(kind), vertexColors: kind === 'eucalypt' });
+const crownG = LEAFY_MODELS[kind]('hi');
+const spots = [[-17, -8], [-5, -22], [7, -12], [20, -26], [-28, -34], [32, -40]];
+let camH = 8, camD = 30;
+spots.forEach(([X, Z], si) => {
+  const sh = treeShape(kind, rnd), tp = trunkPose(kind, sh.hgt, rnd);
+  if (one >= 0) { if (si !== one) { rnd(); return; } X = 0; Z = 0; camH = sh.hgt * 0.58; camD = Math.max(sh.hgt * 1.2, sh.rx * 2.6); }
+  const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), rnd() * 6.28);
+  const lx = Math.cos(tp.dir), lz = Math.sin(tp.dir), th = sh.hgt * sh.trunk;
+  const qt = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(lz, 0, -lx), tp.lean).multiply(q);
+  const t = new THREE.Mesh(trunkG, tmat); t.position.set(X, -0.5, Z); t.quaternion.copy(qt); t.scale.set(tp.girth, th, tp.girth); t.castShadow = true; sc.add(t);
+  const off = Math.sin(tp.lean) * th;
+  const im = new THREE.InstancedMesh(crownG, mat, 1); im.castShadow = true; im.receiveShadow = Q.has("self");
+  im.setMatrixAt(0, new THREE.Matrix4().compose(new THREE.Vector3(X + lx * off, sh.hgt * (sh.at ?? sh.base), Z + lz * off), q, new THREE.Vector3(sh.rx, sh.ry, sh.rx)));
+  im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(new THREE.Color().setHSL(...sh.hsl).toArray()), 3);
+  sc.add(im);
+});
+const cam = new THREE.PerspectiveCamera(55, W / H, 0.5, 800); if (one >= 0) { cam.position.set(0, camH, camD); cam.lookAt(0, camH, 0); } else { cam.position.set(0, 1.7, 16); cam.lookAt(0, 8, -15); }
+r.render(sc, cam); window.done = true;
+window.onerror = (e) => { window.err = e; };
+</script></body></html>

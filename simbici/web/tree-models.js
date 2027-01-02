@@ -31,9 +31,10 @@ export function leafAtlas() {
   let seed = 7;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
   const shade = (l, a = 1) => { const v = Math.round(l * 255); return `rgba(${Math.round(v * 0.96)},${v},${Math.round(v * 0.88)},${a})`; };
-  // 0: eucalyptus: thin twigs drooping from the top, long sickle-shaped leaves hanging off them
+  // 0: eucalyptus: thin twigs drooping from the top, long sickle-shaped leaves hanging off them,
+  // nine twigs, few leaves missing (six, and a quarter missing: photos of gums are denser)
   g.save(); g.beginPath(); g.rect(0, 0, H, H); g.clip();
-  for (let t = 0; t < 6; t++) {
+  for (let t = 0; t < 9; t++) {
     let x = 20 + rnd() * 216, y = 6 + rnd() * 30;
     const dx = (rnd() - 0.5) * 1.4;
     g.strokeStyle = 'rgba(120,105,90,1)'; g.lineWidth = 2;
@@ -41,10 +42,10 @@ export function leafAtlas() {
       const nx = x + dx * 22 + (rnd() - 0.5) * 10, ny = y + 22 + rnd() * 6;
       g.beginPath(); g.moveTo(x, y); g.lineTo(nx, ny); g.stroke();
       for (const side of [-1, 1]) {
-        if (rnd() < 0.25) continue;
+        if (rnd() < 0.1) continue;
         const L = 34 + rnd() * 30, W = 5 + rnd() * 4, a = Math.PI / 2 + side * (0.25 + rnd() * 0.45);
         g.save(); g.translate(nx, ny); g.rotate(a - Math.PI / 2);
-        g.fillStyle = shade(0.62 + rnd() * 0.33);
+        g.fillStyle = shade(0.7 + rnd() * 0.25);
         g.beginPath(); g.moveTo(0, 0); g.quadraticCurveTo(W * 1.4, L * 0.45, side * 3, L); g.quadraticCurveTo(-W * 0.6, L * 0.5, 0, 0); g.fill();
         g.restore();
       }
@@ -59,17 +60,22 @@ export function leafAtlas() {
     const cx = H + 30 + rnd() * 196, cy = 30 + rnd() * 196, n = 40 + Math.floor(rnd() * 30);
     for (let i = 0; i < n; i++) {
       const a = rnd() * Math.PI * 2, L = 14 + rnd() * 26;
-      g.strokeStyle = shade(0.5 + rnd() * 0.42); g.lineWidth = 1.6 + rnd();
+      g.strokeStyle = shade(0.36 + rnd() * 0.6); g.lineWidth = 1.6 + rnd();
       g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + Math.cos(a) * L, cy + Math.sin(a) * L * 0.8); g.stroke();
     }
   }
   g.restore();
-  // 2: broad leaves: overlapping ovals with a darker vein
+  // 2: broad leaves: overlapping ovals with a darker vein, in a round spray, dense in the middle
+  // and ragged at its edge, the corners empty (filling the square, a crown's cards showed as
+  // boxes: straight edges, square corners against the sky)
   g.save(); g.beginPath(); g.rect(0, H, H, H); g.clip();
-  for (let k = 0; k < 220; k++) {
-    const x = 14 + rnd() * 228, y = H + 14 + rnd() * 228, L = 12 + rnd() * 9;
+  // (small and many: at 11 to 19 px a leaf was a blob the size of a hand from the road; photos'
+  // crowns have a fine texture)
+  for (let k = 0; k < 560; k++) {
+    const a = rnd() * Math.PI * 2, d = 112 * Math.pow(rnd(), 0.65);
+    const x = H / 2 + Math.cos(a) * d, y = H + H / 2 + Math.sin(a) * d, L = 6 + rnd() * 5;
     g.save(); g.translate(x, y); g.rotate(rnd() * Math.PI * 2);
-    const l = 0.55 + rnd() * 0.4;
+    const l = 0.3 + rnd() * 0.68;      // (leaves in sun and in shade: photos' light-and-shade spread)
     g.fillStyle = shade(l); g.beginPath(); g.ellipse(0, 0, L, L * 0.55, 0, 0, Math.PI * 2); g.fill();
     g.strokeStyle = shade(l * 0.8); g.lineWidth = 1; g.beginPath(); g.moveTo(-L, 0); g.lineTo(L, 0); g.stroke();
     g.restore();
@@ -94,10 +100,10 @@ const rng = (seed) => () => { seed = (seed * 16807) % 2147483647; return seed / 
 // the atlas, limbs from the trunk's top to the masses, and how many cards a clump gets.
 // cy: the height of the crown's middle, which the normals point out from (the cones stand on
 // y 0; the others are about y 0)
-function build(clumps, cell, limbs, bark, cardsPer, sides = 4, cy = 0) {
+function build(clumps, cell, limbs, bark, cardsPer, sides = 4, cy = 0, inner = 0.42, lift = 0.35) {
   const pos = [], nor = [], uv = [], col = [], leaf = [], idx = [];
   const u0 = (cell % 2) * 0.5, v0 = cell < 2 ? 0.5 : 0;     // (uv: v up; the canvas's row 0 is the top)
-  const quad = (p, a, b, n, k, shadeAt) => {
+  const quad = (p, a, b, n, k, shadeAt, lit = 1) => {
     const base = pos.length / 3;
     const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
     const rot = k % 4;
@@ -110,7 +116,7 @@ function build(clumps, cell, limbs, bark, cardsPer, sides = 4, cy = 0) {
       const o = new THREE.Vector3(x, (y - cy) * 1.4, z);
       const m = o.length() || 1;
       nor.push(...n(o.divideScalar(m)));
-      const g = shadeAt(x, y, z);
+      const g = shadeAt(x, y, z) * lit;
       col.push(g, g, g); leaf.push(1);
     }
     idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
@@ -120,9 +126,9 @@ function build(clumps, cell, limbs, bark, cardsPer, sides = 4, cy = 0) {
   for (const c of clumps) { ylo = Math.min(ylo, c.p.y - c.s); yhi = Math.max(yhi, c.p.y + c.s); rmax = Math.max(rmax, Math.hypot(c.p.x, c.p.z) + c.s); }
   const shadeAt = (x, y, z) => {
     const up = (y - ylo) / Math.max(1e-6, yhi - ylo), out = Math.min(1, Math.hypot(x, z) / Math.max(0.2, rmax));
-    return Math.min(1.05, 0.42 + 0.4 * up + 0.28 * out);
+    return Math.min(1.05, inner + (0.82 - inner) * up + 0.28 * out);     // (inner: the darkest, low inside)
   };
-  const normalOut = (o) => { const v = new THREE.Vector3(o.x, o.y + 0.35, o.z).normalize(); return [v.x, v.y, v.z]; };
+  const normalOut = (o) => { const v = new THREE.Vector3(o.x, o.y + lift, o.z).normalize(); return [v.x, v.y, v.z]; };
   const r = rng(91);
   let k = 0;
   for (const c of clumps) {
@@ -132,7 +138,7 @@ function build(clumps, cell, limbs, bark, cardsPer, sides = 4, cy = 0) {
       const tilt = c.flat * (Math.PI / 2 - 0.35) + (r() - 0.5) * 0.5;     // 0: upright (hanging leaves), ~1.2: lying
       const a = new THREE.Vector3(Math.cos(yaw), 0, Math.sin(yaw)).multiplyScalar(c.s);
       const b = new THREE.Vector3(-Math.sin(yaw) * Math.sin(tilt), Math.cos(tilt), Math.cos(yaw) * Math.sin(tilt)).multiplyScalar(c.s);
-      quad(c.p, a, b, normalOut, k, shadeAt);
+      quad(c.p, a, b, normalOut, k, shadeAt, c.lit ?? 1);
     }
   }
   // limbs: open five-sided tapered tubes, bark from the atlas, the bark colour in the vertex colour
@@ -174,7 +180,10 @@ function mass(r, c, rx, ry, n, s, f, out, floor = -Infinity) {
     let x, y, z, L;
     do { x = r() * 2 - 1; y = r() * 2 - 1; z = r() * 2 - 1; L = Math.hypot(x, y, z); } while (L > 1 || L < 1e-3);
     const k = (0.45 + 0.55 * L) / L;       // more at the outside, where the light is
-    out.push({ p: new THREE.Vector3(c.x + x * rx * k, Math.max(floor, c.y + y * ry * k), c.z + z * rx * k), s: s * (0.8 + r() * 0.4), flat: f });
+    // each clump lit on its top and outside, in shade under and inside it: the crown lumpy in
+    // light and shade, as in photos (lit all alike, it was flat)
+    const lit = Math.min(1, 0.1 + 0.6 * L * k + 0.5 * y * k);
+    out.push({ p: new THREE.Vector3(c.x + x * rx * k, Math.max(floor, c.y + y * ry * k), c.z + z * rx * k), s: s * (0.8 + r() * 0.4), flat: f, lit: Math.max(0.12, lit) });
   }
 }
 
@@ -211,21 +220,24 @@ export function eucalyptModel(detail = 'hi') {
   const np = detail === 'hi' ? 3 : 2;
   // main limbs: [angle, height they leave the trunk, reach, top]; a leader carries the trunk on
   // between the forks
-  const main = [[0.3, -1.9, 0.62, 0.2], [2.5, -1.9, 0.7, 0.05], [4.3, -1.45, 0.55, 0.55]];
+  const main = [[0.3, -1.9, 0.8, 0.2], [2.5, -1.9, 0.88, 0.05], [4.3, -1.45, 0.66, 0.55]];
   if (detail !== 'lo') limbs.push([V(0, -1.9, 0), V(0, -1.45, 0), 0.03, 0.026]);
   main.forEach(([a, y0, d, y1], k) => {
     const pts = arc(y0, a, d, y1, 0.15, np);
     if (detail !== 'lo') bough(limbs, pts, k === 2 ? 0.024 : 0.028, 0.011);
     // the limb forks two-thirds of the way up: a branch off to the side, and on to the end
     const f = pts[Math.max(1, np - 1)], side = a + (k % 2 ? 0.9 : -0.9);
-    const tip2 = V(f.x + Math.cos(side) * 0.35, y1 - 0.15 + 0.2 * (k % 2), f.z + Math.sin(side) * 0.35);
+    const tip2 = V(f.x + Math.cos(side) * 0.45, y1 - 0.15 + 0.2 * (k % 2), f.z + Math.sin(side) * 0.45);
     if (detail === 'hi') limbs.push([f, tip2, 0.014, 0.007]);
-    for (const [c, rx] of [[pts[pts.length - 1], 0.34], [tip2, 0.28]]) {
+    // leaves at the ends of the branches, and (photos: the crown half the tree's height, dense)
+    // down the limb from its fork
+    for (const [c, rx, n] of [[pts[pts.length - 1], 0.36, 9], [tip2, 0.3, 8], [pts[1], 0.3, detail === 'hi' ? 6 : 3]]) {
       const cc = V(c.x * 1.05, c.y + 0.12, c.z * 1.05);
-      mass(r, cc, rx * 1.45, rx * 0.95, Math.max(1, Math.round(9 * share)), size(rx) * 1.2, 0.15, clumps);
+      mass(r, cc, rx * 1.5, rx * 1.05, Math.max(1, Math.round(n * share)), size(rx) * 1.4, 0.15, clumps);
     }
   });
-  return build(clumps, CELL.eucalypt, limbs, [0.95, 0.92, 0.86], cards, sides);
+  // (inner leaves less dark: an open crown, lit through; photos' light-and-shade spread)
+  return build(clumps, CELL.eucalypt, limbs, [0.95, 0.92, 0.86], cards, sides, 0, 0.62);
 }
 
 // Pine (stone and Aleppo pines): a broad umbrella, domed on top and flat beneath, of lobes of
@@ -259,14 +271,22 @@ export function pineModel(detail = 'hi') {
 export function oakModel(detail = 'hi') {
   const [share, cards, sides, pieces] = COUNTS[detail];
   const r = rng(37), clumps = [], limbs = [];
-  const masses = [[V(0, 0.42, 0), 0.5, 0.3]];
+  // a dome: a ring of lobes round the rim, some lower than others, and a second, smaller ring
+  // over them (one ring, it was a flat slab, the same on every tree)
+  const masses = [[V(0, 0.28, 0), 0.5, 0.5]];
   for (let k = 0; k < 6; k++) {
-    const a = k * 1.0472 + 0.25 * Math.sin(k * 2.3), d = 0.58 + 0.08 * (k % 2);
-    masses.push([V(Math.cos(a) * d, 0.02 + 0.1 * ((k * 2) % 3) / 2, Math.sin(a) * d), 0.4, 0.3]);
+    const a = k * 1.0472 + 0.25 * Math.sin(k * 2.3), d = 0.52 + 0.06 * (k % 2);
+    masses.push([V(Math.cos(a) * d, -0.3 + 0.16 * ((k * 2) % 3) / 2, Math.sin(a) * d), 0.44, 0.42]);
+  }
+  for (let k = 0; k < 3; k++) {
+    const a = 0.5 + k * 2.094;
+    masses.push([V(Math.cos(a) * 0.36, 0.38, Math.sin(a) * 0.36), 0.38, 0.32]);
   }
   masses.forEach(([c, rx, ry], k) => {
-    mass(r, c, rx, ry, Math.max(1, Math.round(7 * share)), (detail === 'hi' ? 0.37 : detail === 'mid' ? 0.5 : 0.5) * (rx / 0.4), 0.45, clumps);
-    if (detail !== 'lo' && k > 0) limb(limbs, -0.85 + 0.1 * (k % 2), c, 0.05, 0.02, -0.15, pieces);
+    // (many small sprays: a fine texture with the sky in small gaps, as in photos; few big
+    // ones were flat plates and no gaps)
+    mass(r, c, rx, ry, Math.max(1, Math.round(6 * share)), (detail === 'hi' ? 0.22 : detail === 'mid' ? 0.38 : 0.5) * (rx / 0.4), 0.45, clumps);
+    if (detail !== 'lo' && k > 0 && k < 7) limb(limbs, -0.85 + 0.1 * (k % 2), c, 0.05, 0.02, -0.15, pieces);
   });
   return build(clumps, CELL.broad, limbs, [0.42, 0.37, 0.32], cards, sides);
 }
@@ -277,19 +297,23 @@ export function oakModel(detail = 'hi') {
 export function broadleafModel(detail = 'hi') {
   const [share, cards, sides, pieces] = COUNTS[detail];
   const r = rng(53), clumps = [], limbs = [];
-  const masses = [[V(0, 0.66, 0), 0.4, 0.3]];
-  for (const [y, d, n, off] of [[-0.45, 0.5, 4, 0], [0.12, 0.48, 4, 0.785]]) {
+  // three rings of lobes, five, five and four, narrower up the crown, turned from each other, and
+  // one on top: an ovoid with a lumpy outline (two rings of four, it was a box with a hat)
+  const masses = [[V(0, 0.72, 0), 0.32, 0.26]];
+  for (const [y, d, n, off] of [[-0.5, 0.44, 5, 0], [0.02, 0.54, 5, 0.63], [0.45, 0.36, 4, 0.3]]) {
     for (let k = 0; k < n; k++) {
-      const a = off + k * 1.5708 + 0.2 * Math.sin(k * 1.7 + y);
-      masses.push([V(Math.cos(a) * d, y + 0.05 * (k % 2), Math.sin(a) * d), 0.4, 0.34]);
+      const a = off + k * 2 * Math.PI / n + 0.2 * Math.sin(k * 1.7 + y);
+      masses.push([V(Math.cos(a) * d, y + 0.06 * (k % 2), Math.sin(a) * d), 0.36, 0.32]);
     }
   }
   masses.forEach(([c, rx, ry], k) => {
-    mass(r, c, rx, ry, Math.max(1, Math.round(5.4 * share)), (detail === 'hi' ? 0.37 : detail === 'mid' ? 0.5 : 0.5) * (rx / 0.4), 0.4, clumps);
-    if (detail !== 'lo' && k > 0) {
+    if (detail === 'lo' && k % 3 === 2) return;      // (far: fewer, the outline's lobes kept)
+    mass(r, c, rx, ry, Math.max(1, Math.round(3 * share)), (detail === 'hi' ? 0.37 : detail === 'mid' ? 0.5 : 0.5) * (rx / 0.4), 0.4, clumps);
+    // a limb to each lobe of the two lower rings (mid: the lowest only); twigs on the lowest
+    if (detail !== 'lo' && k > 0 && k <= (detail === 'hi' ? 10 : 5)) {
       limb(limbs, -0.95 + 0.4 * (c.y > 0 ? 1 : 0), c, 0.045, 0.016, 0.15, pieces);
       // near, a twig on from the limb's end, up and out (the crown's shape in winter)
-      if (detail === 'hi') limbs.push([V(c.x * 0.85, c.y - 0.05, c.z * 0.85), V(c.x * 1.15, c.y + 0.3, c.z * 1.15), 0.016, 0.006]);
+      if (detail === 'hi' && k <= 5) limbs.push([V(c.x * 0.85, c.y - 0.05, c.z * 0.85), V(c.x * 1.15, c.y + 0.3, c.z * 1.15), 0.016, 0.006]);
     }
   });
   if (detail === 'hi') limbs.push([V(0, -1.0, 0), V(0, 0.7, 0), 0.05, 0.02]);      // the leader, up the middle
@@ -302,20 +326,21 @@ export function broadleafModel(detail = 'hi') {
 // whorls of shorter branches.
 function coneModel(detail, redwood) {
   // (most trees are far: the far ones cost what the solid cones did, 10 triangles)
-  const whorls = { hi: 8, mid: 5, lo: 2 }[detail], per = { hi: 5, mid: 3, lo: 2 }[detail];
+  const whorls = { hi: 7, mid: 6, lo: 2 }[detail], per = { hi: 5, mid: 4, lo: 2 }[detail];
   const along = detail === 'hi' ? [0.45, 0.88] : [0.68];
-  // one card a spray (they lie nearly level: a second, crossed, adds little); far, more upright,
-  // to be seen from the side
-  const cards = 1, flat = detail === 'lo' ? 0.4 : 0.72, r = rng(redwood ? 71 : 67), clumps = [], limbs = [];
+  // one card a spray, half tilted (lying nearly level, they were slivers from the side: the cone a
+  // few dark blobs up a bare pole, its outline in pieces); far, more upright
+  const cards = 1, flat = detail === 'lo' ? 0.4 : 0.5, r = rng(redwood ? 71 : 67), clumps = [], limbs = [];
   for (let w = 0; w < whorls; w++) {
-    const y = 0.04 + 0.86 * (w + 0.5 * r()) / whorls;
-    const R = redwood ? 0.5 * Math.pow(1 - y, 0.55) * (0.75 + 0.5 * r()) : 0.55 * Math.pow(1 - y / 1.03, 0.95);
+    const y = 0.04 + 0.9 * Math.pow((w + 0.5 * r()) / whorls, 0.9);    // (a little closer up the top: a pointed tip, not a bare leader)
+    const R = redwood ? 0.5 * Math.pow(1 - y, 0.55) * (0.75 + 0.5 * r()) : 0.6 * Math.pow(1 - y / 1.03, 0.95) * (0.55 + 0.7 * r());   // (tiers uneven: the outline in steps, sky between them)
     for (let b = 0; b < per; b++) {
       const yaw = (w * 2.4 + b * 6.283 / per + 0.3 * r()), cx = Math.cos(yaw), cz = Math.sin(yaw);
       const len = R * (0.8 + 0.35 * r());
       for (const f of along) {
         const d = len * f;
-        clumps.push({ p: V(cx * d, y - 0.1 * f * f * len, cz * d), s: Math.max(0.05, len * (along.length > 1 ? 0.36 : detail === 'lo' ? 0.8 : 0.62)), flat, yaw });
+        // (the inner sprays in the branches' shade, the tips lit)
+        clumps.push({ lit: 0.08 + 0.9 * f * f, p: V(cx * d, y - 0.1 * f * f * len, cz * d), s: Math.max(0.045, len * (along.length > 1 ? 0.52 : detail === 'lo' ? 0.8 : 0.62)), flat, yaw });   // (the top's sprays not too small: a solid spire)
       }
     }
   }
@@ -326,10 +351,10 @@ function coneModel(detail, redwood) {
       clumps.push({ p: V(0, y, 0), s: sz * (redwood ? 0.8 : 1), flat: 0, yaw: yaw + i }));
     clumps.push({ p: V(0, 0.36, 0), s: 0.44, flat: 0, yaw: 2.4 });
   }
-  clumps.push({ p: V(0, 0.95, 0), s: 0.07, flat: 0 });                                     // the spire
-  if (detail === 'hi') limbs.push([V(0, 0.4, 0), V(0, 0.97, 0), 0.03, 0.006]);
+  clumps.push({ p: V(0, 0.93, 0), s: 0.09, flat: 0 });                                     // the spire
+  if (detail === 'hi') limbs.push([V(0, 0.4, 0), V(0, 0.9, 0), 0.03, 0.008]);
   const bark = redwood ? [0.62, 0.36, 0.26] : [0.4, 0.33, 0.27];
-  return build(clumps, CELL.pine, limbs, bark, cards, 3, 0.35);
+  return build(clumps, CELL.pine, limbs, bark, cards, 3, 0.35, 0.5);
 }
 export const coniferModel = (detail = 'hi') => coneModel(detail, false);
 export const redwoodModel = (detail = 'hi') => coneModel(detail, true);
@@ -435,6 +460,12 @@ export function leafShader(sh, leafOff = null) {
   if (!chunk.includes('vColor.xyz *= instanceColor.xyz;') || !sh.vertexShader.includes('#include <color_vertex>')) throw new Error('leafShader: shader changed ' + chunk.includes('vColor.xyz *= instanceColor.xyz;') + ' ' + sh.vertexShader.includes('#include <color_vertex>'));
   sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float leaf;')
     .replace('#include <color_vertex>', chunk.replace('vColor.xyz *= instanceColor.xyz;', 'vColor.xyz *= mix(vec3(1.0), instanceColor.xyz * 2.6, leaf);'));
+  // a card's normal is the crown's outward one (build), both faces: two-sided, three turns it round
+  // for the back face, and the cards seen from behind were lit from inside, nearly black (a
+  // spruce's near half dark, its sprays all facing one way)
+  if (!sh.fragmentShader.includes('#include <normal_fragment_begin>')) throw new Error('leafShader: no normal_fragment_begin');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>',
+    '#include <normal_fragment_begin>\n#ifdef DOUBLE_SIDED\n\tnormal *= faceDirection;\n#endif');
   if (leafOff) leafFall(sh, leafOff);
 }
 
