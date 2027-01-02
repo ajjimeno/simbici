@@ -47,6 +47,7 @@ import { UTURN_W, uturnRadius, uturnPath, uturnPathHere, uturnAt, uturnNear } fr
 import { Traffic, Passing, passOffset, trafficAt, oncoming, CYCLIST_GAP, CYCLISTS_SHOWN, CYCLISTS_NEAR } from './traffic.js';
 import { pavementPeople, summitFans, personAt, personMesh, hairOf, buildOf, PERSON, SHIRTS, TROUSERS, SKIN, HAIRS } from './people.js';
 import { parkedCars, parkedOnRoute, carMesh, carTypeOf, CAR_COLOURS, CAR_LEN } from './cars.js';
+import { bendSigns } from './bends.js';
 import { placeRoadside, barrierSegments, zebraBars, townCells, pickTrees, OBJECT_KINDS } from './roadside.js';
 import { treeRegion, treeMix, pickKind, seaKind, seaCover, treeShape, CONE, groundDryness, bushShape, BUSH_BAND, leafOff, DECIDUOUS } from './trees.js';
 import { mergeGeometries } from './vendor/jsm/utils/BufferGeometryUtils.js';
@@ -1601,6 +1602,26 @@ function withRoadVarying(shader) {
   shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vRoad;' + ROAD_NOISE);
 }
 
+// A bend's chevron sign face, pointing left or right: a black chevron on yellow (North America,
+// Australia and elsewhere), or the wide white panel with red chevrons of Spain and its neighbours.
+function chevronCanvas(wide, left) {
+  const c = document.createElement('canvas');
+  c.width = wide ? 512 : 128; c.height = wide ? 134 : 160;
+  const g = c.getContext('2d'), W = c.width, H = c.height;
+  g.fillStyle = wide ? '#f4f4f0' : '#f2c200'; g.fillRect(0, 0, W, H);
+  g.fillStyle = wide ? '#d0202a' : '#151515';
+  const one = (cx, cw) => {       // a chevron pointing left, its tip at cx, cw wide
+    g.beginPath();
+    g.moveTo(cx, H / 2); g.lineTo(cx + cw * 0.55, H * 0.04); g.lineTo(cx + cw, H * 0.04);
+    g.lineTo(cx + cw * 0.45, H / 2); g.lineTo(cx + cw, H * 0.96); g.lineTo(cx + cw * 0.55, H * 0.96); g.closePath(); g.fill();
+  };
+  if (!left) { g.translate(W, 0); g.scale(-1, 1); }
+  if (wide) for (let k = 0; k < 4; k++) one(8 + k * 125, 110);
+  else one(W * 0.16, W * 0.62);
+  if (!wide) { g.setTransform(1, 0, 0, 1, 0, 0); g.strokeStyle = '#151515'; g.lineWidth = 6; g.strokeRect(3, 3, W - 6, H - 6); }
+  return c;
+}
+
 // Asphalt with its paint: edge lines 12 cm wide, 20 cm in from the edge; a dashed centre line
 // (3 m of every 9) where the road is wide enough for two lanes (5.5 m and more). The paint is
 // worn in places; the asphalt is a little lighter along the edges (dust, no traffic) and
@@ -2831,6 +2852,23 @@ export class World {
       for (const sgn of [-1, 1]) if (!railed(d, sgn)) posts.push([p.clone().addScaledVector(side, sgn * (half + 1.9)), Math.atan2(dir.x, dir.z)]);
       if (p.y > 1250) poles.push([p.clone().addScaledVector(side, (Math.floor(d / 45) % 2 ? 1 : -1) * (half + 2.6)), 0]);
     }
+    // chevrons round the outside of the sharp bends (bends.js), facing the rider coming up to them
+    const region = regionOf(this.originLat, this.originLon), wide = region === 'med';
+    const chev = { true: [], false: [] };
+    {
+      const dirAt = (d) => {
+        const a = geo.at(Math.min(geo.length, d + 2), q).clone(), b = geo.at(Math.max(0, d - 2), tmp);
+        const dx = a.x - b.x, dz = a.z - b.z, L = Math.hypot(dx, dz) || 1;
+        return [dx / L, dz / L];
+      };
+      for (const c of bendSigns(dirAt, geo.length, wide ? { gap: 30 } : {})) {
+        const p = geo.at(c.d).clone(), i = geo.index(c.d);
+        if (geo.bridge[i] || (town.size && town.has(p.x, p.z))) continue;
+        const [dx, dz] = dirAt(c.d), off = geo.halfAt(c.d) + (railed(c.d, c.side) ? 2.3 : 1.8);
+        p.x += dz * c.side * off; p.z += -dx * c.side * off;
+        chev[c.left].push([p, Math.atan2(dx, dz)]);
+      }
+    }
     const out = [];
     const mk = (list, geom, mats) => {
       if (!list.length) return;
@@ -2848,13 +2886,26 @@ export class World {
     mk(poles, poleG, new THREE.MeshLambertMaterial({ color: 0x1a1a1a }));
     const tipG = new THREE.CylinderGeometry(0.055, 0.055, 0.5, 6); tipG.translate(0, 3.35, 0);
     mk(poles, tipG, new THREE.MeshLambertMaterial({ color: 0xf5c400 }));
+    if (chev.true.length || chev.false.length) {
+      const [w, h] = wide ? [1.6, 0.42] : [0.6, 0.75], y0 = wide ? 1.0 : 0.95;
+      const plate = new THREE.BoxGeometry(w, h, 0.03); plate.translate(0, y0 + h / 2, 0);
+      const grey = new THREE.MeshLambertMaterial({ color: 0x8a8e93 });
+      for (const left of [true, false]) {
+        const tex = new THREE.CanvasTexture(chevronCanvas(wide, left));
+        tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = Math.min(4, this.maxAniso || 1);
+        // (BoxGeometry's faces: +x, -x, +y, -y, +z, -z; the rider sees -z, local +z being the way they go)
+        mk(chev[left], plate, [grey, grey, grey, grey, grey, new THREE.MeshLambertMaterial({ map: tex })]);
+      }
+      const postG = new THREE.CylinderGeometry(0.035, 0.035, y0 + h, 6); postG.translate(0, (y0 + h) / 2, 0.03);
+      mk([...chev.true, ...chev.false], postG, new THREE.MeshLambertMaterial({ color: 0x9a9ea2 }));
+    }
     this.buildingMesh = null; this.roofJobs = null;     // (makeBuildings sets them again)
     if (this.roadsideCrossings?.length) out.push(this.makeCrossings(this.roadsideCrossings));
     if (this.scenery) out.push(...this.makeRails(), ...this.makeBridges(), ...this.makeBuildings(), ...this.makeRides(), ...this.makePower(), ...this.makeRailways());
     return out;
   }
 
-  // A point `off` metres left (negative: right) of the road centre at distance d, and the direction of travel.
+    // A point `off` metres left (negative: right) of the road centre at distance d, and the direction of travel.
   roadside(d, off, out = new THREE.Vector3()) {
     const a = this.geo.at(d + 2), b = this.geo.at(d - 2), p = this.geo.at(d, out);
     const dx = a.x - b.x, dz = a.z - b.z, L = Math.hypot(dx, dz) || 1;

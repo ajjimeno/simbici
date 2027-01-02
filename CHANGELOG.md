@@ -52,6 +52,7 @@ release it becomes that version's section. Don't edit this file by hand.
 - The haze thins with height, as the air does: from high on a long climb the distant mountains are clearer, and looking down the valleys keep more of their haze. At the route's start, where the weather's visibility is measured, it is as before.
 - Lighter coast for tablets and phones: harbour posts take 10 triangles instead of 24 (no ends: those are under the deck and the water) and the tablet and low presets place fewer shore rocks (500 and 1200 a tile, was 2500). On the Castellón route the tablet preset draws 16% fewer triangles.
 - `scripts/bench.py --breakdown` lists the parts of the scene with the most triangles.
+- Chevron signs round the outside of sharp bends, pointing the way the road goes: black on yellow in North America, Australia and most places, the wide red and white panel around the Mediterranean.
 - Birds: small flocks wheel over the land ahead, beating their wings and gliding (none in rain or snow).
 - Parked cars further than 150 m are drawn without their wheels and roof (24 triangles instead of 84): on Beach Road the cars take 70% fewer triangles.
 - Cars come in four shapes: saloons, hatchbacks, SUVs (taller, higher off the ground, bigger wheels) and a few vans and people carriers, parked and on the road. They are still drawn together, so they cost no more.
